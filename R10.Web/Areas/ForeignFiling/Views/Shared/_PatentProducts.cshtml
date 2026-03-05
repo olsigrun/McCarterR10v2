@@ -1,0 +1,44 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<FFSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+    var gridName = $"patentProductsGrid_{ViewData["PageId"]}";
+    var canAccessProducts = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessProducts)).Succeeded;
+    var productDetailsUrl = Url.Action("DetailLink", "Product", new { area = "shared", id = "#: ProductId#" });
+}
+
+@(Html.Kendo().Grid<ProductLatestTopSaleViewModel>().Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.ProductName)
+                                .ClientTemplate(canAccessProducts ?
+                                    "#if (ProductName) {#" +
+                                    $"<a href='{productDetailsUrl}' class='product details-link'>#: ProductName#</a>" +
+                                    "#} else {#" +
+                                    $"<span class='text-muted'></span>" +
+                                    "#}#" : "#: ProductName#");
+                    columns.Bound(d => d.Yr);
+                    columns.Bound(d => d.Total).Format("{0:N}").HtmlAttributes(new { style = "text-align:right;" }).HeaderHtmlAttributes(new { style = "text-align:right;" });
+                    columns.Bound(d => d.CurrencyType);
+                })
+                .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Editable(e => e.Enabled(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model => { model.Id(d => d.ProductId); })
+                    .Read(create => create.Action("ProductsRead", "Patent", new { parentId = Model }))
+                    .Sort(sort => sort.Add("ProductName"))
+                    .Events(events =>
+                    {
+                        events.Error("pageHelper.onGridError");
+                    })
+                )
+                .Events(e => e.DataBound($"{ViewBag.ActivePage}.productsGridDataBound"))
+                .HtmlAttributes(new { @class = "kendo-Grid k-grid-popup" })
+    )

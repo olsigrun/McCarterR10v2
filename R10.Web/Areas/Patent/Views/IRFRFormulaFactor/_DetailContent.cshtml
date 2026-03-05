@@ -1,0 +1,127 @@
+﻿@model PatIRFRRemunerationFormulaFactor
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var id = Model.FactorId;
+    var addMode = id == 0;
+    var settings = await Settings.GetSetting();
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var showIRValuationMatrix = settings.IsInventorFRRemunerationOn && settings.IsInventorRemunerationMultiClientsOn;
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="FactorId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-12">
+                <div class="form-group float-label">
+                    <label asp-for="Name"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="Name" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="Name"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Variable"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="Variable" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Variable"></span>
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="DefaultValue"></label>
+                    <input type="number" class="form-control form-control-sm" asp-for="DefaultValue" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="DefaultValue"></span>
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="MinValue"></label>
+                    <input type="number" class="form-control form-control-sm" asp-for="MinValue" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="MinValue"></span>
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="MaxValue"></label>
+                    <input type="number" class="form-control form-control-sm" asp-for="MaxValue" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="MaxValue"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="AllowManualEntry" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="AllowManualEntry" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="AllowManualEntry"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-12">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8">
+                <div class="form-group float-label">
+                    <label asp-for="Formula"></label>
+                    <textarea class="form-control form-control-sm" rows="10" asp-for="Formula" asp-is-readonly="@isReadOnly">Formula</textarea>
+                    <span asp-validation-for="Formula"></span>
+                </div>
+            </div>
+            <div class="col col-sm-4">
+                @if (showIRValuationMatrix)
+                {
+                    <div class="form-group float-label">
+                        <label>@Localizer["Valuation Matrix"]</label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" disabled />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                            name: "ValuationName",
+                            action: "GetValuationMatrixList", 
+                            controller: "IRFRValuationMatrix",
+                            area: "Patent",
+                            labels: new string[] { Localizer["Remuneration Valuation Matrix"]},
+                            columns: new string[] { "Name"},
+                            valueProperty: "MatrixId",
+                            textProperty: "Name"
+                            ))
+                            }
+                    </div>
+                }
+                @foreach(var matrix in (List<PatIRFRRemunerationValuationMatrix>)ViewBag.Matrixes)
+                {
+                    <div>
+                        @("{"+matrix.Variable+"} - "+matrix.Name)
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>

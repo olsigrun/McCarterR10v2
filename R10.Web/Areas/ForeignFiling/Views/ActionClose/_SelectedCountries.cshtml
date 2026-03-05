@@ -1,0 +1,144 @@
+﻿@model List<SelectedCountryViewModel>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var ep = Model.Where(c => c.Source == "EP").ToList();
+    var wo = Model.Where(c => c.Source == "WO").ToList();
+    var all = Model.Where(c => c.Source == "All").ToList();
+    var showEP = ep.Any();
+    var showWO = wo.Any();
+    var showAll =  all.Any();
+}
+
+<ul class="nav nav-tabs nav-tabs-horizontal countries-tab" role="tablist">
+    @if (showAll)
+    {
+        <li class="nav-item">
+            <a id="allTab" href="#allTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="allTabContent" aria-selected="true">@Localizer["All"]</a>
+        </li>
+    }
+    @if (showEP)
+    {
+        <li class="nav-item">
+            <a id="epTab" href="#epTabContent" class="nav-link @(showAll ? "" : "active")" data-toggle="tab" role="tab" aria-controls="epTabContent" aria-selected="true">EP</a>
+        </li>
+    }
+    @if (showWO)
+    {
+        <li class="nav-item">
+            <a id="woTab" href="#woTabContent" class="nav-link @(showAll || showEP ? "" : "active")" data-toggle="tab" role="tab" aria-controls="woTabContent" aria-selected="true">WO</a>
+        </li>
+    }
+</ul>
+<div class="tab-content detail countries-tab-content">
+    @if (showAll)
+    {
+        <div class="tab-pane active show" id="allTabContent" aria-labelledby="allTab" role="tabpanel">
+            @(Html.Kendo().Grid(all).Name($"allGrid_{ViewData["PageId"]}")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(d => d.Country);
+                        columns.Bound(d => d.CountryName);
+                        columns.Bound(d => d.IsGenerated)
+                                .ClientTemplate("<i class='#: IsGenerated ? 'fal fa-check' : ''#' />")
+                                .HtmlAttributes(new { @class = "text-center" })
+                                .HeaderHtmlAttributes(new { @class = "text-center" });
+                    })
+                    .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .Editable(e => e.Enabled(false))
+                    .Sortable(sort => sort.AllowUnsort(false))
+                    .AutoBind(true)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .PageSize(settings.SubFormPageSize)
+                        .Sort(sort => sort.Add("Country"))
+                        .ServerOperation(false)
+                    )
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+            )
+        </div>
+    }
+    @if (showEP)
+    {
+        <div class="tab-pane @(showAll ? "" : "active show")" id="epTabContent" aria-labelledby="epTab" role="tabpanel">
+            @(Html.Kendo().Grid(ep).Name($"epGrid_{ViewData["PageId"]}")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(d => d.Country);
+                        columns.Bound(d => d.CountryName);
+                        columns.Bound(d => d.IsGenerated)
+                                .ClientTemplate("<i class='#: IsGenerated ? 'fal fa-check' : ''#' />")
+                                .HtmlAttributes(new { @class = "text-center" })
+                                .HeaderHtmlAttributes(new { @class = "text-center" });
+                    })
+                    .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .Editable(e => e.Enabled(false))
+                    .Sortable(sort => sort.AllowUnsort(false))
+                    .AutoBind(true)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .PageSize(settings.SubFormPageSize)
+                        .Sort(sort => sort.Add("Country"))
+                        .ServerOperation(false)
+                    )
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+            )
+        </div>
+    }
+    @if (showWO)
+    {
+        <div class="tab-pane @(showAll || showEP? "" : "active show")" id="woTabContent" aria-labelledby="woTab" role="tabpanel">
+            @(Html.Kendo().Grid(wo).Name($"woGrid_{ViewData["PageId"]}")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(d => d.Country);
+                        columns.Bound(d => d.CountryName);
+                        columns.Bound(d => d.IsGenerated)
+                                .ClientTemplate("<i class='#: IsGenerated ? 'fal fa-check' : ''#' />")
+                                .HtmlAttributes(new { @class = "text-center" })
+                                .HeaderHtmlAttributes(new { @class = "text-center" });
+                    })
+                    .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .Editable(e => e.Enabled(false))
+                    .Sortable(sort => sort.AllowUnsort(false))
+                    .AutoBind(true)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .PageSize(settings.SubFormPageSize)
+                        .Sort(sort => sort.Add("Country"))
+                        .ServerOperation(false)
+                    )
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+            )
+        </div>
+    }
+</div>
+
+<style>
+    .countries-tab li {
+        width: 30%;
+        text-align: center;
+    }
+    .countries-tab-content .card {
+        border: 0 !important;
+    }
+    .countries-tab-content .label-country {
+        font-weight: bold;
+        margin-right: 5px;
+    }
+    .countries-tab-content .label-country-name {
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+        hyphens: auto;
+        white-space: normal;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        $(".country-all-check input").on("click", ffPortfolioReviewPage.checkAllCountries);
+    });
+</script>

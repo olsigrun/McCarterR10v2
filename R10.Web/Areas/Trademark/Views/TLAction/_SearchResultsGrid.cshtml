@@ -1,0 +1,46 @@
+﻿@model PageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<PTOActionResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var detailsLinkTemplate = Model.DetailsLinkTemplate(Url.Action("Detail", "TLAction", new { id = "#: TmkId#", fromSearch = true }), "CaseNumber");
+
+}
+
+
+@(Html.Kendo().Grid<TmkTrademarkSearchResultViewModel>
+                ()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(t => t.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(t => t.Country);
+                    columns.Bound(t => t.SubCase);
+                    columns.Bound(t => t.CaseType);
+                    columns.Bound(t => t.TrademarkStatus);
+                    columns.Bound(t => t.AppNumber);
+                    columns.Bound(t => t.FilDate).Format("{0:dd-MMM-yyyy}");
+                })
+
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate("", "", Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .ColumnMenu()
+                .Excel(excel => excel.FileName("Actions.xlsx").AllPages(true))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("tlActionPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("tlActionPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "TLAction")
+                    .Data("tlActionPage.gridMainSearchFilters"))
+                    .Sort(sort => sort.Add(d => d.CaseNumber))
+                )
+                .Events(e => e.ExcelExport("pageHelper.gridExcelExport"))
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+
+

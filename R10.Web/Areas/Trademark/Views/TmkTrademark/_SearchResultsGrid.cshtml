@@ -1,0 +1,133 @@
+﻿@model PageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@using R10.Core.Entities.Shared
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsLinkTemplate = Model.DetailsLinkTemplate(Url.Action("Detail", "TmkTrademark", new { id = "#: TmkId#", fromSearch = true }), "CaseNumber");
+
+    var imageBasePath = Url.Content("~/FileViewer/GetImage?system=Trademark&filename=${imgPath}.jpg&screenCode=tmk&key=${tmkId}");
+
+    var thumbnailTemplate = "";
+    switch (settings.DocumentStorage) {
+        case DocumentStorageOptions.SharePoint:
+            thumbnailTemplate = "<img id='tmk-sr-#:TmkId#' style='max-height:50px; max-width:50px' "
+                                     + "onmouseover=\"showSharePointDefaultImage(#: TmkId#)\" onmouseout=\"hideDefaultImage(\'#: ImageFile#\')\" />";
+            break;
+
+
+        case DocumentStorageOptions.iManage:
+            thumbnailTemplate = $"<div class='imanage-default-image default-grid-image' data-url='{Url.Action("DefaultGridImage", "iManageWork", new { Area = "" })}' data-filename='#:ImageFile#'></div>";
+            break;
+
+        default:
+            var thumbnailBaseUrl = Url.Content("~/FileViewer/GetThumbnail?system=Trademark&screencode=tmk");
+            thumbnailTemplate = "<img src='" + thumbnailBaseUrl + "&thumbnailFile=#: ThumbnailFile#&key=#: TmkId#' style='max-height:50px; max-width:50px' "
+                                   + "onmouseover=\"showDefaultImage(#: TmkId#,\'#: ImageFile#\')\" onmouseout=\"hideDefaultImage(\'#: ImageFile#\')\" />";
+            break;
+    }
+
+    var toolbarTemplate = Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"],true,Localizer["Export Settings"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-server");
+    var exportToExcelUrl = Url.Action("ExportToExcel");
+    var exportToExcelSettingsUrl = Url.Action("GetExportSettings");
+
+}
+
+@if (settings.DocumentStorage == DocumentStorageOptions.iManage)
+{
+    <div class="imanage-work" data-auth-url="@Url.Action("Auth", "iManage", new { Area = "" })"></div>
+}
+<script>
+    tmkTrademarkPage.isSharePointIntegrationOn = @(settings.IsSharePointIntegrationOn.ToString().ToLower());
+    function showDefaultImage(tmkId,imgPath) {
+        if (imgPath != "null") {
+            const baseUrl = $("body").data("base-url");
+            const url = `${baseUrl}/FileViewer/GetImage?system=Trademark&filename=${imgPath}&screenCode=tmk&key=${tmkId}`;
+            $("#defaultImage").prop("src", url);
+            $("#imageWindow").show();
+        }
+    }
+
+    function showSharePointDefaultImage(tmkId) {
+        const element = $(`#tmk-sr-${tmkId}`);
+        const displayUrl = element.data("display-url");
+        console.log(displayUrl);
+
+        if (displayUrl) {
+            $("#defaultImage").prop("src", displayUrl);
+            $("#imageWindow").show();
+        }
+    }
+
+    function hideDefaultImage(imgPath) {
+        //if (imgPath != "null")
+        $("#imageWindow").hide();
+    }
+</script>
+
+<div id="imageWindow" style="display: none;">
+    <img id="defaultImage" class="img-fluid img-thumbnail" />
+</div>
+
+<style>
+    #imageWindow {
+        height: 400px;
+        width: 400px;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        margin: auto;
+        z-index: 9999;
+    }
+</style>
+
+@(Html.Kendo().Grid<TmkTrademarkSearchResultViewModel>
+                ()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(t => t.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(t => t.Country).Width(100);
+                    columns.Bound(t => t.SubCase).Width(120);
+                    columns.Bound(t => t.CaseType).Width(120);
+                    columns.Bound(t => t.TrademarkName).ClientTemplate("<div class='col' style='padding-right: 0; padding-left: 0;'><div class='tmkNameSearchResult-collapsible'>#: TrademarkName#</div></div>");
+                    columns.Bound(t => t.TrademarkStatus);
+                    columns.Bound(t => t.AppNumber);
+                    columns.Bound(t => t.FilDate).Format("{0:dd-MMM-yyyy}");
+                    columns.Bound(t => t.RegNumber);
+                    columns.Bound(t => t.RegDate).Format("{0:dd-MMM-yyyy}");
+                    columns.Bound(t => t.PubNumber).Hidden();
+                    columns.Bound(t => t.PubDate).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(p => p.ImageFile).Width(80).ClientTemplate("# if (ThumbnailFile == null){} else { #" + thumbnailTemplate + "# }#").Sortable(!settings.IsSharePointIntegrationOn);
+                    columns.Bound(t => t.CreatedBy).Hidden();
+                    columns.Bound(t => t.UpdatedBy).Hidden();
+                    columns.Bound(t => t.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(t => t.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+                .AutoBind(false)
+                //.Pageable(page => page.PageSizes(true).Refresh(true))
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .ColumnMenu()
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error(settings.IsSharePointIntegrationOn ? "tmkTrademarkPage.searchResultGridSharePointError" : "tmkTrademarkPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("tmkTrademarkPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "TmkTrademark")
+                    .Data("tmkTrademarkPage.gridMainSearchFilters"))
+                    .Sort(sort => sort.Add(d => d.CaseNumber))
+                )
+                .Events(events =>
+                {
+                    events.DataBound("tmkTrademarkPage.searchResultDataBound");
+                })
+                .HtmlAttributes(new { @class = $"kendo-Grid {(settings.ShowSearchButtonInMainScreens ? "no-refine-search":"")}", data_export_excel_url = @exportToExcelUrl, data_export_excel_settings_url = @exportToExcelSettingsUrl })
+)
+
+

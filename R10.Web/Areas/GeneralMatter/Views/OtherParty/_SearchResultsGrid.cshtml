@@ -1,0 +1,31 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<GMOtherParty>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.OtherParty).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: OtherPartyID#", fromSearch = true }), "OtherParty")).Width(300);
+                    columns.Bound(m => m.ContactPerson);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("OtherPartyList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "OtherParty")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("gmOtherPartyPage.searchResultGridError"))
+                .Events(events => events.RequestEnd("gmOtherPartyPage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "OtherParty")
+                .Data("gmOtherPartyPage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.OtherParty))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

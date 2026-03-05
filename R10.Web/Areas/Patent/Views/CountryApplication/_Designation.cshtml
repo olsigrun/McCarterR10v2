@@ -1,0 +1,153 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var country = ViewBag.Country.ToUpper();
+
+    var appIdParam = $"{{appId: {Model.Id}}}";
+    var fullModify = Model.Permission.CanEditRecord && (!Model.Permission.CanEditRemarksOnly);
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var detailsUrl = Url.Action("Detail", "CountryApplication", new { area = "Patent", id = "#: GenAppId#" });
+    var detailsLinkTemplate = $"<a href='{detailsUrl}' target='_blank' class='details-link #if (GenAppId == 0 || GenAppId == null) {{#d-none#}}#'><i class='btn btn-link fal'></i></a>";
+    var clientLabel = settings.LabelClient;
+
+    /*Unitary Patent start */
+    var desCountryTemplate = "<span>#=kendo.htmlEncode(DesCountry)#</span>";
+    if (settings.IsUnitaryPatentMarkerOnDesignatedCountryOn)
+    {
+        desCountryTemplate = $"{desCountryTemplate}<span title='{Localizer["Has Unitary Patent"]}' class='pl-2 #if (!HasUP) {{#invisible#}}#'><i class='fal fa-link'></i></span>";
+    }
+            /*Unitary Patent end */
+
+}
+
+<div class="col-md-12" id="appDesCountryContainer"
+     data-appid="@Model.Id" data-url-load="@Url.Action("DesignateCountries", "PatDesignation")" data-url-select="@Url.Action("SelectCountries", "PatDesignation", new {appId = Model.Id})" data-url-generate="@Url.Action("GenerateApplications", "PatDesignation")"
+     data-msg-confirm-title="@Localizer["Please Confirm"]"
+     data-msg-confirm-gen-all="@Localizer["This action will generate country application records for all designated countries.\n\nDo you want to continue?"]"
+     data-parent-country="@country"
+     data-url-generate-up="@Url.Action("GenerateUnitaryPatentApplications", "PatDesignation")"
+     data-msg-gen-all-empty="@Localizer["List of designated countries is empty."]"
+     data-msg-confirm-gen="@Localizer["This action will generate country application record for {country}.\n\nDo you want to continue?"]"
+     data-msg-confirm-cl="@Localizer["This will add ALL default country designations. Do you want to continue?"]"
+     data-msg-confirm-client="@Localizer[$"This will add the default country designations for this {clientLabel}.\n\nDo you want to continue?"]">
+    @(
+        Html.Kendo().Grid<PatDesignationDTO>()
+                .Name("appDesignatedCountriesGrid")
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.DesCountry).EditorTemplateName("ComboBox")
+                    .EditorViewData(new
+                    {
+                        action = "GetSelectableDesignatedCountries",
+                        controller = "PatDesignation",
+                        area = "Patent",
+                        property = "DesCountry",
+                        dataValueField = "DesCountry",
+                        serverFiltering = false,
+                        onSelect = "patCountryAppPage.getDefaultCaseType",
+                        readData = "patCountryAppPage.getDesCountryParam",
+                        headerTemplate = ComboBoxHelper.GetHeaderTemplate(@Localizer["Country"], @Localizer["Country Name"]),
+                        template = ComboBoxHelper.GetItemTemplate("DesCountry", "CountryName"),
+                    })
+                    .Width(150)
+                    .HtmlAttributes(new { @class = "editable-cell" })
+                    .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}")
+                    .ClientTemplate(desCountryTemplate);
+                    columns.Template(detailsLinkTemplate).Width(50);
+                    columns.Bound(d => d.DesCaseType).EditorTemplateName("ComboBox")
+                    .EditorViewData(new { action = "GetSelectableDesignatedCaseTypes", controller = "PatDesignation", area = "Patent", property = "DesCaseType", readData = "patCountryAppPage.getDesCaseTypeParam" })
+                    .Width(150).HtmlAttributes(new { @class = "des-case-type editable-cell" })
+                    .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+                    columns.Bound(d => d.Remarks).HtmlAttributes(new { @class = "editable-cell" });
+                    columns.Bound(d => d.GenCaseNumber).Title(caseNumberLabel).Width(200);
+                    columns.Bound(d => d.GenSubCase).Width(200).HtmlAttributes(new { @class = "editable-cell" })
+                    .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+                    columns.Bound(d => d.GenDate).Format("{0:dd-MMM-yyyy}").Width(200);
+
+                    if (country != "UP")
+                    {
+                        columns.Bound(d => d.GenApp).ClientTemplate("<i class='fa fal #: GenApp ? 'fa-check' : ''#'></i>")
+                        .EditorTemplateName("CheckBox").Width(100).HtmlAttributes(new { align = "center", style = "vertical-align:top; padding-top:0px !important", @class = "editable-cell" })
+                        .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+                        columns.Command(command =>
+                        {
+                            if (Model.Permission.CanAddRecord)
+                                command.Custom("Generate").Text(Localizer["Generate"].ToString()).Click("function(e) {patCountryAppPage.generateApplication(e,this)}").IconClass("k-icon fal fa-file");
+
+                        }).Width(150);
+                        columns.Command(command =>
+                        {
+                            if (Model.Permission.CanDeleteRecord)
+                                command.Custom("Delete").Text(Localizer["Delete"].ToString()).Click("function(e) {patCountryAppPage.deleteGridRow(e,this)}").IconClass("k-icon fal fa-trash-alt");
+
+                        }).Width(150);
+                    }
+
+                })
+                .Pageable(page => page.Responsive(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.Scrollable()
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .ToolBar(toolbar =>
+                {
+                    if (Model.Permission.CanAddRecord && country != "UP")
+                    {
+                        toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]);
+                    }
+                    if (Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly)
+                    {
+                        toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                        toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                    }
+
+                    if (Model.Permission.CanAddRecord)
+                    {
+                        toolbar.Custom().Name("LoadCL").IconClass("k-icon fal fa-globe").Text(Localizer["Load From Country Law"]);
+
+                        if (country != "UP")
+                        {
+                            toolbar.Custom().Name("LoadCS").IconClass("k-icon fal fa-tasks").Text(Localizer[$"Load From {clientLabel} Settings"]);
+                        }
+                        toolbar.Custom().Name("GenerateAll").IconClass("k-icon fal fa-bolt").Text(Localizer["Generate Apps"]);
+                    }
+                })
+        .Editable(editable => editable.Enabled(Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly)
+        .Mode(GridEditMode.InCell).
+        ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+        .AutoBind(false)
+        .DataSource(dataSource => dataSource
+        .Ajax()
+        .Batch(true)
+        .PageSize(settings.SubFormPageSize)
+        .ServerOperation(false)
+        .Model(model =>
+        {
+            model.Id(d => d.DesId);
+            model.Field(d => d.GenCaseNumber).Editable(false);
+            model.Field(d => d.GenDate).Editable(false);
+        })
+        .Read(create => create.Action("DesignatedCountriesRead", "PatDesignation").Data(@appIdParam))
+        .Update(create => create.Action(Model.Permission.CanEditRemarksOnly ? "DesignatedCountriesUpdateRemarksOnly" : "DesignatedCountriesUpdate", "PatDesignation").Data(@appIdParam))
+        .Destroy(create => create.Action("DesignatedCountriesDelete", "PatDesignation"))
+        .Events(events =>
+        {
+            events.Error("pageHelper.onGridError");
+        })
+        )
+        .Events(events => events.DataBound("patCountryAppPage.onDesCountryDataBound"))
+        .HtmlAttributes(new { @class = "kendo-Grid" })
+
+        )
+    @*.HtmlAttributes(new { @class = "kendo-Grid", style = "max-height: 400px; overflow-y: scroll;" })*@
+</div>
+<script>
+    function isDesignationGridColumnEditable(data) {
+        var readOnly = data.ReadOnly === undefined ? false : data.ReadOnly;
+        const editable = !(data.GenAppId > 0 || readOnly);
+        return editable;
+    }
+</script>
+

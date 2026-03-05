@@ -1,0 +1,72 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+}
+
+<div class="grid-options">
+    <div class="show-active-only">
+        <label class="option-name" for="showActiveOnly">@Localizer["Show Active Cases Only"]</label>
+        <span>
+            <label class="toggle-switch">
+                <input id="idsCopyToFamilyShowActiveOnly" type="checkbox" class="toggle-option">
+                <span class="slider round"></span>
+            </label>
+        </span>
+    </div>
+</div>
+
+<script>
+    $("#idsCopyToFamilyShowActiveOnly").change(function () {
+        $("#copyToFamilyCopyToCasesGrid").data("kendoGrid").dataSource.read();
+    });
+</script>
+
+@(Html.Kendo().Grid<PatIDSMassCopyFamilyDTO>
+    ()
+    .Name("copyToFamilyCopyToCasesGrid")
+    .Columns(columns =>
+    {
+        columns.Select().Width(50).HtmlAttributes(new { @class = "no-dirty" });
+        columns.Bound(p => p.CaseNumber).Title(caseNumberLabel).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.Country).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.SubCase).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.CaseType).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.ApplicationStatus).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.AppNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.PatNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(r => r.GenerateAction).ClientTemplate("<i class='fa fal #: GenerateAction ? 'fa-check' : ''#'></i>").EditorTemplateName("CheckBox");
+    })
+    .Pageable(p=> p.Responsive(false))
+    .Filterable(ftb => ftb.Enabled(true))
+    .PersistSelection()
+    .Editable(editable => editable.Enabled(true).Mode(GridEditMode.InCell))
+    .Sortable(sort => sort.AllowUnsort(false))
+    .AutoBind(true)
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    //.PageSize(settings.SubFormPageSize)
+    .PageSize(20)
+    .Model(model =>
+        {
+            model.Id(r => r.AppId);
+            model.Field(r => r.CaseNumber).Editable(false);
+            model.Field(r => r.Country).Editable(false);
+            model.Field(r => r.SubCase).Editable(false);
+            model.Field(r => r.CaseType).Editable(false);
+            model.Field(r => r.ApplicationStatus).Editable(false);
+            model.Field(r => r.AppNumber).Editable(false);
+            model.Field(r => r.PatNumber).Editable(false);
+        })
+    .ServerOperation(false)
+    .Read(read => read.Action("GetRelatedApplications", "CountryApplication").Data("idsManagePage.getCopyToFamilyCasesParam"))
+    //.Sort(sort => sort.Add("Country").Ascending())
+    .Events(events =>
+    {
+        events.Error("pageHelper.onGridError");
+    })
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+ 

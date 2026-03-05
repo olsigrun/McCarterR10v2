@@ -1,0 +1,513 @@
+﻿@model DocDocumentViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject ISystemSettings<PatSetting> PatSettings
+@inject ISystemSettings<TmkSetting> TmkSettings
+@inject ISystemSettings<GMSetting> GMSettings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var patSettings = await PatSettings.GetSetting();
+    var tmkSettings = await TmkSettings.GetSetting();
+    var gmSettings = await GMSettings.GetSetting();
+
+    var addMode = Model.DocId == 0;
+    var fileSizeLimit = settings.FileUploadSizeLimit;
+
+    var showReleaseLock = !string.IsNullOrEmpty(Model.LockedBy) && User.GetUserName() == Model.LockedBy;
+    var showDefault = Model.DocTypeName == "Image";
+
+    var docLink = ViewData["DocumentLink"].ToString();
+    var documentLinkArray = docLink.Split("|");
+    string systemType = "", screenCode = "", dataKey = "", dataKeyValue = "";
+    if (documentLinkArray.Length > 0)
+    {
+        systemType = documentLinkArray[0];
+        screenCode = documentLinkArray[1];
+        dataKey = documentLinkArray[2];
+        dataKeyValue = documentLinkArray[3];
+    }
+
+    bool showPatVerification = false, showTmkVerification = false, showGMVerification = false;
+    var tempScreenCode = Model.ScreenCode != null ? Model.ScreenCode.ToUpper() : screenCode.ToUpper();
+    if (!string.IsNullOrEmpty(tempScreenCode))
+    {
+        showPatVerification = patSettings.IsDocumentVerificationOn && tempScreenCode == ScreenCode.Application.ToUpper() && dataKey.ToLower() == "appid";
+        showTmkVerification = tmkSettings.IsDocumentVerificationOn && tempScreenCode == ScreenCode.Trademark.ToUpper() && dataKey.ToLower() == "tmkid";
+        showGMVerification = gmSettings.IsDocumentVerificationOn && tempScreenCode == ScreenCode.GeneralMatter.ToUpper() && dataKey.ToLower() == "matid";
+    }
+    var showVerification = showPatVerification || showTmkVerification || showGMVerification;
+
+    var isPatFullModify = (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.FullModify)).Succeeded && showPatVerification;
+    var isTmkFullModify = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.FullModify)).Succeeded && showTmkVerification;
+    var isGmFullModify = (await AuthService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.FullModify)).Succeeded && showGMVerification;
+    var isActFullModify = isPatFullModify || isTmkFullModify || isGmFullModify;
+
+    var activePage = "";
+    if (screenCode.ToUpper() == ScreenCode.Application.ToUpper())
+        activePage = "patCountryAppPage";
+    else if (screenCode.ToUpper() == ScreenCode.Trademark.ToUpper())
+        activePage = "tmkTrademarkPage";
+    else if (screenCode.ToUpper() == ScreenCode.GeneralMatter.ToUpper())
+        activePage = "gmMatterPage";
+
+    string actionLink = "";
+    if (!string.IsNullOrEmpty(systemType))
+    {
+        var areaStr = "";
+        if (systemType.ToUpper() == SystemTypeCode.Patent.ToUpper())
+            areaStr = "Patent";
+        else if (systemType.ToUpper() == SystemTypeCode.Trademark.ToUpper())
+            areaStr = "Trademark";
+        else if (systemType.ToUpper() == SystemTypeCode.GeneralMatter.ToUpper())
+            areaStr = "GeneralMatter";
+
+        actionLink = Url.Action("DetailLink", "ActionDue", new { area = areaStr, id = 0, parentId = dataKeyValue, actionTypeId = "actualValue" });
+    };
+
+    var isNewDocVerification = ViewData["IsNewDocVerification"] == null ? false : (bool)ViewData["IsNewDocVerification"];
+    if (isNewDocVerification) showVerification = false;
+
+    var defaultResponsible = new List<string>();
+    if (Model.DefaultResponsibles != null && Model.DefaultResponsibles.Any())
+        defaultResponsible = Model.DefaultResponsibles.Where(d => !string.IsNullOrEmpty(d)).ToList();
+}
+
+<script>
+    function docTypeChange(e) {
+        const selected = e.sender.text();
+        const dialog = $("#documentEditorDialog").last();
+
+        if (selected.toLowerCase() === "link") {
+            dialog.find(".entry-url").removeClass("d-none");
+            dialog.find(".entry-file").addClass("d-none");
+        }
+        else {
+            dialog.find(".entry-url").addClass("d-none");
+            dialog.find(".entry-file").removeClass("d-none");
+        }
+
+        const defaultBox = dialog.find(".default-box");
+        if (defaultBox.length > 0) {
+            if (selected.toLowerCase() === "image")
+               $(defaultBox).removeClass("d-none");
+            else {
+                $(defaultBox).addClass("d-none");
+                $(defaultBox).find("#IsDefault").prop("checked",false);
+            }
+               
+        }
+    }
+</script>
+
+@if (showVerification)
+{
+    <script>
+        $(document).ready(() => {
+            $("#IsActRequired").change(function (e) {
+                $(".document-verification").removeClass("d-none").hide();
+                $(".check-act").removeClass("d-none").hide();
+                if (e.target.checked) {
+                    $(".document-verification").show();
+                    $(".check-act").show();
+                }
+                else {
+                    $("#CheckAct").prop("checked", false);
+                }
+                    
+            });
+
+            pageHelper.kendoGridDirtyTracking($(`#documentVerificationActGrid`), { name: 'documentVerificationActGrid' });
+        });
+
+        function docActionTypeOnChange(e) {
+            if (e.dataItem) {
+                const row = $(`#${e.sender.element[0].id}`).closest("tr");
+                const keyId = e.dataItem["KeyId"];
+                const baseDate = e.dataItem["BaseDate"];
+
+                const grid = $("#documentVerificationActGrid").data("kendoGrid");
+                const dataItem = grid.dataItem(row);
+
+                if (keyId) {
+                    var keyArr = keyId.split("|");
+                    var dataKey = keyArr[0];
+                    var dataKeyValue = keyArr[1];
+                    if (dataKey.toLowerCase() == "actid") {
+                        dataItem.ActId = dataKeyValue;
+                        dataItem.ActionTypeID = 0;
+                    }
+                    else if (dataKey.toLowerCase() == "actiontypeid") {
+                        dataItem.ActionTypeID = dataKeyValue;
+                        dataItem.ActId = 0;
+                    }
+                }
+                dataItem.BaseDate = e.dataItem["BaseDate"];
+                var baseDateField = $(row).find(".baseDate-field")
+                if (baseDateField) {
+                    baseDateField.html(kendo.htmlEncode(baseDate));
+                    if (dataItem.BaseDate) {
+                        baseDateField.removeClass("editable-cell");
+                    }
+                    else if (@isActFullModify.ToString().ToLower() && !dataItem.BaseDate) {
+                        baseDateField.addClass("editable-cell");
+                    }
+                }
+            }
+        };
+
+        function docVerificationDataBinding(e) {
+            e.sender.tbody.find(".k-grid-delete").hide();
+            const grid = $("#" + e.sender.element[0].id).data("kendoGrid");
+            const data = grid.dataSource.view();
+            if (data) {
+                var filteredData = data.filter(function (el) { return el.VerifyId > 0; });
+                if (filteredData && filteredData.length > 1) {
+                    for (var i = 0; i < filteredData.length; i++) {
+                        var trow = grid.tbody.find("tr[data-uid='" + filteredData[i].uid + "']");
+                        trow.find(".k-grid-delete").show();
+                        filteredData[i].CanDelete = true;
+                    }
+                }
+                else if (filteredData && filteredData.length <= 1) {
+                    for (var i = 0; i < filteredData.length; i++) {
+                        var trow = grid.tbody.find("tr[data-uid='" + filteredData[i].uid + "']");
+                        trow.find(".k-grid-delete").hide();
+                        filteredData[i].CanDelete = false;
+                    }
+                }
+            }
+        };
+
+        function docVerificationDataBound(e) {
+            const gridId = e.sender.element[0].id;
+            const grid = $("#" + gridId).data("kendoGrid");
+            const data = grid.dataSource.view();
+            for (var i = 0; i < data.length; i++) {
+                const trow = grid.tbody.find("tr[data-uid='" + data[i].uid + "']");
+                if (@isActFullModify.ToString().ToLower() && !data[i].BaseDate || data[i].BaseDate == null) {
+                    trow.children("td.baseDate-field").addClass("editable-cell");
+                }
+            }
+        }
+    </script>
+}
+
+
+<div id="documentEditorDialog" class="modal fade" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="documentEditorDialogTitle" aria-hidden="true"
+     data-cancel-message="@Localizer["Changes will not be saved. Do you want to continue?"]"
+     data-cancel-title="@Localizer["Confirm Cancel Changes"]"
+     data-missing-action="@Localizer["Please select action(s)."]"
+     data-missing-basedate="@Localizer["Base Date field is required."]">
+    <div class="modal-dialog  modal-xl" role="document">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="documentEditorDialogTitle">@Localizer["Document Detail"]</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="@Localizer["Close"]">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body container-fluid">
+                <form id="documentEditorForm" asp-area="Shared" asp-controller="DocDocuments" asp-action="@Model.SaveAction" method="post" enctype="multipart/form-data">
+                    <div id="errorSummary" class="alert alert-danger d-none alert-dismissible fade show" role="alert">
+                        <div class="content"></div>
+                        <button type="button" class="close alert-close" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="form-row mb-2 cpiMainEntry">
+                        <div class="col">
+                            <div class="form-group float-label">
+                                <label asp-for="DocName"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="DocName" style="min-height:45px" />
+                                <span asp-validation-for="DocName"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="docDetailTab" role="tablist">
+                        <li class="nav-item">
+                            <a class="nav-link active" id="docDetailTab" data-toggle="tab" role="tab" aria-controls="docDetailTabContent" aria-selected="true" href="#docDetailTabContent">@Localizer["Details"]</a>
+                        </li>
+                        @if (Model.ParentId > 0)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" id="docTagsTab" data-toggle="tab" role="tab" aria-controls="docTagsTabContent" href="#docTagsTabContent">
+                                    @Localizer["Tags"]
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                    <div class="tab-content">
+                        <div class="tab-pane show active" id="docDetailTabContent" role="tabpanel" aria-labelledby="docDetailTab">
+                            <div class="cpiMainEntry">
+                                <input type="hidden" asp-for="DocId" />
+                                @*<input type="hidden" asp-for="FolderId" />*@
+                                <input type="hidden" name="FolderId" value="@Model.FolderId" />
+                                <input type="hidden" asp-for="FileId" />
+                                <input type="hidden" asp-for="ParentId" />
+                                <input type="hidden" asp-for="DocumentLink" />
+                                <input type="hidden" asp-for="CreatedBy" />
+                                <input type="hidden" asp-for="DateCreated" />
+                                <input type="hidden" asp-for="LockedBy" />
+                                <input type="hidden" asp-for="RoleLink" />     
+                                <input type="hidden" asp-for="Source" />
+                                <input type="hidden" asp-for="RandomGuid" />
+                                @if (Model.DocId > 0)
+                                {
+                                    <input type="hidden" name="tStamp" value="@Convert.ToBase64String(Model.tStamp)" />
+                                }
+
+                                <div class="form-row">
+                                    <div class="col">
+                                        <div class="form-group float-label">
+                                            <label asp-for="Author"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="Author" readonly style="min-height:45px" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-row pt-2 pb-2 entry-file @(Model.DocTypeName.ToLower() == "link" ? "d-none": "")" style="font-size: small">
+                                    <div id="uploadImageRow" class="col-12">
+                                        @(Html.Kendo().Upload()
+                                        .Name("UploadedFiles")
+                                        .Messages(m => m.Select(Localizer["Select a file to upload..."]))
+                                        .Multiple(false) // limit upload to one file at a time
+                                        .Validation(validation => validation.MaxFileSize(fileSizeLimit))
+                                        )
+                                        <input type="hidden" id="UploadedFilesError" name="UploadedFilesError" value="@Localizer["Please upload an image or document."]" />
+                                    </div>
+                                </div>
+                                <div class="form-row entry-url @(Model.DocTypeName.ToLower() != "link" ? "d-none": "")">
+                                    <div class="col">
+                                        <div id="urlRow" class="form-group float-label">
+                                            <label asp-for="DocUrl"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="DocUrl" style="min-height:45px" />
+                                            <input id="UrlError" type="hidden" name="UrlError" value="@Localizer["Please enter a valid URL."]" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="col-md-3">
+                                        <div class="form-group float-label">
+                                            <label asp-for="DocTypeId"></label>
+                                            @await Component.InvokeAsync("ComboBox", new
+                                            {
+                                            name = "DocTypeId",
+                                            area="Shared",
+                                            controller = "DocType",
+                                            action = "GetPicklistData",
+                                            textProperty = "DocTypeName",
+                                            valueProperty = "DocTypeId",
+                                            defaultValue = Model.DocTypeId == -1 ? (Model.DocTypeName ?? "") : Model.DocTypeId == null || Model.DocTypeId == 0 ? "" : Model.DocTypeId.ToString(),
+                                            defaultText = Model.DocTypeName,
+                                            onChange = "docTypeChange"
+                                            })
+                                        </div>
+                                    </div>
+                                    <div class="col-md d-flex">
+                                        <div class="pr-5">
+                                            <label asp-for="IsPrintOnReport"></label> <br />
+                                            <input type="checkbox" asp-for="IsPrintOnReport" />
+                                        </div>
+                                        @if (Model.HasDefault)
+                                        {
+                                            <div class="default-box pr-5 @(showDefault ? "": "d-none")">
+                                                    <label asp-for="IsDefault"></label> <br />
+                                                    <input type="checkbox" asp-for="IsDefault" />
+                                            </div>    
+                                        }
+                                        
+                                        <div class="pr-5">
+                                            <label asp-for="IsPrivate"></label> <br />
+                                            <input type="checkbox" asp-for="IsPrivate" />
+                                        </div>
+                                        <div class="pr-5">
+                                            <label asp-for="IsVerified"></label> <br />
+                                            <input type="checkbox" asp-for="IsVerified" />
+                                        </div>
+                                        @if (showReleaseLock)
+                                        {
+                                            <div class="pr-5">
+                                                <label asp-for="ReleaseFileLock"></label> <br />
+                                                <input type="checkbox" asp-for="ReleaseFileLock" checked />
+                                            </div>
+                                        }
+                                        <div class="pr-5">
+                                            <label asp-for="IncludeInWorkflow"></label> <br />
+                                            <input type="checkbox" asp-for="IncludeInWorkflow" />
+                                        </div>
+                                        @if (showVerification)
+                                        {
+                                            <div class="pr-5">
+                                                <label asp-for="IsActRequired"></label> <br />
+                                                <input type="checkbox" asp-for="IsActRequired" />
+                                            </div>                                            
+                                        }
+                                        else
+                                        {
+                                            <input type="hidden" asp-for="IsActRequired" />
+                                        }
+                                        <div class="pr-5 check-act @((showVerification && Model.IsActRequired)? "" : "d-none")">
+                                            <label asp-for="CheckAct"></label> <br />
+                                            <input type="checkbox" asp-for="CheckAct" />
+                                        </div>
+                                    </div>
+
+                                </div>
+                                @if (!isNewDocVerification)
+                                {
+                                    <div class="form-row">                                        
+                                        <div class="col-md-4">
+                                            <div class="form-group float-label">
+                                                <label asp-for="Responsibles"></label>
+                                                @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("Responsibles", "DocumentVerification", "Shared", false, "Name", "GetDocResponsibleCombinedList", "", "Id", "", defaultResponsible.ToArray()))
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                @if (showVerification)
+                                {
+                                    <div class="form-row document-verification @(Model.IsActRequired ? "" : "d-none")">                                        
+                                        <div class="col-md-12">
+                                            @(Html.Kendo().Grid<DocVerificationViewModel>()
+                                                .Name("documentVerificationActGrid")
+                                                .Columns(columns =>
+                                                {
+                                                    columns.Bound(p => p.ActionType).Width(250)
+                                                    .Title(Localizer["Action Type"])
+                                                    .EditorTemplateName("ComboBox")
+                                                    .EditorViewData(new
+                                                    {
+                                                        action = "GetCorrespondingActList",
+                                                        controller = "DocumentVerification",
+                                                        dataValueField = "ActionType",
+                                                        dataTextField = "ActionType",
+                                                        onSelect = "docActionTypeOnChange",
+                                                        limitToList = true,
+                                                        serverFiltering = false,
+                                                        valuePrimitive = true,
+                                                        readData = $"function() {{return {{screenCode: '{screenCode}', parentId: {Model.ParentId} }} }}",
+                                                        listWidth = 500,
+                                                        columns = new List<ComboBoxColumn> { 
+                                                            new ComboBoxColumn { Name = "ActionType", Header = Localizer["Action Type"], Width = 400 }, 
+                                                            new ComboBoxColumn { Name = "BaseDate", Header = Localizer["Base Date"], Width = 100 },
+                                                            new ComboBoxColumn { Name = "Source", Header = Localizer["Source"], Width = 90 } 
+                                                        }
+                                                    })
+                                                    .HtmlAttributes(new { @class = "editable-cell actionType-field" });
+
+                                                    columns.Bound(a => a.BaseDate)
+                                                        .ClientTemplate("#= (BaseDate == null) ? '' : kendo.toString(BaseDate,'dd-MMM-yyyy')#")
+                                                        .EditorTemplateName("Date")
+                                                        .Editable($"function(e) {{ return ({isActFullModify.ToString().ToLower()} && (e.BaseDate == null || e.ActionTypeID > 0));}}")
+                                                        .HtmlAttributes(new { @class = "baseDate-field" })
+                                                        .Width(90);
+
+                                                    columns.Bound(a => a.VerifiedBy).Title(Localizer["Verified By"]).Width(100);
+                                                    columns.Bound(a => a.DateVerified).Title(Localizer["Verified Date"]).Format("{0:dd-MMM-yyyy}").Width(90);
+
+                                                    columns.Bound(opt => opt.ActionTypeID).Hidden(true);
+                                                    columns.Bound(opt => opt.ActId).Hidden(true);
+
+                                                    columns.Command(command =>
+                                                    {
+                                                        command.Custom("AddAction")
+                                                            .Click($"function(e) {{ var dataItem = this.dataItem($(e.currentTarget).closest('tr')); var url = '{actionLink}'; url = url.replace('actualValue', dataItem.ActionTypeID); window.open(url, '_blank');}}")
+                                                            .IconClass("k-icon fal fa-search-plus")
+                                                            .Text($"<span class='grid-action-label'>{Localizer["Add Action"]}</span>")
+                                                            .HtmlAttributes(new { @class = "grid-action" })
+                                                            .Visible("function(dataItem) { return (dataItem.ActionTypeID > 0 && dataItem.ActId == 0);}");
+                                                        command.Custom("Delete")
+                                                            .Click($"function(e) {{ {@activePage}.deleteGridRow(e,this); }}")
+                                                            .IconClass("k-icon fal fa-trash-alt")
+                                                            .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                                            .HtmlAttributes(new { @class = "grid-action" })
+                                                            .Visible("function(dataItem){ return dataItem.CanDelete; }");
+                                                    }).Width(10);
+                                                })
+                                                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                                                .ToolBar(toolbar =>
+                                                {
+                                                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                                                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                                                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                                                })
+                                                .Editable(editable => editable
+                                                .Enabled(true)
+                                                .Mode(GridEditMode.InCell)
+                                                .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false)
+                                                )
+                                                .Pageable()
+                                                .AutoBind(true)
+                                                .DataSource(dataSource => dataSource
+                                                .Ajax()
+                                                .Batch(true)
+                                                .PageSize(settings.SubFormPageSize)
+                                                .ServerOperation(false)
+                                                .Model(model =>
+                                                {
+                                                    model.Id(opt => opt.VerifyId);
+                                                    model.Field(opt => opt.DocId).Editable(false).DefaultValue(Model.DocId);
+                                                    model.Field(opt => opt.ActionType).Editable(true);
+                                                    model.Field(opt => opt.BaseDate).Editable(isActFullModify);
+                                                    model.Field(opt => opt.VerifiedBy).Editable(false);
+                                                    model.Field(opt => opt.DateVerified).Editable(false);
+                                                    model.Field(opt => opt.RandomGuid).Editable(false).DefaultValue(Model.RandomGuid);
+                                                })
+                                                .Read(read => read.Action("DocVerificationRead", "DocumentVerification", new { docId = Model.DocId, documentLink = docLink, randomGuid = Model.RandomGuid }))
+                                                .Update(update => update.Action("DocVerificationUpdate", "DocumentVerification", new { docId = Model.DocId, documentLink = docLink }))
+                                                .Destroy(destroy => destroy.Action("DocVerificationDelete", "DocumentVerification"))
+                                                .Events(events =>
+                                                {
+                                                    events.Error("pageHelper.onGridError");
+                                                })
+                                                )
+                                                .Events(events =>
+                                                {
+                                                    events.DataBound("docVerificationDataBound");
+                                                    events.DataBinding("docVerificationDataBinding");
+                                                })
+                                                .HtmlAttributes(new { @class = "k-grid-border" })
+                                                )
+                                        </div>
+                                    </div>
+                                }
+@*                              <div class="form-row">
+                                    <div class="col">
+                                        <div class="form-group float-label">
+                                            <label asp-for="Tags"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="Tags"  style="height:43px"/>
+                                        </div>
+                                    </div>
+                                </div>
+*@                                <div class="form-row">
+                                    <div class="col">
+                                        <div class="form-group float-label">
+                                            <label asp-for="Remarks"></label>
+                                            <textarea class="form-control form-control-sm" rows="4" asp-for="Remarks"></textarea>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                        @if (Model.ParentId > 0)
+                        {
+                            <div class="tab-pane show" id="docTagsTabContent" role="tabpanel" aria-labelledby="docTagsTab">
+                                @await Component.InvokeAsync("GridDocumentsTag", new GridOptions { ParentId = Model.DocId, Controller = "DocDocuments",Area="Shared"})
+                            </div>
+                        }
+                        
+                    </div>
+
+                    <div class="modal-footer">
+                        <button id="save" type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                        <button id="cancel" type="button" class="btn btn-secondary  float-right" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+

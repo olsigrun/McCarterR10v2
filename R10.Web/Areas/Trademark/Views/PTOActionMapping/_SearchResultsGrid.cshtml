@@ -1,0 +1,69 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<PTOActionMappingResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var permission = Model.PagePermission;
+    var gridName = $"{Model.PageId}-Grid";
+}
+
+@(Html.Kendo().Grid<TLMapActionDueSource>()
+                .Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.MapCountry).Width(150);
+                    columns.Bound(m => m.MapSearchAction);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate("", "", Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Excel(excel => excel.FileName("ActionMapping.xlsx").AllPages(true))
+                .Events(events =>
+                {
+                    events.Change("function() {ptoMappingPage.onSourceRowSelect(this);}");
+                    events.DataBound("ptoMappingPage.onSourceRowDataBound");
+                })
+                .DataSource(dataSource => dataSource
+                .Ajax()
+                .Events(events => events.Error("ptoMappingPage.searchResultGridError"))
+                .Events(events => events.RequestEnd("ptoMappingPage.searchResultGridRequestEnd"))
+                // .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .PageSize(Model.GridPageSize)
+                .Read(read => read.Action("PageRead", "PTOActionMapping")
+                .Data("ptoMappingPage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.MapSourceId))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+
+    <div id="detailForm" class="pto-mapping d-none"
+         data-error-message="@Localizer["An error occurred. No updates were made."]"
+         data-save-message="@Localizer["Record has been saved successfully." ]"
+         data-dirty-message="@Localizer["Please save or cancel your pending changes first."]"
+         data-delete-title="@Localizer["Confirm Delete"]"
+         data-entry-screen-url="@Url.Action("GetEntryScreen")"
+         data-cancel-title="@Localizer["Confirm Cancel Changes"]"
+         data-cancel-message="@Localizer["Changes will not be saved. Do you want to continue?"]">
+
+        <input type="hidden" id="ptoMappingSearchAction" />
+        <input type="hidden" id="ptoMappingCountry" />
+        <input type="hidden" id="mapSourceId" />
+        <input type="hidden" id="ptoMappingActionType" />
+
+        <div id="pto-mapping-grids">
+        </div>
+    </div>
+    <script>ptoMappingPage.initialize('@gridName')</script>
+    
+<style>
+    #@gridName tr:hover {
+        cursor:pointer;
+    }
+    #@(gridName) tr.k-state-selected {
+        background-color: var(--grid-hover) !important;
+    }
+</style>

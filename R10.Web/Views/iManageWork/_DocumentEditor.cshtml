@@ -1,0 +1,223 @@
+﻿@model DocumentViewModel
+@using R10.Web.Interfaces.RMS
+@using R10.Web.Areas.RMS.ViewModels
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject IRMSDocViewModelService RMSDocViewModelService;
+@{
+    var settings = await Settings.GetSetting();
+
+    var isEdit = Model.DocId > 0;
+    var showTags = Model.DocId > 0; //hide tags when uploading new document
+    var showName = Model.DocId > 0; //hide name and type when uploading new document
+    var showOptions = true;         //hide options when uploading new RMS required document
+    var showVerification = false;   //hide verification when uploading new RMS required document
+    var fileSizeLimit = settings.FileUploadSizeLimit;
+
+    var isNewDocVerification = (bool)(ViewData["IsNewDocVerification"] ?? false);
+    if (isNewDocVerification) showVerification = false;
+
+    var defaultResponsible = new List<string>();
+    if (Model.DefaultResponsibles != null && Model.DefaultResponsibles.Any())
+        defaultResponsible = Model.DefaultResponsibles.Where(d => !string.IsNullOrEmpty(d)).ToList();
+
+    var isRMS = (bool)(ViewData["IsRMS"] ?? false);
+    var rmsDocId = (int)(ViewData["RMSDocId"] ?? 0);
+    var dueId = (int)(ViewData["DueId"] ?? 0);
+    var requiredDocs = new List<RMSDueDocViewModel>();
+
+    var fromParent = (bool)(ViewData["FromParent"] ?? false);
+    var showDefault = Model.IsImage && !fromParent;
+
+    if (isRMS)
+    {
+        if (dueId > 0)
+        {
+            requiredDocs = await RMSDocViewModelService.GetDueDocs(dueId, true); //only show required docs
+        }
+        showOptions = false;
+        showVerification = false;
+    }
+}
+<div class="document-editor">
+    <ul class="nav nav-tabs nav-tabs-horizontal" id="docDetailTab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="docDetailTab" data-toggle="tab" role="tab" aria-controls="docDetailTabContent" aria-selected="true" href="#docDetailTabContent">@Localizer["Details"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="docRemarksTab" data-toggle="tab" role="tab" aria-controls="docRemarksTabContent" aria-selected="true" href="#docRemarksTabContent">@Localizer["Remarks"]</a>
+        </li>
+        @if (showTags)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="docTagsTab" data-toggle="tab" role="tab" aria-controls="docTagsTabContent" href="#docTagsTabContent">
+                    @Localizer["Tags"]
+                </a>
+            </li>
+        }
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane page-content show active" id="docDetailTabContent" role="tabpanel" aria-labelledby="docDetailTab">
+            <form method="post" action="@ViewData["FormAction"]">
+                @* iManage fields *@
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" asp-for="Extension" />
+                <input type="hidden" asp-for="WorkName" />
+                <input type="hidden" asp-for="WorkType" />
+                @* tblDocDocument fields *@
+                <input type="hidden" asp-for="DocId" />
+                <input type="hidden" asp-for="FolderId" /> @* asp-for gets imanage folderId if value is not explicit *@
+                <input type="hidden" asp-for="Author" />
+                <input type="hidden" asp-for="DocName" />
+                <input type="hidden" asp-for="DocTypeId" />
+                <input type="hidden" asp-for="DocUrl" />
+                <input type="hidden" asp-for="FileId" />
+                <input type="hidden" asp-for="LockedBy" />
+                <input type="hidden" asp-for="CreatedBy" />
+                <input type="hidden" asp-for="UpdatedBy" />
+                <input type="hidden" asp-for="DateCreated" value="@Model.DateCreated.FormatToSave()" />
+                <input type="hidden" asp-for="LastUpdate" value="@Model.LastUpdate.FormatToSave()" />
+                <input type="hidden" asp-for="tStamp" />
+                <input type="hidden" asp-for="Tags" />
+                <input type="hidden" asp-for="Source" />
+                @if (isRMS)
+                {
+                    <input type="hidden" name="DueId" value="@dueId" />
+                    <div class="form-row">
+                        <div class="col-md-6">
+                            <div class="form-group float-label">
+                                <label>@Localizer["Document"]</label>
+                                @(Html.Kendo().DropDownList()
+                                    .Name("RMSDocId")
+                                    .DataTextField("DocName")
+                                    .DataValueField("DocId")
+                                    .BindTo(requiredDocs)
+                                    .Value(rmsDocId.ToString())
+                                    )
+                            </div>
+                        </div>
+                    </div>
+                }
+                <div class="form-row pt-2 pb-2 entry-file" style="font-size: small">
+                    <div class="file-upload col-12">
+                        @(Html.Kendo().Upload()
+                            .Name("FormFile")
+                            .Messages(m => m.Select(string.IsNullOrEmpty(Model.Id) ? Localizer["Select a file to upload..."].ToString() : Localizer["Upload new version..."].ToString()))
+                            .Multiple(false)
+                            //Drag and drop has no file size validation
+                            //.Validation(validation => validation.MaxFileSize(fileSizeLimit))
+                            .HtmlAttributes(new { data_required = (string.IsNullOrEmpty(Model.Id) ? Localizer["Please select a file to upload."].ToString() : "") })
+                            .Events(events => events
+                                .Select("iManage.formFileOnSelect")
+                                .Remove("iManage.formFileOnRemove")
+                                )
+                            )
+                        <span asp-validation-for="FormFile"></span>
+                    </div>
+                </div>
+                @if (showOptions || isEdit)
+                {
+                    @if (showName)
+                    {
+                        <div class="form-row doc-filename">
+                            <div class="col-md-8">
+                                <div class="form-group float-label">
+                                    <label asp-for="Name"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="Name" style="min-height:45px" />
+                                    <span asp-validation-for="Name"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Type"></label>
+                                    @(
+                                        Html.Kendo().DropDownList()
+                                        .Name("Type")
+                                        .DataTextField("Text")
+                                        .DataValueField("Value")
+                                        .DataSource(source =>
+                                        {
+                                            source.Read(read =>
+                                            {
+                                                read.Action("GetTypes", "iManageWork", new { Area = "" }).Data("iManage.defaultFolderReadData");
+                                            });
+                                        })
+                                        .Value(Model.Type)
+                                        .HtmlAttributes(new { style = "width: 100%" })
+                                        )
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    <div class="form-row">
+                        <div class="col-md">
+                            <fieldset class="group">
+                                <legend></legend>
+                                <ul class="doc-settings">
+                                    <li><input type="checkbox" asp-for="IsPrintOnReport" /><label asp-for="IsPrintOnReport"></label></li>
+                                    <li class="default-box @(showDefault ? "": "d-none")"><input type="checkbox" asp-for="IsDefault" /><label asp-for="IsDefault"></label></li>
+                                    <li><input type="checkbox" asp-for="IsPrivate" /><label asp-for="IsPrivate"></label></li>
+                                    <li><input type="checkbox" asp-for="IsVerified" /><label asp-for="IsVerified"></label></li>
+                                    <li><input type="checkbox" asp-for="IncludeInWorkflow" /><label asp-for="IncludeInWorkflow"></label></li>
+                                    @if (showVerification)
+                                    {
+                                        <li><input type="checkbox" asp-for="IsActRequired" /><label asp-for="IsActRequired"></label></li>
+                                    }
+                                    else
+                                    {
+                                        <li class="d-none"><input type="hidden" asp-for="IsActRequired" /></li>
+                                    }
+                                </ul>
+                            </fieldset>
+                        </div>
+                    </div>
+                    @if (!isNewDocVerification)
+                    {
+                        <div class="form-row">
+                            <div class="col-md-8">
+                                <div class="form-group float-label">
+                                    <label asp-for="Responsibles"></label>
+                                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("Responsibles", "DocumentVerification", "Shared", false, "Name", "GetDocResponsibleCombinedList", "", "Id", "", defaultResponsible.ToArray()))
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </form>
+        </div>
+        <div class="tab-pane page-content" id="docRemarksTabContent" role="tabpanel" aria-labelledby="docRemarksTab">
+            <textarea class="form-control form-control-sm" rows="6" asp-for="Remarks"></textarea>
+        </div>
+        @if (showTags)
+        {
+            <div class="tab-pane" id="docTagsTabContent" role="tabpanel" aria-labelledby="docTagsTab">
+                @await Component.InvokeAsync("GridDocumentsTag", new GridOptions { ParentId = Model.DocId, Controller = "DocDocuments", Area = "Shared" })
+            </div>
+        }
+    </div>
+</div>
+<style>
+    ul.doc-settings {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+        ul.doc-settings li {
+            display: inline-block;
+            width: 15em;
+        }
+
+            ul.doc-settings li input {
+                margin-right: .25em;
+            }
+
+            ul.doc-settings li label {
+                margin-left: 5px;
+            }
+</style>
+<script>
+    $(document).ready(function () {
+        iManage.initializeEditor();
+    });
+</script>

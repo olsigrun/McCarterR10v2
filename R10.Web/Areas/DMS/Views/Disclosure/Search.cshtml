@@ -1,0 +1,315 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var caseNumberLabel = settings.LabelCaseNumber;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+    var ownerLabel = settings.LabelOwner;
+    var ownerNameLabel = settings.LabelOwnerName;
+    var clientRefLabel = settings.LabelClientRef;
+
+    ViewBag.Title = "Disclosure Search";
+    var searchUrl = Url.Action("Search", "Disclosure").ToLower();
+    ViewBag.Url = $"{searchUrl}{(!searchUrl.EndsWith("search") ? "/search" : "")}";
+    var screen = "disclosureSearch";
+}
+
+<form id="disclosureSearchForm" method="post" asp-action="Search">
+    <vc:search-page-buttons can-add="ViewBag.CanAddRecord" title="@ViewData["Title"]"></vc:search-page-buttons>
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2">
+                <label for="DisclosureNumber">@Localizer[disclosureNumberLabel]</label>
+                @await Component.InvokeAsync("ComboBox", new { name = "DisclosureNumber", controller = "Disclosure", area = "DMS", screen = screen })
+            </div>
+            <div class="col-md-2">
+                <label for="Client">@Localizer[clientLabel]</label>
+                @await Component.InvokeAsync("ComboBoxClient", new { name = "ClientID", textProperty = "ClientCode", valueProperty = "ClientID", area = "DMS", controller = "DisclosureLookup", screen = screen, requiredRelation = "ClientDisclosures" })
+            </div>
+            <div class="col-md-4">
+                <label for="ClientName">@Localizer[clientNameLabel]</label>
+                @await Component.InvokeAsync("ComboBoxClient", new { name = "DisclosureClient.ClientID", textProperty = "ClientName", valueProperty = "ClientID", area = "DMS", controller = "DisclosureLookup", screen = screen, requiredRelation = "ClientDisclosures" })
+            </div>
+            <div class="col-md-4">
+                <h4>Saved Criteria</h4>
+            </div>
+        </div>
+        <div class="row form-group">
+            <div class="col-md-2">
+                <label for="Client">@Localizer["Recommendation"]</label>
+                @await Component.InvokeAsync("ComboBox", new { name = "Recommendation", controller = "Disclosure", area = "DMS", screen = screen })
+            </div>
+            <div class="col-md-6">
+                <label for="DiscTitle">@Localizer["Title"]</label>
+                @await Component.InvokeAsync("ComboBox", new { name = "DiscTitle", controller = "Disclosure", area = "DMS", screen = screen })
+            </div>
+        </div>
+        <ul class="nav nav-tabs" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" id="mainTab" data-toggle="tab" href="#mainTabContent" role="tab" aria-controls="mainTabContent" aria-selected="true">@Localizer["Main Info"]</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-toggle="tab" id="otherInfoTab" href="#otherInfoTabContent" role="tab" aria-controls="otherInfoTabContent" aria-selected="false">@Localizer["Other Info"]</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-toggle="tab" id="relatedInfoTab" href="#relatedInfoTabContent" role="tab" aria-controls="relatedInfoTabContent" aria-selected="false">@Localizer["Related Info"]</a>
+            </li>
+        </ul>
+        <div class="tab-content">
+            <div class="tab-pane fade show active border border-top-0 px-4" id="mainTabContent" role="tabpanel" aria-labelledby="mainTab">
+                <div class="row">
+                    <div class="col-md-4">
+                        <label>@Localizer["Disclosure Status"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "DisclosureStatus", controller = "Disclosure", area = "DMS", screen = screen })
+                    </div>
+                    <div class="col-md-2"></div>
+                    <div class="col-md-4 col-lg-3">
+                        <label>@Localizer["Disclosure Date"]</label>
+                        @(Html.Kendo().DatePicker().Name("DisclosureDateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                    </div>
+                    <div class="col-md-3">
+                        <label>@Localizer["To"]</label>
+                        @(Html.Kendo().DatePicker().Name("DisclosureDateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-2">
+                        <label for="Owner">@Localizer[ownerLabel]</label>
+                        @await Component.InvokeAsync("ComboBoxOwner", new { name = "OwnerID", textProperty = "OwnerCode", valueProperty = "OwnerID", area = "DMS", controller = "DisclosureLookup", screen = screen, requiredRelation = "OwnerDisclosures" })
+                    </div>
+                    <div class="col-md-4">
+                        <label for="OwnerName">@Localizer[ownerNameLabel]</label>
+                        @await Component.InvokeAsync("ComboBoxOwner", new { name = "DisclosureOwner.OwnerID", textProperty = "OwnerName", valueProperty = "OwnerID", area = "DMS", controller = "DisclosureLookup", screen = screen, requiredRelation = "OwnerDisclosures" })
+                    </div>
+                    <div class="col-md-2">
+                        <label for="Attorney">@Localizer["Attorney"]</label>
+                        @await Component.InvokeAsync("ComboBoxAttorney", new { name = "AttorneyID", textProperty = "AttorneyCode", valueProperty = "AttorneyID", area = "DMS", controller = "DisclosureLookup", screen = screen, requiredRelation = "AttorneyDisclosures" })
+                    </div>
+                    <div class="col-md-4">
+                        <label for="AttorneyName">@Localizer["Attorney Name"]</label>
+                        @await Component.InvokeAsync("ComboBoxAttorney", new { name = "Attorney.AttorneyID", textProperty = "AttorneyName", valueProperty = "AttorneyID", area = "DMS", controller = "DisclosureLookup", screen = screen, requiredRelation = "AttorneyDisclosures" })
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md">
+                        <label>@Localizer["Remarks"]</label>
+                        <textarea type="text" name="Remarks" class="form-control" rows="1"></textarea>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md">
+                        <label>@Localizer["Abstract"]</label>
+                        <textarea type="text" name="Abstract" class="form-control" rows="1"></textarea>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3">
+                        <label>@Localizer["Inventor"]</label>
+                        @await Component.InvokeAsync("ComboBoxInventor", new { name = "Inventors.InventorID", textProperty = "Inventor", valueProperty = "InventorID", system = "DMS", screen = $"2{screen}", requiredRelation = "InventorDisclosures" })
+                    </div>
+                    <div class="col-md-3">
+                        <label>@Localizer["Created By"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy", controller = "Disclosure", area = "DMS", screen = screen })
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label>@Localizer["Date Created"]</label>
+                        @(Html.Kendo().DatePicker().Name("DateCreatedFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                    </div>
+                    <div class="col-md-3">
+                        <label>@Localizer["To"]</label>
+                        @(Html.Kendo().DatePicker().Name("DateCreatedTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3">
+                        <label>@Localizer["Abstract Language"]</label>
+                        @await Component.InvokeAsync("ComboBoxLanguage", new { name = "Abstracts.LanguageId", textProperty = "LanguageName", valueProperty = "KeyID", system = "Shared", screen = screen, requiredRelation = "LanguageDMSAbstracts" })
+
+                    </div>
+                    <div class="col-md-3">
+                        <label>@Localizer["Updated By"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "UpdatedBy", controller = "Disclosure", area = "DMS", screen = screen })
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <label>@Localizer["Last Update"]</label>
+                        @(Html.Kendo().DatePicker().Name("LastUpdateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                    </div>
+                    <div class="col-md-3">
+                        <label>@Localizer["To"]</label>
+                        @(Html.Kendo().DatePicker().Name("LastUpdateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                    </div>
+                </div>
+                <br />
+            </div>
+            <div class="tab-pane fade border border-top-0 px-4" id="otherInfoTabContent" role="tabpanel" aria-labelledby="otherInfoTab">
+                <div class="row">
+                    <div class="col">
+                        <h4>@Localizer["Actions"]</h4>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label>@Localizer["Action Due"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "ActionDue", controller = "DMSAction", area = "DMS", screen = screen })
+                            </div>
+                            <div class="col-md-4 col-lg-3">
+                                <label>@Localizer["Due Date"]</label>
+                                @(Html.Kendo().DatePicker().Name("DueDateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                            </div>
+                            <div class="col-md-3">
+                                <label>@Localizer["To"]</label>
+                                @(Html.Kendo().DatePicker().Name("DueDateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                            </div>
+                        </div>
+                        <div class="row form-group">
+                            <div class="col-md-6">
+                                <label>@Localizer["Indicator"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "Indicator", controller = "DMSAction", area = "DMS", screen = screen })
+
+                            </div>
+                            <div class="col-md-4 col-lg-3">
+                                <label>@Localizer["Action Taken"]</label>
+                                @(Html.Kendo().DatePicker().Name("DateTakenFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                            </div>
+                            <div class="col-md-3">
+                                <label>@Localizer["To"]</label>
+                                @(Html.Kendo().DatePicker().Name("DateTakenTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                            </div>
+                        </div>
+                        <h4>@Localizer["Other Info"]</h4>
+                        <div class="row form-group">
+                            <div class="col-md-6 mt-2">
+                                <label>@Localizer["Keywords"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "Keywords.Keyword", controller = "DMSKeyword", textProperty = "Keyword", valueProperty = "Keyword", area = "DMS", screen = screen, requiredRelation = "" })
+                            </div>
+                            <div class="col-md-6 mt-2">
+                                <label>@Localizer["Images & Links"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "ImagesLinks", controller = "DMSImage", area = "DMS", screen = screen })
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            <div class="tab-pane fade border border-top-0 px-4" id="relatedInfoTabContent" role="tabpanel" aria-labelledby="relatedInfoTab">
+                <div class="row">
+                    <div class="col">
+                        <div class="row">
+                            <div class="col">
+                                <h4>@Localizer["Related Inventions Info"]</h4>
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <label for="CaseNumber">@Localizer[caseNumberLabel]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "InvRelated.CaseNumber", textProperty = "CaseNumber", controller = "DMSRelatedInvention", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="DisclosureStatus">@Localizer["Disclosure Status"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "InvRelated.DisclosureStatus", textProperty = "DisclosureStatus", controller = "DMSRelatedInvention", area = "DMS", screen = screen, })
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label for="Owner">@Localizer[ownerLabel]</label>
+                                        @await Component.InvokeAsync("ComboBoxOwner", new { name = "InvRelated.OwnerID", textProperty = "OwnerCode", valueProperty = "OwnerID", system = "Shared", screen = screen, requiredRelation = "OwnerDisclosures" })
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="OwnerName">@Localizer[ownerNameLabel]</label>
+                                        @await Component.InvokeAsync("ComboBoxOwner", new { name = "InvRelated.OwnerName", textProperty = "OwnerName", valueProperty = "OwnerID", system = "Shared", screen = screen, requiredRelation = "OwnerDisclosures" })
+                                    </div>
+                                </div>
+                                <div class="row form-group">
+                                    <div class="col-md-6">
+                                        <label for="InvTitle">@Localizer["Title"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "InvTitle", textProperty = "InvTitle", controller = "DMSRelatedInvention", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label for="Attorney">@Localizer["Attorney"]</label>
+                                        @await Component.InvokeAsync("ComboBoxAttorney", new { name = "InvRelated.AttorneyID", textProperty = "AttorneyCode", valueProperty = "AttorneyID", system = "Shared", action = "GetDMSDisclosureAttorneysList", screen = screen })
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="AttorneyName">@Localizer["Attorney Name"]</label>
+                                        @await Component.InvokeAsync("ComboBoxAttorney", new { name = "InvRelated.AttorneyName", textProperty = "AttorneyName", valueProperty = "AttorneyID", system = "Shared", action = "GetDMSDisclosureAttorneysList", screen = screen })
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col">
+                                <h4>@Localizer["Related Applications Info"]</h4>
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <label for="CaseNumber">@Localizer[caseNumberLabel]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "AppCaseNumber", textProperty = "CaseNumber", controller = "DMSRelatedApplication", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="ApplicationStatus">@Localizer["Application Status"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "ApplicationStatus", textProperty = "ApplicationStatus", controller = "DMSRelatedApplication", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label for="Country">@Localizer["Country"]</label>
+                                        @await Component.InvokeAsync("ComboBoxCountry", new { name = "AppRelated.Country", textProperty = "CountryCode", valueProperty = "CountryID", system = "Patent", screen = screen, requiredRelation = "" })
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="CountryName">@Localizer["Country Name"]</label>
+                                        @await Component.InvokeAsync("ComboBoxCountry", new { name = "AppRelated.CountryName", textProperty = "CountryName", valueProperty = "CountryID", system = "Patent", screen = screen, requiredRelation = "" })
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <label>@Localizer["SubCase"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "SubCase", controller = "DMSRelatedApplication", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>@Localizer["Application Number"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "AppNumber", controller = "DMSRelatedApplication", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-4 col-lg-3">
+                                        <label>@Localizer["Filing Date"]</label>
+                                        @(Html.Kendo().DatePicker().Name("FilDateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>@Localizer["To"]</label>
+                                        @(Html.Kendo().DatePicker().Name("FilDateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                </div>
+                                <div class="row form-group">
+                                    <div class="col-md-3">
+                                        <label>@Localizer["Case Type"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "CaseType", controller = "DMSRelatedApplication", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>@Localizer["Patent Number"]</label>
+                                        @await Component.InvokeAsync("ComboBox", new { name = "PatNumber", controller = "DMSRelatedApplication", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-4 col-lg-3">
+                                        <label>@Localizer["Issue Date"]</label>
+                                        @(Html.Kendo().DatePicker().Name("IssDateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>@Localizer["To"]</label>
+                                        @(Html.Kendo().DatePicker().Name("IssDateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div> @*tab-content end*@
+
+    </div> @*container-fluid end*@
+</form>
+
+
+
+<script>
+    $(document).ready(function () {
+        var url = '@ViewBag.Url';
+        var title = '@ViewBag.Title';
+        var searchForm = 'disclosureSearchForm';
+        container = $("#"+searchForm);
+
+        page.initializeSearchPage(url, title, searchForm);
+        container.find(".cpiButtonsSearch").cpiMainButtons();
+    });
+</script>

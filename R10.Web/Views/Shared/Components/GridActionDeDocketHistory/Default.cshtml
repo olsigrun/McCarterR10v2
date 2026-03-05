@@ -1,0 +1,62 @@
+﻿@model GridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+<div class="modal fade" id="deDocketHistoryDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["Instruction History"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body py-1 mx-2">
+                @(Html.Kendo().Grid<DueDateDeDocket>().Name("deDocketHistory")
+                        .Columns(columns =>
+                        {
+                            columns.Bound(h => h.Instruction).Width(260);
+                            columns.Bound(h => h.InstructedBy).Width(150);
+                            columns.Bound(h => h.InstructionDate).Width(150)
+                               .ClientTemplate("#= (InstructionDate == null) ? '' : kendo.toString(InstructionDate,'dd-MMM-yyyy')#");
+                            columns.Bound(h => h.CompletedBy).Width(150);
+                            columns.Bound(h => h.CompletedDate).Width(150)
+                              .ClientTemplate("#= (CompletedDate == null) ? '' : kendo.toString(CompletedDate,'dd-MMM-yyyy')#");
+                            columns.Bound(h => h.Remarks);
+                        })
+                    .Pageable(page => page.Responsive(false))
+                        .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                        .Sortable(sort => sort.AllowUnsort(false))
+                        //.Scrollable()
+                        .AutoBind(true)
+                        .DataSource(dataSource => dataSource
+                            .Ajax()
+                            .Batch(false)
+                            .PageSize(settings.SubFormPageSize)
+                            .ServerOperation(true)
+                            .Model(model =>
+                            {
+                                model.Id(h => h.DeDocketId);
+                            })
+                            .Read(create => create.Action("DeDocketHistoryRead", Model.Controller).Data($"{{ddId: {Model.ParentId}}}"))
+                            .Sort(sort => sort.Add("InstructionDate").Descending())
+                            .Events(events =>
+                            {
+                                events.Error("pageHelper.onGridError");
+                            })
+                        )
+                        .HtmlAttributes(new { @class = "kendo-Grid" })
+                )
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-dismiss="modal"><i class="fal fa-times-circle pr-2"></i>@Localizer["Close"]</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+

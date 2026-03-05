@@ -1,0 +1,26 @@
+﻿@model List<RTSSearchPTADTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchPTAGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(p => p.OrderOfEntry);
+                      columns.Bound(p => p.Description);
+                      columns.Bound(p => p.Date).Format("{0:dd-MMM-yyyy}");
+                      columns.Bound(p => p.Days);
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .ServerOperation(false)
+                      .PageSize(10)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

@@ -1,0 +1,50 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<CostTrackingResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsUrl = Url.Action("Detail", "CostTracking", new { id = "#: CostTrackId#", fromSearch = true });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: CostTrackId#'>#: CaseNumber#</a>", detailsUrl);
+
+}
+
+@(Html.Kendo().Grid<TmkCostTrackingSearchResultViewModel>
+    ()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(m => m.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).HtmlAttributes(new { @class = "text-nowrap"});
+        columns.Bound(m => m.Country);
+        columns.Bound(m => m.SubCase).MinScreenWidth(768);
+        columns.Bound(m => m.CostType);
+        columns.Bound(m => m.InvoiceDate).Format("{0:dd-MMM-yyyy}").MinScreenWidth(768);
+        columns.Bound(m => m.CurrencyType).MinScreenWidth(1200);
+        columns.Bound(m => m.InvoiceAmount).Format("{0:N}").HtmlAttributes(new { style = "text-align:right;" }).HeaderHtmlAttributes(new { @class = "invoiceAmountCol", style = "text-align:right;" }).MinScreenWidth(992);
+        columns.Bound(m => m.PayDate).Format("{0:dd-MMM-yyyy}").MinScreenWidth(1200);
+    })
+    .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("CostTrackingList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CostTracking")))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error("tmkCostTrackingPage.searchResultGridError"))
+        .Events(events => events.RequestEnd("tmkCostTrackingPage.searchResultGridRequestEnd"))
+        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+        .Read(read => read.Action("PageRead", "CostTracking")
+            .Data("tmkCostTrackingPage.gridMainSearchFilters"))
+        .Sort(sort => sort.Add(d => d.CaseNumber))
+      )
+     .Events(e => e.ExcelExport("pageHelper.gridExcelExport"))
+     .HtmlAttributes(new { @class = $"kendo-Grid {(settings.ShowSearchButtonInMainScreens ? "no-refine-search" : "")}" }))
+
+@*Fix rendering issue with kendo column header align right with sorting enable*@
+<style>
+    .invoiceAmountCol .k-cell-inner .k-link {
+        display: initial;
+    }
+</style>

@@ -1,0 +1,157 @@
+﻿@model DMSDisclosureStatus
+@inject IStringLocalizer<SharedResource> Localizer
+@inject IAuthorizationService AuthService
+@{
+    var id = Model.DisclosureStatusId;
+    var addMode = id == 0;
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    var showPatClearance = User.IsInSystem(SystemType.PatClearance);        
+    var canEditWorkflow = (await AuthService.AuthorizeAsync(User, DMSAuthorizationPolicy.AuxiliaryModify)).Succeeded;
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="DisclosureStatusId" />        
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="DisclosureStatus"></label>                                       
+                    <input class="form-control form-control-sm" asp-for="DisclosureStatus" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="DisclosureStatus"></span>
+                    @if (isReadOnly && canEditWorkflow)
+                    {
+                        <input type="hidden" asp-for="DisclosureStatus" />
+                    }
+                </div>
+            </div>
+            <div class="d-none">
+                <input asp-for="CPIDiscStatus"/>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="IsDefault" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="IsDefault" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="IsDefault"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="CanSubmit" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="CanSubmit" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="CanSubmit"></span>
+                </div>
+            </div>           
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="CanReview" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="CanReview" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="CanReview"></span>
+                </div>
+            </div>   
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="CanPreview" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="CanPreview" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="CanPreview"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="LockRecord" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="LockRecord" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="LockRecord"></span>
+                </div>
+            </div>
+            @if (showPatClearance)
+            {
+               <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                    <div class="form-group float-label">
+                        <div class=" custom-control custom-checkbox">
+                            <input asp-for="CanCopyToClearance" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                            <label asp-for="CanCopyToClearance" class="custom-control-label">
+                            </label>
+                        </div>
+                        <span asp-validation-for="CanCopyToClearance"></span>
+                    </div>
+                </div>
+            }  
+            else
+            {
+                <input type="hidden" asp-for="CanCopyToClearance" class="boolean" />
+            }
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>                    
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                    @if (isReadOnly && canEditWorkflow)
+                    {
+                        <input type="hidden" asp-for="Description" />
+                    }
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="WorkflowOrder"></label>
+                    @if (!canEditWorkflow)
+                    {
+                        <input type="text" class="form-control form-control-sm" disabled value="@Model.WorkflowOrder" /> }
+                    else
+                    { 
+                        @(Html.Kendo().NumericTextBox<int>()
+                            .Name("WorkflowOrder")
+                            .Value(Model.WorkflowOrder)
+                            .HtmlAttributes(new { style = "width: 100%", id = $"WorkflowOrder_{ViewBag.PageId}" })
+                            .Enable(canEditWorkflow)
+                            .Format("#")
+                            .Decimals(0)
+                            .Min(0)
+                        )
+                        <span asp-validation-for="WorkflowOrder"></span>
+                    }
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="GroupName"></label>
+                    @if (!canEditWorkflow)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="GroupName" readonly />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new { name = "GroupName", defaultValue = Model.GroupName })
+                        <span asp-validation-for="GroupName"></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>

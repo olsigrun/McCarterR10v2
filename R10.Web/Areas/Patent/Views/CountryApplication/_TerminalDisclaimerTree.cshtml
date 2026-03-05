@@ -1,0 +1,111 @@
+﻿@model int
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+<div class="modal fade" id="terminalDisclaimerTreeDialog" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content" style="height:800px; width:1240px;">
+            <div class="modal-header">
+                <h4 class="modal-title">@Localizer["Terminal Disclaimer Tree View"]</h4>                
+                <span class="terminalDisclaimerTree">
+                    <i class="fal fa-file-pdf pr-1 exportPDF" title=@Localizer["Export to PDF"]></i>
+                </span>
+                <span class="terminalDisclaimerTree">
+                    <i class="fal fa-file-powerpoint pr-1 exportPPT" title=@Localizer["Export to PowerPoint"]></i>
+                </span>
+                <span class="terminalDisclaimerTree">
+                    <i class="remove fal fa-times" data-dismiss="modal" title=@Localizer["Close"]></i>
+                </span>
+            </div>            
+            <div class="modal-body" id="terminalDisclaimerTreeBody">
+                @(Html.Kendo().Diagram()
+                        .Name("TerminalDisclaimerDiagram")
+                        .DataSource(dataSource => dataSource
+                            .Read(read => read
+                                .Action("GetTerminalDisclaimerDiagram", "CountryApplication", new {terminalDisclaimerAppId = Model})
+                            )
+                            .Model(m => m.Children("RelatedRecords"))
+                        )
+                        .Editable(false)
+                        .Layout(l => l.Type(DiagramLayoutType.Layered))
+                        .ShapeDefaults(sd => sd
+                            .Visual("patCountryAppPage.terminalVisualTemplate")
+                        )
+                        .ConnectionDefaults(cd => cd
+                            .Stroke(s => s
+                                .Color("#979797")
+                                .Width(2)
+                            )
+                        )
+                        .Events(events => events.DataBound("function(){this.bringIntoView(this.shapes); this.canvas.surface.bind('click', function (e) { if (e.element.url) {window.open(e.element.url, '_blank')}})}"))                        
+                .Pdf(pdf => pdf
+                    .FileName("Terminal Disclaimer Tree View")
+                    //.PaperSize("A4")
+                    .Landscape(true)
+                    .Margin(m => m
+                        .Left(10)
+                        .Right(10)
+                        .Top(10)
+                        .Bottom(10))
+                    )
+                )  
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    #TerminalDisclaimerDiagram {
+        width: 1200px !important;
+        border: 1px solid rgba(0,0,0,.2);
+        border-radius: 0.3rem;
+        outline: 0;
+    }
+
+    .terminalDisclaimerTree i {
+        /*display: none;*/
+        float: right;
+        color: dimgray;
+        padding: 8px 10px;
+    }
+
+    .terminalDisclaimerTree i:hover {
+        cursor: pointer;
+        color: black;
+        background-color: #e7e7e7;
+    }
+</style>
+
+<script>
+    $(".exportPDF").click(function() {
+            $("#TerminalDisclaimerDiagram").data("kendoDiagram").saveAsPDF();
+        });
+
+    $(".exportPPT").click(function () {
+        //alert("button");
+        var draw = kendo.drawing;
+
+        draw.drawDOM($("#terminalDisclaimerTreeBody"))
+            .then(function (group) {
+                // Render the result as a png file
+                return kendo.drawing.exportImage(group, {
+                    //width: "1100px",
+                    //height: "1100px"
+                });
+            })
+            .done(function (data) {
+                kendo.saveAs({
+                    dataURI: data,
+                    fileName: '@Localizer["Terminal Disclaimer Tree View|map"]',
+                    proxyURL: "@Url.Action("ExportToPowerPoint", "CountryApplication")",
+                    forceProxy: true
+                });
+            });
+    });
+</script>

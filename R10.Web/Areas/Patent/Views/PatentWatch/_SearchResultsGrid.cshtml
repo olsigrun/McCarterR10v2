@@ -1,0 +1,567 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var ownerNameLabel = settings.LabelOwnerName;
+    var detailPagePermission = Model.PagePermission;
+
+    var exportToExcelTemplate = Model.ExportToExcelButton(Localizer["Export to Excel"]);
+    var toolbar = $"<nav class='nav nav-right'>{exportToExcelTemplate.Replace("k-grid-excel", "k-grid-excel-server")}</nav>";
+
+    var grid = $"{Model.PageId}-Grid";
+    var defaultWatchUpdates = ViewBag.DefaultTab == "watchUpdates";
+    var limitMessage = Localizer[String.Format("Note: You can watch up to {0} numbers", ViewBag.SearchLimit)].ToString();
+    var dataViewedMessage = Localizer["Are you sure you want to mark this update as viewed? This record will disappear in the list until a new update is available."];
+    var watchListNumberTemplate = "#if(LinkUrl == null) {#<span>#=Number#</span>#} else {#<a href='#=LinkUrl#' target='_blank' title='#=Title#'>#=Number#</a>#}#";
+    var createdByTemplate = "<span>#=CreatedBy#</span><br><span style='font-size:12px'>#=kendo.toString(DateCreated,'dd-MMM-yyyy')#</span>";
+    var countrySearchParams = new
+    {
+        name = "Country",
+        controller = "PatentWatch",
+        action = "GetSearchCountryList",
+        limitToList = true,
+        listWidth = 500,
+        headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Country"].ToString(), Localizer["Country Name"].ToString() }),
+        itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "Country", "CountryName" })
+    };
+    var countryUpdatesSearchParams = new
+    {
+        name = "UpdatesCountry",
+        controller = "PatentWatch",
+        action = "GetUpdatesCountryList",
+        textProperty = "Country",
+        limitToList = true,
+        listWidth = 500,
+        headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Country"].ToString(), Localizer["Country Name"].ToString() }),
+        itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "Country", "CountryName" })
+    };
+    var exportListToExcelUrl = Url.Action("ExportListToExcel");
+}
+
+<div class="sidebar-link"></div>
+<br />
+<div class="mt-3">
+    <ul class="nav nav-tabs nav-tabs-horizontal" id="patent-watch-results" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link @(defaultWatchUpdates ? "":"active")" data-toggle="tab" role="tab" aria-controls="recordsFound" aria-selected="true" href="#recordsFound">@Localizer["Records Found"] </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-toggle="tab" role="tab" aria-controls="recordsNotFound" aria-selected="false" href="#recordsNotFound">@Localizer["Records Not Found"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-toggle="tab" role="tab" aria-controls="watchList" aria-selected="false" href="#watchList">@Localizer["Watch List"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(defaultWatchUpdates ? "active":"")" data-toggle="tab" role="tab" aria-controls="watchResults" aria-selected="false" href="#watchResults">@Localizer["Watch Updates"]</a>
+        </li>
+    </ul>
+</div>
+<div class="tab-content">
+    <div class="tab-pane page-content fade @(defaultWatchUpdates ? "":"show active") px-4" id="recordsFound" role="tabpanel" aria-labelledby="recordsFound">
+        <div class="d-flex justify-content-end">
+            <a class="nav-link page-nav" href="#" id="pwExportExcel" style="font-size: .9rem">
+                <i class="fal fa-file-excel pr-1"></i>
+                <span>@Localizer["Export to Excel"]</span>
+            </a>
+            <form id="pwExportExcelForm" method="post" class="d-none">
+                <input type="hidden" name="NumberType" />
+                <input type="hidden" name="Numbers" />
+            </form>
+        </div>
+        <div id="patentWatchContainer">
+            <table id="patentWatchTable">
+                <thead class="k-grid-header pw-grid-header" id="pwHeaderContainer">
+                    <tr role="row">
+                        <th class="k-header" style="width:10%">
+                            <a id="Country" class="k-link" data-field="Country" href="#">@Localizer["Country"]</a>
+                        </th>
+                        <th class="k-header">
+                            <a id="Title" class="k-link" data-field="Title" href="#">@Localizer["Title"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="CurrentStatus" class="k-link" data-field="CurrentStatus" href="#">@Localizer["Status"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="AppNo" class="k-link" data-field="AppNo" href="#">@Localizer["Application No."]</a>
+                        </th>
+                        <th class="k-header" style="width:12%">
+                            <a id="PubNo" class="k-link" data-field="PubNo" href="#">@Localizer["Publication No."]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="PatNo" class="k-link" data-field="PubNo" href="#">@Localizer["Patent No."]</a>
+                        </th>
+                        <th class="k-header">
+                            <a id="OwnerName" class="k-link" data-field="OwnerName" href="#">@Localizer[ownerNameLabel]</a>
+                        </th>
+                    </tr>
+                    <tr role="row">
+                        <th class="k-header" colspan="3"></th>
+                        <th class="k-header" style="width:10%">
+                            <a id="FilDate" class="k-link" data-field="FilDate" href="#">@Localizer["Filing Date"]</a>
+                        </th>
+                        <th class="k-header" style="width:12%">
+                            <a id="PubDate" class="k-link" data-field="PubDate" href="#">@Localizer["Publication Date"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%" colspan="2">
+                            <a id="IssDate" class="k-link" data-field="IssDate" href="#">@Localizer["Issue Date"]</a>
+                        </th>
+                    </tr>
+                </thead>
+                @(Html.Kendo().ListView<RTSPFSPatentWatchOutput>()
+                    .Name(grid)
+                    .TagName("tbody")
+                    .ContentElement("")
+                    .ClientTemplateId("pwTemplate")
+                    .AutoBind(false)
+                    .Events(e =>
+                    e.DataBound("patentWatch.dataBound")
+                    )
+
+                    .DataSource(dataSource => dataSource
+                    .Ajax().Events(events => events.Error("patentWatch.searchResultGridError"))
+                    .Events(events => events.RequestEnd("patentWatch.searchResultGridRequestEnd"))
+                    .PageSize(10)
+                    .ServerOperation(false)
+                    .Read(read => read.Action("PageRead", "PatentWatch")
+                    .Data("patentWatch.gridMainSearchFilters")
+                    )
+                    .Sort(sort => sort.Add(m => m.Title).Descending())
+                    )
+                    .Pageable(page => page.PageSizes(true).Refresh(false))
+                    .HtmlAttributes(new { @class = "kendo-listView" })
+
+                    )
+            </table>
+        </div>
+        <script type="text/x-kendo-tmpl" id="pwTemplate">
+            <tr role="row" class="item-view">
+                <td>
+                    <span>#=Country#</span>
+                </td>
+                <td>
+                    <a href='#=LinkUrl#' target='_blank'>#=Title#</a>
+                </td>
+                <td>
+                    <span>#=CurrentStatus#</span>
+                </td>
+                <td style="width:10%">
+                   <span>#=(AppNo == null) ? '' : AppNo#</span>
+                </td>
+                <td style="width:15%">
+                    <span>#=(PubNo == null) ? '' : PubNo#</span>
+                </td>
+                <td style="width:10%">
+                    <span>#=(PatNo == null) ? '' : PatNo#</span>
+                </td>
+                <td>
+                    <span>#=(OwnerName == null) ? '' : OwnerName#</span>
+                </td>
+
+            </tr>
+
+            <tr role="row" class="item-view">
+                <td style="width:10%" colspan="3"></td>
+                <td style="width:10%">
+                    <span>#=(FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#</span>
+                </td>
+                <td style="width:15%">
+                    <span>#=(PubDate == null) ? '' : kendo.toString(PubDate,'dd-MMM-yyyy')#</span>
+                </td>
+                <td style="width:10%" colspan="2">
+                    <span>#=(IssDate == null) ? '' : kendo.toString(IssDate,'dd-MMM-yyyy')#</span>
+                </td>
+            </tr>
+
+            <tr class="item-view">
+                <td colspan="7">
+            @*<div class="d-flex pl-1 pb-1">
+                        </div>*@
+                    <div class="pw-ls-label">@Html.Raw(Localizer["Legal Events"])<i class="far fa-plus-circle pw-ls-toggle pl-1" data-ifd-header="#=Header#"></i></div>
+                    <div class="pw-ls-container"></div>
+                </td>
+
+            </tr>
+        </script>
+    </div>
+    <div class="tab-pane page-content fade px-4" id="recordsNotFound" data-url="" role="tabpanel" aria-labelledby="recordsNotFound">
+        <textarea rows="5" class="form-control form-control-sm"></textarea>
+    </div>
+    <div class="tab-pane page-content fade px-4" id="watchList" data-url="" role="tabpanel" aria-labelledby="watchList">
+        <p style="font-size:.9rem">@limitMessage</p>
+        <form id="wl-search-form">
+            <div class="form-row pb-2 wl-search">
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ImagesLinks">@Localizer["Country"]</label>
+                        @await Component.InvokeAsync("ComboBox", countrySearchParams)
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <div class="form-group float-label">
+                            <label for="DateCreatedFrom">@Localizer["Filing Date From"]</label>
+                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDateFrom"))
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="DateCreatedTo">@Localizer["Filing Date To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDateTo"))
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="Email">@Localizer["Notify"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "Email", action = "GetSearchNotifyList", controller = "PatentWatch",textProperty="Text",valueProperty="Value",listWidth=300})
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="Remarks">@Localizer["Remarks"]</label>
+                        <input type="text" name="Remarks" class="form-control form-control-sm search-text" />
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="Keywords">@Localizer["Keywords"]</label>
+                        <input type="text" name="Keywords" class="form-control form-control-sm search-text" />
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        @(Html.Kendo().Grid<RTSPatentWatch>()
+            .Name("patentWatchList-Grid")
+            .Columns(columns =>
+            {
+                columns.Bound(w => w.NumberType).Width(100);
+                columns.Bound(w => w.Number).ClientTemplate(watchListNumberTemplate);
+                columns.Bound(w => w.CurrentStatus);
+                columns.Bound(w => w.EventCode).ClientTemplate("<div>#=kendo.htmlEncode(EventCode)#</div><div>#=kendo.htmlEncode(EventDesc)#</div>").Width(250);
+                columns.Bound(w => w.EventDate).Format("{0:dd-MMM-yyyy}").Width(140);
+                columns.Bound(w => w.FilDate).Format("{0:dd-MMM-yyyy}").Width(140);
+                columns.Bound(w => w.CreatedBy).ClientTemplate(createdByTemplate);
+                columns.Command(command =>
+                {
+                    if (detailPagePermission.CanDeleteRecord)
+                        command.Custom("Delete")
+                    .Click("function(e) {patentWatch.deleteGridRow(e,this)}")
+                    .IconClass("k-icon fal fa-trash-alt")
+                    .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                    .HtmlAttributes(new { @class = "grid-action" });
+                    command.Custom("Users")
+                .Click("function(e) {patentWatch.usersToNotify(e,this)}")
+                .IconClass("k-icon fal fa-user")
+                .Text($"<span class='grid-action-label'>{Localizer["Users to Notify"]}</span>")
+                .HtmlAttributes(new { @class = "grid-action" });
+                    if (detailPagePermission.CanEditRecord)
+                        command.Custom("Remarks")
+                    .Click("function(e) {patentWatch.updateRemarks(e,this)}")
+                    .IconClass("k-icon far fa-comment-alt")
+                    .Text($"<span class='grid-action-label'>{Localizer["Remarks"]}</span>")
+                    .HtmlAttributes(new { @class = "grid-action" });
+                    if (detailPagePermission.CanEditRecord)
+                        command.Custom("Keywords")
+                    .Click("function(e) {patentWatch.updateKeywords(e,this)}")
+                    .IconClass("k-icon far fa-sticky-note")
+                    .Text($"<span class='grid-action-label'>{Localizer["Keywords"]}</span>")
+                    .HtmlAttributes(new { @class = "grid-action" });
+                }).Width(180);
+
+            })
+            //.ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate("","",Localizer["Export to Excel"])))
+            .ToolBar(tools => tools.ClientTemplate(toolbar))
+            .AutoBind(false)
+            .Pageable(page => page.Responsive(false).PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .Excel(excel => excel.FileName("PatentWatchList.xlsx").AllPages(true))
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .ServerOperation(false)
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PatentWatchListRead", "PatentWatch").Data("patentWatch.getWatchListSearchCriteria")
+            )
+            .Destroy(create => create.Action("PatentWatchListDelete", "PatentWatch"))
+            .Sort(sort => sort.Add(w => w.Number))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid", data_export_excel_list_url = @exportListToExcelUrl })
+            )
+
+    </div>
+    <div class="tab-pane page-content fade px-4 @(defaultWatchUpdates ? "show active":"")" id="watchResults" data-url="" role="tabpanel" aria-labelledby="watchResults">
+        <form id="wu-search-form">
+            <div class="form-row pb-2 wl-search">
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ImagesLinks">@Localizer["Country"]</label>
+                        @await Component.InvokeAsync("ComboBox", countryUpdatesSearchParams)
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ImagesLinks">@Localizer["Status"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "CurrentStatus", action = "GetUpdatesStatusList", controller = "PatentWatch",textProperty="Text",valueProperty="Value"})
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ImagesLinks">@Localizer["Created By"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy", action = "GetUpdatesCreatedByList", controller = "PatentWatch",textProperty="Text",valueProperty="Value"})
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ImagesLinks">@Localizer["Notify"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "UpdatesEmail", action = "GetSearchNotifyList", controller = "PatentWatch",textProperty="Text",valueProperty="Value"})
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="Remarks">@Localizer["Remarks"]</label>
+                        <input type="text" name="Remarks" class="form-control form-control-sm search-text" />
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="Keywords">@Localizer["Keywords"]</label>
+                        <input type="text" name="Keywords" class="form-control form-control-sm search-text" />
+                    </div>
+                </div>
+            </div>
+        </form>
+
+
+        <div class="d-flex justify-content-end">
+            <a class="nav-link page-nav" id="ExportUpdatesToExcel" asp-action="ExportUpdatesToExcel" style="font-size: .9rem">
+                <i class="fal fa-file-excel pr-1"></i>
+                <span>@Localizer["Export to Excel"]</span>
+            </a>
+        </div>
+        <div id="patentWatchUpdatesContainer" data-viewed-title="@Localizer["Please Confirm"]" data-viewed-message="@dataViewedMessage">
+            <table id="patentWatchUpdatesTable">
+                <thead class="k-grid-header pw-grid-header" id="pwHeaderContainer">
+                    <tr role="row">
+                        <th class="k-header" style="width:10%">
+                            <a id="Country" class="k-link" data-field="Country" href="#">@Localizer["Country"]</a>
+                        </th>
+                        <th class="k-header">
+                            <a id="Title" class="k-link" data-field="Title" href="#">@Localizer["Title"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="CurrentStatus" class="k-link" data-field="CurrentStatus" href="#">@Localizer["Status"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="AppNo" class="k-link" data-field="AppNo" href="#">@Localizer["Application No."]</a>
+                        </th>
+                        <th class="k-header" style="width:12%">
+                            <a id="PubNo" class="k-link" data-field="PubNo" href="#">@Localizer["Publication No."]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="PatNo" class="k-link" data-field="PubNo" href="#">@Localizer["Patent No."]</a>
+                        </th>
+                        <th class="k-header">
+                            <a id="OwnerName" class="k-link" data-field="OwnerName" href="#">@Localizer[ownerNameLabel]</a>
+                        </th>
+                        <th class="k-header" style="width:1%"></th>
+                    </tr>
+                    <tr role="row">
+                        <th class="k-header" colspan="2"></th>
+                        <th class="k-header">
+                            <a id="FilDate" class="k-link" data-field="CreatedBy" href="#">@Localizer["Created By"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <a id="FilDate" class="k-link" data-field="FilDate" href="#">@Localizer["Filing Date"]</a>
+                        </th>
+                        <th class="k-header" style="width:12%">
+                            <a id="PubDate" class="k-link" data-field="PubDate" href="#">@Localizer["Publication Date"]</a>
+                        </th>
+                        <th class="k-header" style="width:10%" colspan="2">
+                            <a id="IssDate" class="k-link" data-field="IssDate" href="#">@Localizer["Issue Date"]</a>
+                        </th>
+                        <th class="k-header" style="width:1%"></th>
+                    </tr>
+                </thead>
+                @(Html.Kendo().ListView<RTSPFSPatentWatchOutput>()
+                    .Name("patentWatchUpdates-Grid")
+                    .TagName("tbody")
+                    .ContentElement("")
+                    .ClientTemplateId("pwUpdatesTemplate")
+                    .AutoBind(false)
+                    .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("patentWatch.searchResultGridError"))
+                    .PageSize(10)
+                    .ServerOperation(false)
+                    .Read(read => read.Action("UpdatesPageRead", "PatentWatch")
+                    .Data("patentWatch.getWatchUpdatesSearchCriteria")
+                    )
+                    // .Sort(sort => sort.Add(m => m.Title).Descending())
+                    )
+                    .Pageable(page => page.Responsive(false).PageSizes(true).Refresh(false))
+                    .HtmlAttributes(new { @class = "kendo-listView" })
+                    )
+            </table>
+        </div>
+        <script type="text/x-kendo-tmpl" id="pwUpdatesTemplate">
+            <tr role="row" class="item-view">
+                <td>
+                    <span>#=Country#</span>
+                </td>
+                <td>
+                    <a href='#=LinkUrl#' target='_blank'>#=Title#</a>
+                </td>
+                <td>
+                    <span>#=CurrentStatus#</span>
+                </td>
+                <td style="width:10%">
+                    <span>#=(AppNo == null) ? '' : AppNo#</span>
+                </td>
+                <td style="width:15%">
+                    <span>#=(PubNo == null) ? '' : PubNo#</span>
+                </td>
+                <td style="width:10%">
+                    <span>#=(PatNo == null) ? '' : PatNo#</span>
+                </td>
+                <td>
+                    <span>#=(OwnerName == null) ? '' : OwnerName#</span>
+                </td>
+                <td style="width:1%">
+                <i class="fal fa-check-circle pr-5 pw-viewed" data-watch-id="#=WatchId#" title=@Localizer["Mark as Viewed"]></i>
+                </td>
+            </tr>
+
+            <tr role="row" class="item-view">
+                <td style="width:10%" colspan="2"></td>
+                <td>
+                    <span>#=CreatedBy#</span>
+                </td>
+                <td style="width:10%">
+                    <span>#=(FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#</span>
+                </td>
+                <td style="width:15%">
+                    <span>#=(PubDate == null) ? '' : kendo.toString(PubDate,'dd-MMM-yyyy')#</span>
+                </td>
+                <td style="width:10%" colspan="2">
+                    <span>#=(IssDate == null) ? '' : kendo.toString(IssDate,'dd-MMM-yyyy')#</span>
+                </td>
+            <td style="width:1%"></td>
+            </tr>
+
+            <tr class="item-view">
+                <td colspan="7">
+            @*<div class="d-flex pl-1 pb-1">
+                        </div>*@
+                    <div class="pw-ls-label">@Html.Raw(Localizer["Legal Events"])<i class="far fa-plus-circle pw-ls-toggle pl-1" data-ifd-header="#=Header#"></i></div>
+                    <div class="pw-ls-container"></div>
+                </td>
+            <td style="width:1%"></td>
+            </tr>
+        </script>
+    </div>
+</div>
+<div class="cpiContainerPopup"></div>
+
+@if (defaultWatchUpdates)
+{
+    <script>
+        patentWatch.loadWatchUpdates();
+    </script>
+}
+
+<style>
+    #patentWatchContainer table,
+    #patentWatchUpdatesContainer table {
+        width: 100%;
+        table-layout: fixed;
+        font-size: .8rem;
+    }
+
+    #patentWatchTable th,
+    #patentWatchTable td,
+    #patentWatchUpdatesTable th,
+    #patentWatchUpdatesTable td {
+        border: none !important;
+        padding-left: 6px;
+        font-weight: 400;
+        font-size: .9rem;
+        line-height: 1rem !important;
+    }
+
+    .kendo-listView {
+        border-style: none;
+        /*overflow: auto;*/
+    }
+
+    .pw-grid-header {
+        line-height: .6em !important;
+        font-weight: 400;
+        font-size: .8rem;
+        border-bottom: 1px solid #c9c9c9;
+    }
+
+        .pw-grid-header .k-header {
+            padding-top: 0px !important;
+        }
+
+    .altItem {
+        background-color: #e5eef4;
+    }
+
+    #pwHeaderContainer td, #pwHeaderContainer th, .item td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        border-spacing: 1px;
+        padding: .5em .6em .4em .6em;
+        text-align: left;
+        font-weight: normal;
+        font-size: .9rem;
+        outline: 0;
+    }
+
+    #pwHeaderContainer th {
+        border-bottom: 1px solid var(--control-border);
+    }
+
+    .titleHeader {
+        color: var(--link-text);
+    }
+
+    .pw-label {
+        width: 110px;
+        color: #787878;
+    }
+
+    .pw-fixed-label {
+        width: 110px;
+        flex: 0 0 110px;
+        color: #787878;
+    }
+
+    .pw-ls-label {
+        width: 150px;
+        flex: 0 0 150px;
+        color: #787878;
+    }
+
+    .pw-ls-toggle {
+        cursor: pointer;
+    }
+
+    #patentWatchSearch-Grid_pager {
+        padding-top: 1rem;
+    }
+
+    .pw-viewed {
+        cursor: pointer;
+    }
+
+    #patentWatchList-Grid .open-collapsed-sidebar,
+    #patentWatchSearchMainTab .filter-count,
+    .sidebar-link .total-filter-count {
+        display: none;
+    }
+
+</style>
+

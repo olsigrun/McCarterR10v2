@@ -1,0 +1,81 @@
+﻿@model PageViewModel
+@using Newtonsoft.Json
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+
+    //var includeInstructed = int.Parse((ViewData["IncludeInstructed"]?.ToString() ?? "0"));
+
+    var includeInstructed = settings.IsPortfolioIncludeInstructedChecked;
+    if (ViewData["IncludeInstructed"] != null)
+    {
+        includeInstructed = (bool)ViewData["IncludeInstructed"];
+    }
+
+    var client = (string)ViewData["Invention.Client.ClientCode"];
+    var clients = new string[] { };
+
+    if (!string.IsNullOrEmpty(client))
+    {
+        try
+        {
+            clients = JsonConvert.DeserializeObject<string[]>(client);
+        }
+        catch
+        {
+            clients = new string[] { client };
+        }
+    }
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="portfolioReviewSearchInstructionsTabContent" aria-labelledby="portfolioReviewSearchInstructionsTab" role="tabpanel">
+        @*@if (settings.PortfolioHasNP)
+        {
+            <input type="hidden" name="IncludeNP" value="1" />
+        }
+        @if (settings.HasServiceFee)
+        {
+            <input type="hidden" name="IncludeServiceFee" value="1" />
+        }*@
+        <div class="form-row">
+            <div class="col col-12 col-md-6">
+                <div class="form-group float-label">
+                    <label for="Invention.Client.ClientCode">@clientsLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("Invention.Client.ClientCode", clientLabel, clientNameLabel, "PortfolioReview", clients, "ForeignFiling"))
+                </div>
+            </div>
+            <div class="col col-12 col-md-6 order-md-first">
+                <div class="form-group float-label">
+                    <label for="ActionDue">@Localizer["Action Due"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionDue", textProperty = "ActionDue", action = "GetActionDueList", controller = "PortfolioReview", area ="ForeignFiling" })
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-lg-3">
+                <div class="form-group float-label">
+                    <label for="DueDateFrom">@Localizer["Due Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFrom") { Value = string.IsNullOrEmpty((string)ViewData["DueDateFrom"]) ? null : (DateTime?)DateTime.Parse((string)ViewData["DueDateFrom"]) })
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-lg-3">
+                <div class="form-group float-label">
+                    <label for="DueDateTo">@Localizer["Due Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateTo") { Value = string.IsNullOrEmpty((string)ViewData["DueDateTo"]) ? null : (DateTime?)DateTime.Parse((string)ViewData["DueDateTo"]) })
+                </div>
+            </div>
+            <div class="col col-sm-6 col-md-6 col-lg-3 pt-md-2">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="IncludeInstructed">@Localizer["Include Instructed"]</label>
+                    <label class="toggle-switch">
+                        <input id="IncludeInstructed" name="IncludeInstructed" type="checkbox" class="toggle-option" @(includeInstructed ? "checked" : "")>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

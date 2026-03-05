@@ -1,0 +1,147 @@
+﻿@model RTSPFSCitationHeader
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+<div class="modal fade" id="patIDSINPADOCImportDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["Import Citations from INPADOC"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body py-0">
+                <div class="container-fluid pt-2">
+                    <span class="text-danger" style="font-size: .8rem">@Localizer["Note: Please verify that this is the correct record source"]</span>
+                    <div class="form-row">
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="AppNumber"></label>
+                                <input type="text" class="form-control form-control-sm pb-0 pt-2" asp-for="AppNumber" readonly="readonly" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="FilDateDisplay"></label>
+                                <input type="text" class="form-control form-control-sm  pb-0 pt-2" asp-for="FilDateDisplay" readonly="readonly" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="PubNumber"></label>
+                                <input type="text" class="form-control form-control-sm  pb-0 pt-2" asp-for="PubNumber" readonly="readonly" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="PubDateDisplay"></label>
+                                <input type="text" class="form-control form-control-sm  pb-0 pt-2" asp-for="PubDateDisplay" readonly="readonly" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="PatNumber"></label>
+                                <input type="text" class="form-control form-control-sm  pb-0 pt-2" asp-for="PatNumber" readonly="readonly" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="IssDateDisplay"></label>
+                                <input type="text" class="form-control form-control-sm  pb-0 pt-2" asp-for="IssDateDisplay" readonly="readonly" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group float-label">
+                                <label asp-for="Title"></label>
+                                <input type="text" class="form-control form-control-sm  pb-0 pt-2" asp-for="Title" readonly="readonly" />
+                            </div>
+                        </div>
+                    </div>
+                    <ul class="nav py-0 sub-tab" id="idsCitationInfo" role="tablist" style="font-size:.9rem">
+                        <li class="nav-item">
+                            <a class="nav-link active ml-1" id="cited-tab" data-toggle="tab" href="#idsCitedTabContent" role="tab" aria-controls="idsCitedTabContent" aria-selected="true">@Localizer["Cited Documents"]</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link ml-0" id="npl-tab" data-toggle="tab" href="#idsNPLTabContent" role="tab" aria-controls="idsNPLTabContent" aria-selected="false">@Localizer["Non-Patent Literature"]</a>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content sub-tab-content" id="idsCitationInfoContent">
+                        <div class="tab-pane active" id="idsCitedTabContent" role="tabpanel">
+                            @(Html.Kendo().Grid(Model.Citeds)
+                            .Name("citedImportGrid")
+                            .Columns(columns =>
+                            {
+                                columns.Bound(c => c.CitedNo);
+                                columns.Bound(c => c.Title);
+                                columns.Bound(c => c.Import).ClientTemplate("<i class='fa fal #: Import ? 'fa-check' : ''#'></i>")
+                               .EditorTemplateName("CheckBox").Width(100).HtmlAttributes(new { align = "center" });
+                            })
+                            .Pageable()
+                            .Sortable()
+                            .Editable(e=> e.Enabled(true).Mode(GridEditMode.InCell))
+                            .DataSource(dataSource => dataSource
+                                .Ajax()
+                                .Model(model => {
+                                    model.Id(c => c.CitId);
+                                    model.Field(c => c.CitedNo).Editable(false);
+                                    model.Field(c => c.Title).Editable(false);
+                                })
+                                .PageSize(10)
+                                .ServerOperation(false)
+                             ))
+
+                        </div>
+                        <div class="tab-pane" id="idsNPLTabContent" role="tabpanel">
+                            @(Html.Kendo().Grid(Model.NPLs)
+                            .Name("nplImportGrid")
+                            .Columns(columns =>
+                            {
+                                columns.Bound(n => n.NPLText);
+                                columns.Bound(c => c.Import).ClientTemplate("<i class='fa fal #: Import ? 'fa-check' : ''#'></i>")
+                                .EditorTemplateName("CheckBox").Width(100).HtmlAttributes(new { align = "center" });
+
+                            })
+                            .Pageable()
+                            .Sortable()
+                            .Editable(e => e.Enabled(true).Mode(GridEditMode.InCell))
+                            .DataSource(dataSource => dataSource
+                                .Ajax()
+                                .Model(model =>
+                                {
+                                    model.Id(c => c.CitId);
+                                    model.Field(c => c.NPLText).Editable(false);
+                                })
+                                .PageSize(10)
+                                .ServerOperation(false)
+                             )
+                            )
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                <button type="button" class="btn btn-primary"  id="import" data-url="@Url.Action("ImportFromINPADOC", "PatIDS")"><i class="fal fa-long-arrow-alt-down pr-2"></i>@Localizer["Import"]</button>
+            </div>
+
+        </div>
+    </div>
+    <style>
+        #citedImportGrid .k-dirty {
+            display: none;
+        }
+        #nplImportGrid .k-dirty {
+            display: none;
+        }
+    </style>
+</div>
+
+
+

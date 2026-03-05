@@ -1,0 +1,37 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<RMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var isPopUp = ViewData["PopUp"] == null ? true : (bool)ViewData["PopUp"];
+    var showReason = ViewData["ShowReason"] == null ? true : (bool)ViewData["ShowReason"];
+    var gridName = $"uploadLogGrid_{ViewData["PageId"]}";
+}
+
+    @(Html.Kendo().Grid<RMSDueDocUploadLogViewModel>().Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.DocName);
+                    columns.Bound(d => d.DocFileName);
+                    columns.Bound(d => d.DateCreated).ClientTemplate("#= (DateCreated == null) ? '' : kendo.toString(DateCreated,'dd-MMM-yyyy hh:mm tt')#");
+                    columns.Bound(d => d.CreatedBy).MinScreenWidth(992);
+                })
+                .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Editable(e => e.Enabled(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .ServerOperation(false)
+                    .Model(model => { model.Id(d => d.LogId); })
+                    .Read(create => create.Action("DocumentUploadLogsRead", "PortfolioReview", new { id = Model }))
+                    .Sort(sort => sort.Add("DateCreated").Descending())
+                    .Events(events =>
+                    {
+                        events.Error("pageHelper.onGridError");
+                    })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid annuities-grid " + (isPopUp ? "k-grid-popup" : "") })
+    )

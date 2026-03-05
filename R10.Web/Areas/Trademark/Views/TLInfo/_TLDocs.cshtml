@@ -1,0 +1,47 @@
+﻿@model List<TLSearchDocDTO>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var downloadUrl = "";
+    var downloadLink = "";
+    var downloadTemplate = "";
+    if (settings.IsSharePointIntegrationOn)
+    {
+        downloadUrl = Url.Action("DownloadPTOFile", "SharePointGraph", new { area = "Shared", systemType = "T" });
+        downloadLink = $"<a href='{downloadUrl}&caseNumber=#=CaseNumber#&country=#=Country#&subCase=#=SubCase#&fileName=#=DocName#&nopages=#=0#&pageStart=#=0#' title='{Localizer["Download?"]}'><i class='far fa-file-pdf'></i></a>";
+        downloadTemplate = "#if(DocName){#" + downloadLink + " #}else{##}#";
+    }
+    else
+    {
+        downloadUrl = Url.Action("GetImage", "FileViewer", new { area = "", system = "Trademark", screenCode = "tl" });
+        downloadLink = $"<a href='{downloadUrl}&filename=#=Filename#&key=#=TLTmkId#' title='{Localizer["Download?"]}'><i class='far fa-file-pdf'></i></a>";
+        downloadTemplate = "#if(Filename){#" + downloadLink + " #}else{##}#";
+    }
+    
+}
+<div>
+    @(Html.Kendo().Grid(Model).Name("tlSearchDocGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(i => i.Description);
+                      columns.Bound(i => i.MailDate).Format("{0:dd-MMM-yyyy}");
+                      columns.Bound(i => i.Filename).ClientHeaderTemplate("<span></span>").ClientTemplate(downloadTemplate);
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

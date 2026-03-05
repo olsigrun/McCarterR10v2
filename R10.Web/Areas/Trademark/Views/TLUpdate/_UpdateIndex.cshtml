@@ -1,0 +1,65 @@
+﻿@model TLUpdatePageViewModel
+@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@{
+    var formId = $"{Model.PageId}-RefineSearch";
+    var searchAction = $"{Model.UpdateType}UpdateSearch";
+    var searchTitle = Localizer["Search"].ToString();
+    var canModify = Model.PagePermission.CanEditRecord && (!Model.PagePermission.CanEditRemarksOnly);
+
+    switch(Model.UpdateType) {
+        case "Biblio":
+            searchTitle = Localizer["Bibliographic Search"].ToString();
+            break;
+        case "TmkName":
+            searchTitle = Localizer["Trademark Name Search"].ToString();
+            break;
+        case "Action":
+            searchTitle = Localizer["Actions Search"].ToString();
+            break;
+    }
+}
+
+    <div id="@Model.PageId" class="page-main-flex" style="height:100%">
+        <div class="page-sidebar refine-search" data-show-filters="@Localizer["Show filters"]" style="height:100%">
+            <form id="@formId" data-no-results="@Localizer["Your search did not match any records."]" asp-action="@searchAction">
+                <div class="header">
+                    <h5>@searchTitle</h5>
+                    <nav class="nav-right">
+                        <a href="#" class="nav-link show-results" title="@Localizer["Show results"]" role="button">@Localizer["Show results"]<span class="total-results-count"></span><i class="fal fa-long-arrow-right pl-1"></i></a>
+                    </nav>
+                    <nav class="nav">
+                        <a class="nav-link search-clear" href="#" title="@Localizer["Clear"]" role="button"><i class="fal fa-times pr-1"></i><span>@Localizer["Clear"]</span></a>
+                    </nav>
+                </div>
+                @await Html.PartialAsync($"_Update{Model.UpdateType}Search", Model)
+            </form>
+        </div>
+        <div class="page-main">
+            <div class="page-grid">
+                <div class="updateTypeOption @Model.UpdateType">
+                    <nav class="nav nav-left sidebar-link">
+                        <a class="nav-link tlPrint" href="#"><i class="far fa-print pr-2"></i><span>@Localizer["Print Preview"]</span></a>
+                        @if (canModify)
+                        {
+                            <a class="nav-link tlUpdate" href="#"><i class="far fa-edit pr-2"></i><span>@Localizer["Update"]</span></a>
+                        }
+                    </nav>
+                    <nav class="nav">
+                        <a class="nav-link update-type @(Model.UpdateType == "Biblio" ? "active" : "")" href="#" data-value="Biblio">@Localizer["Bibliographic"].ToString()</a>
+                        <a class="nav-link update-type @(Model.UpdateType == "TmkName" ? "active" : "")" href="#" data-value="TmkName">@Localizer["Trademark Name"].ToString()</a>
+                        <a class="nav-link update-type @(Model.UpdateType == "Action" ? "active" : "")" href="#" data-value="Action">@Localizer["Actions"].ToString()</a>
+                    </nav>
+                </div>
+                <div class="update-grid">
+                    @await Html.PartialAsync($"_Update{Model.UpdateType}SearchResultsGrid", Model)
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    $(document).ready(function () {
+        tmkPTOUpdateMainPage.initializeUpdateActions("@Model.UpdateType");
+    });
+</script>
+

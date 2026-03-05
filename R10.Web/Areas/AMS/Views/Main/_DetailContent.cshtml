@@ -1,0 +1,538 @@
+﻿@model AMSMainDetailViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject ISystemSettings<PatSetting> PatSettings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var patSettings = await PatSettings.GetSetting();
+
+    var id = Model.AnnID;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    bool isDataOverride = isReadOnly || Model.IsDataOverride;
+    bool isReadOnlyTaxSchedule = isReadOnly || !Model.AllowTaxScheduleEdit;
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var agentLabel = Localizer[settings.LabelAgent];
+    var agentNameLabel = Localizer[settings.LabelAgentName];
+    var agentRefLabel = Localizer[settings.LabelAgentRef];
+    var ownerLabel = Localizer[settings.LabelOwner];
+
+    var pageId = ViewData["PageId"];
+    var isAMSIntegrated = User.IsAMSIntegrated();
+    var isOrphan = isAMSIntegrated && Model.AppId == 0;
+    var showPatentDetailLink = !isOrphan && Model.AppId > 0 && User.IsInSystem(SystemType.Patent);
+
+    var showClientRef = settings.HasClientRef;
+    var showDesignatedStates = Model.Country.ToUpper() == "EA";
+
+    var canAccessSharedAuxiliary = (await AuthService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+
+    var canAccessProducts = settings.IsProductsOn && (isAMSIntegrated ?
+                        Model.AppId > 0 && patSettings.IsProductsOn && (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessProducts)).Succeeded :
+                        (await AuthService.AuthorizeAsync(User, AMSAuthorizationPolicy.CanAccessProducts)).Succeeded);
+    var productViewModel = new ChildViewModel { Id = id, Permission = ViewBag.ProductPermission };
+
+    var canAccessLicensees = isAMSIntegrated ? Model.AppId > 0 && settings.IsLicenseesOn && patSettings.IsLicenseesOn : settings.IsLicenseesOn;
+    var licenseeViewModel = new ChildViewModel { Id = id, Permission = ViewBag.LicenseePermission };
+}
+
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" :"Save")">
+    <input type="hidden" asp-for="AnnID" />
+    <input type="hidden" asp-for="CPIClientCode" />
+    <input type="hidden" asp-for="CaseNumber" />
+    <input type="hidden" asp-for="Country" />
+    <input type="hidden" asp-for="SubCase" />
+    <input type="hidden" asp-for="TaxSchedChangeReason" data-tax-schedule="@Model.CPITaxSchedule" data-label="@Localizer["Reason For CPI Tax Schedule Change"]" data-validation-error="@Localizer["The Reason For Changing CPI Tax Schedule field is required."]" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-12 col-sm-7 col-md-5 col-lg-3 col-xl-3">
+                <div class="form-group float-label">
+                    <label for="CaseNumber" class="required">@caseNumberLabel</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" value="@Model.CaseNumber" disabled />
+                        @if (showPatentDetailLink)
+                        {
+                            <i cpi-button-link url="@Url.Action("DetailLink", "Invention", new { area = "Patent", id = Model.InvId })"></i>
+                        }
+                        @if (isOrphan)
+                        {
+                            <span class="is-orphan" title="@Localizer["Patent record not found."]"></span>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-3 col-sm-2 col-md-2 col-lg-1 col-xl-1 order-sm-4 order-md-5 order-lg-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country"></label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" value="@Model.Country" disabled />
+                        @if (showPatentDetailLink)
+                        {
+                            <i cpi-button-link url="@Url.Action("DetailLink", "CountryApplication", new { area = "Patent", id = Model.AppId })"></i>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-9 col-sm-5 col-md-7 col-lg-4 col-xl-4 order-sm-5 order-md-6 order-lg-3">
+                <div class="form-group float-label">
+                    <label asp-for="CountryName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CountryName" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-2 col-md-2 col-lg-2 col-xl-1 order-sm-2 order-lg-4">
+                <div class="form-group float-label">
+                    <label asp-for="SubCase"></label>
+                    <input type="text" class="form-control form-control-sm" value="@Model.SubCase" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-2 col-md-2 col-lg-2 col-xl-1 order-sm-6 order-md-3 order-lg-5">
+                <div class="form-group float-label">
+                    <label asp-for="CPIClientCode"></label>
+                    <input type="text" class="form-control form-control-sm" value="@Model.CPIClientCode" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-3 col-md-3 col-lg-2 col-xl-2 order-sm-3 order-md-4 order-lg-7">
+                <div class="form-group float-label">
+                    <label asp-for="CPICaseType"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CPICaseType" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-3 col-md-3 col-lg-2 col-xl-2 order-sm-7 order-md-7 order-lg-8 order-xl-8">
+                @if (isAMSIntegrated)
+                {
+                    <div class="form-group float-label">
+                        <label asp-for="PatCasetype"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="PatCasetype" disabled />
+                    </div>
+                }
+            </div>
+            <div class="col-12 col-sm-12 col-md-12 col-lg-8 col-xl-10 order-sm-8 order-md-8 order-lg-6 order-xl-7">
+                <div class="form-group float-label">
+                    <label asp-for="CPITitle"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CPITitle" asp-is-readonly="@isDataOverride" />
+                    <span asp-validation-for="CPITitle"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist" id="amsMainDetailTab">
+        <li class="nav-item">
+            <a id="amsMainDetailCaseInfoTab" href="#amsMainDetailCaseInfoTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="amsMainDetailCaseInfoTabContent" title="@Localizer["Case Info"]" aria-selected="true">@Localizer["Case Info"]</a>
+        </li>
+        <li class="nav-item">
+            <a id="amsMainDetailEntitiesTab" href="#amsMainDetailEntitiesTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="amsMainDetailEntitiesTabContent" title="@Localizer["Entities"]">@Localizer["Entities"]</a>
+        </li>
+        <li class="nav-item">
+            <a id="amsMainDetailAbstractTab" href="#amsMainDetailAbstractTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="amsMainDetailAbstractTabContent" title="@Localizer["Abstract"]">@Localizer["Abstract"]</a>
+        </li>
+        @*<li class="nav-item">
+            <a id="amsMainDetailPrioritiesTab" href="#amsMainDetailPrioritiesTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="amsMainDetailPrioritiesTabContent" title="@Localizer["Priorities"]">@Localizer["Priorities"]</a>
+        </li>*@
+        <li class="nav-item">
+            <a id="amsMainDetailAnnuitiesTab" href="#amsMainDetailAnnuitiesTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="amsMainDetailAnnuitiesTabContent" title="@Localizer["Annuities"]">@Localizer["Annuities"]</a>
+        </li>
+        @if (canAccessLicensees)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(Model.HasLicensees ? "has-licensees": "")" id="amsMainDetailLicenseesTab" data-toggle="tab" role="tab" aria-controls="amsMainDetailLicenseesTabContent" aria-selected="false" href="#amsMainDetailLicenseesTabContent">@Localizer["Licenses"]</a>
+            </li>
+        }
+        @if (canAccessProducts)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(Model.HasProducts ? "has-products": "")" id="amsMainDetailProductsTab" data-toggle="tab" role="tab" aria-controls="amsMainDetailProductsTabContent" aria-selected="false" href="#amsMainDetailProductsTabContent">@Localizer["Products"]</a>
+            </li>
+        }
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" data-toggle="tab" id="amsMainDetailRemarksTab" href="#amsMainDetailRemarksTabContent" role="tab" aria-controls="amsMainDetailRemarksTabContent" aria-selected="false">@Localizer["Remarks"]</a>
+            </li>
+        }
+        <li class="nav-item">
+            <a class="nav-link" id="amsMainDetailWebLinksTab" data-toggle="tab" role="tab" aria-controls="amsMainDetailWebLinksTabContent" aria-selected="false" href="#amsMainDetailWebLinksTabContent">@Localizer["Weblinks"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-toggle="tab" id="amsMainDetailCorrespondenceTab" href="#amsMainDetailCorrespondenceTabContent" role="tab" aria-controls="amsMainDetailCorrespondenceTabContent" aria-selected="false">@Localizer["Correspondence"]</a>
+        </li>
+    </ul>
+    <div class="tab-content detail">
+        <div class="tab-pane page-content cpiMainEntry active show" id="amsMainDetailCaseInfoTabContent" aria-labelledby="amsMainDetailCaseInfoTab" role="tabpanel">
+            <div class="form-row">
+                <div class="col-12 col-sm-12 col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-row">
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIStatus"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIStatus" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                            @if (isAMSIntegrated)
+                            {
+                                <div class="form-group float-label">
+                                    <label asp-for="PatAppStatus"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="PatAppStatus" disabled />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIAppNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIAppNo" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIFilDate"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIFilDate" disabled value="@(Model.CPIFilDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPubNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPubNo" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPubDate"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPubDate" disabled value="@(Model.CPIPubDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPatNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPatNo" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIIssDate"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIIssDate" disabled value="@(Model.CPIIssDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-12 col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-row">
+                        <div class="col-6 ">
+                        </div>
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIExpireDate"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIExpireDate" disabled value="@(Model.CPIExpireDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPITaxSchedule"></label>
+                                <div class="link-wrap">
+                                    @*use combobox for US tax schedule*@
+                                    @if (!isReadOnlyTaxSchedule && Model.Country.ToUpper() == "US")
+                                    {
+                                        @await Component.InvokeAsync("ComboBox", new { name = "CPITaxSchedule", action = "GetUSTaxScheduleList", defaultValue = Model.CPITaxSchedule })
+                                    }
+                                    else
+                                    {
+                                        <input type="text" class="form-control form-control-sm" asp-for="CPITaxSchedule" asp-is-readonly="@isReadOnlyTaxSchedule" />
+                                    }
+
+                                    @if (!isReadOnlyTaxSchedule)
+                                    {
+                                        <i class="btn btn-link fal fa-history" data-id="@Model.AnnID" data-url="@Url.Action("GetTaxScheduleHistory")" data-title="@Localizer["Tax Schedule Change History"]" onclick="amsMainPage.showTaxSchedHistory(this);"></i>
+                                    }
+                                </div>
+                                <span asp-validation-for="CPITaxSchedule"></span>
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                            @if (isAMSIntegrated)
+                            {
+                                <div class="form-group float-label">
+                                    <label asp-for="PatTaxSchedule"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="PatTaxSchedule" disabled />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIEPOCerNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIEPOCerNo" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIEPONatNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIEPONatNo" disabled />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-4">
+                    <div class="form-row">
+                        <div class="col-6 col-md-3 col-xl-6">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPrioCountry"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPrioCountry" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 ">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6 col-md-3 col-xl-6">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPrioNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPrioNo" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 col-xl-6">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPrioDate"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPrioDate" disabled value="@(Model.CPIPrioDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 col-xl-6">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPCTNo"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPCTNo" disabled />
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 col-xl-6">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIPCTDate"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIPCTDate" disabled value="@(Model.CPIPCTDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                    </div>
+                    @if (showDesignatedStates)
+                    {
+                        <div class="form-row">
+                            <div class="col">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPILocTitle"></label>
+                                    <textarea rows="2" class="form-control form-control-sm" asp-for="CPILocTitle" asp-is-readonly="true"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane page-content cpiMainEntry" id="amsMainDetailEntitiesTabContent" aria-labelledby="amsMainDetailEntitiesTab" role="tabpanel">
+            <div class="form-row">
+                <div class="col-12 col-sm-12 col-md-12 col-lg-6 col-xl-6">
+                    <div class="form-row">
+                        <div class="col col-12 col-sm-5 col-md-5 col-lg-5 col-xl-4">
+                            <div class="form-group float-label">
+                                <label for="CPIClient">@clientLabel</label>
+                                @if (isDataOverride)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="CPIClient" disabled />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.CPIClient))
+                                        {
+                                            <i cpi-button-link url="@Url.Action("DetailLink", "Client", new { Area = "Shared", code = Model.CPIClient })"></i>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientWithLink("CPIClient", clientLabel, clientNameLabel, -1, Model.CPIClient))
+                                    <span asp-validation-for="CPIClient"></span>
+                                }
+                            </div>
+                        </div>
+                        <div class="col col-12 col-sm-12 col-md-7 col-lg-12 col-xl-12 order-sm-last order-lg-last">
+                            <div class="form-group float-label">
+                                <label for="CPIClient_@(pageId)_Name">@clientNameLabel</label>
+                                <input id="CPIClient_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.ClientName) ? "" : Model.ClientName)" disabled="disabled" />
+                            </div>
+                        </div>
+                        <div class="col col-12 col-sm-7 col-md-5 col-lg-7 col-xl-8 order-md-last order-lg-2">
+                            @if (showClientRef)
+                            {
+                                <div class="form-group float-label">
+                                    <label for="ClientRef">@clientRefLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientRef" asp-is-readonly="true" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col col-12 col-sm-5 col-md-5 col-lg-5 col-xl-4">
+                            <div class="form-group float-label">
+                                <label for="CPIAgent">@agentLabel</label>
+                                @if (isDataOverride)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="CPIAgent" disabled />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.CPIAgent))
+                                        {
+                                            <i cpi-button-link url="@Url.Action("DetailLink", "Agent", new { Area = "Shared", code = Model.CPIAgent })"></i>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AgentWithLink("CPIAgent", agentLabel, agentNameLabel, -1, Model.CPIAgent, true, Localizer["City"].ToString(), Localizer["Country"].ToString()))
+                                    <span asp-validation-for="CPIAgent"></span>
+                                }
+                            </div>
+                        </div>
+                        <div class="col col-12 col-sm-12 col-md-7 col-lg-12 col-xl-12 order-sm-last order-lg-last">
+                            <div class="form-group float-label">
+                                <label for="CPIAgent_@(pageId)_Name">@agentNameLabel</label>
+                                <input id="CPIAgent_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.AgentName) ? "" : Model.AgentName)" disabled="disabled" />
+                            </div>
+                        </div>
+                        <div class="col col-12 col-sm-7 col-md-5 col-lg-7 col-xl-8 order-md-last order-lg-2">
+                            <div class="form-group float-label">
+                                <label for="ReferenceNumber">@agentRefLabel</label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIAgentRef" asp-is-readonly="true" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col col-12 col-sm-5 col-md-5 col-lg-5 col-xl-4">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIAttorney"></label>
+                                @if (isDataOverride)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="CPIAttorney" disabled />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.CPIAttorney))
+                                        {
+                                            <i cpi-button-link url="@Url.Action("DetailLink", "Attorney", new { Area = "Shared", code = Model.CPIAttorney })"></i>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("CPIAttorney", agentLabel, agentNameLabel, -1, Model.CPIAttorney))
+                                    <span asp-validation-for="CPIAttorney"></span>
+                                }
+                            </div>
+                        </div>
+                        <div class="col col-12 col-sm-12 col-md-7 col-lg-12 col-xl-12">
+                            <div class="form-group float-label">
+                                <label asp-for="AttorneyName" for="CPIAttorney_@(pageId)_Name"></label>
+                                <input id="CPIAttorney_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.AttorneyName) ? "" : Model.AttorneyName)" disabled="disabled" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col col-12 col-sm-12 col-md-12 col-lg-6 col-xl-6">
+                    <div class="form-row">
+                        <div class="col col-12">
+                            <div class="form-group float-label">
+                                <label for="CPIOwner">@ownerLabel</label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CPIOwner" asp-is-readonly="@isDataOverride" />
+                                <span asp-validation-for="CPIOwner"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col">
+                            <div class="form-group float-label">
+                                <label asp-for="CPIInventors"></label>
+                                <textarea rows="11" class="form-control form-control-sm" asp-for="CPIInventors" asp-is-readonly="@isDataOverride"></textarea>
+                                <span asp-validation-for="CPIInventors"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane page-content" id="amsMainDetailAbstractTabContent" role="tabpanel" aria-labelledby="amsMainDetailAbstractTab">
+            <div class="form-row">
+                <div class="col-12 col-sm-7 col-md-5 col-lg-3 col-xl-3">
+                    <div class="form-group float-label">
+                        <label asp-for="AbstractSource"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="AbstractSource" asp-is-readonly="true" />
+                    </div>
+                </div>
+                <div class="col col-12">
+                    <div class="form-group float-label">
+                        <label asp-for="Abstract"></label>
+                        <textarea rows="12" class="form-control form-control-sm" asp-for="Abstract" asp-is-readonly="true"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @*<div class="tab-pane" id="amsMainDetailPrioritiesTabContent" role="tabpanel" aria-labelledby="amsMainDetailPrioritiesTab">
+
+        </div>*@
+        <div class="tab-pane" id="amsMainDetailAnnuitiesTabContent" role="tabpanel" aria-labelledby="amsMainDetailAnnuitiesTab">
+            @await Component.InvokeAsync("GridAnnuities", new AnnuitiesGridOptions { ParentId = id, Controller = "AMSAnnuities", CanEditRecord = !isReadOnly })
+        </div>
+        @if (canAccessLicensees)
+        {
+            <div class="tab-pane" id="amsMainDetailLicenseesTabContent" role="tabpanel" aria-labelledby="amsMainDetailLicenseesTab">
+                @await Component.InvokeAsync("GridLicensee", new GridOptions { ParentId = isAMSIntegrated ? Model.AppId : id, Controller = isAMSIntegrated ? "PatLicensee" : "AMSLicensee", Area = isAMSIntegrated ? "Patent" : "AMS", Permission = licenseeViewModel.Permission })
+            </div>
+        }
+        @if (canAccessProducts)
+        {
+            <div class="tab-pane" id="amsMainDetailProductsTabContent" role="tabpanel" aria-labelledby="amsMainDetailProductsTab">
+                @await Component.InvokeAsync("GridProducts", new GridOptions { ParentId = isAMSIntegrated ? Model.AppId : id, Controller = isAMSIntegrated ? "PatProduct" : "AMSProduct", Area = isAMSIntegrated ? "Patent" : "AMS", Permission = productViewModel.Permission })
+            </div>
+        }
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane page-content" id="amsMainDetailRemarksTabContent" role="tabpanel" aria-labelledby="amsMainDetailRemarksTab">
+                <div class="form-row">
+                    <div class="col cpiMainEntry">
+                        <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks"></textarea>
+                        <span asp-validation-for="Remarks"></span>
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="tab-pane" id="amsMainDetailWebLinksTabContent" role="tabpanel" aria-labelledby="amsMainDetailWebLinksTab">
+            @await Component.InvokeAsync("GridWebLinks", new { parentId = id, module = "AMS" })
+        </div>
+        <div class="tab-pane" id="amsMainDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="amsMainDetailCorrespondenceTab">
+            @await Component.InvokeAsync("GridDocsOut", new { systemType = "A", parentKey = "AnnId", parentValue = id, screenCode = "ams" })
+        </div>
+    </div>
+    <div class="content-stamp">
+        <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+    </div>
+</form>
+
+<script>
+    $(document).ready(function () {
+        amsMainPage.editableGrids = [
+            {
+                name: 'productsGrid_@pageId', filter: { parentId: @(isAMSIntegrated ? Model.AppId : id) }, afterSubmit: amsMainPage.updateRecordStamps
+            },
+            {
+                name: 'licenseesGrid_@pageId', filter: { parentId: @(isAMSIntegrated ? Model.AppId : id) }, afterSubmit: amsMainPage.updateRecordStamps
+            }
+        ];
+        amsMainPage.init();
+    });
+</script>

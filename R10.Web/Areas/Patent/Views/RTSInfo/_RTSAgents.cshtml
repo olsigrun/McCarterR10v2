@@ -1,0 +1,24 @@
+﻿@model List<RTSSearchAgentDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchAgentGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(a => a.Agent);
+              columns.Bound(a => a.AgentAddress);
+              columns.Bound(a => a.AgentCountry);
+          })
+         // .Pageable()
+          .Sortable(sort => sort.AllowUnsort(false))
+          .AutoBind(true)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .PageSize(10)
+              .ServerOperation(false)
+              .Events(events =>
+              {
+                  events.Error("page.gridErrorHandler");
+              })
+          )
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+          )
+</div>

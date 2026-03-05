@@ -1,0 +1,338 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+
+    var additionalData = "function() {return documentVerificationPage.getCriteria(documentVerificationPage.refineSearchContainer);}";
+    var recRows = 1;
+
+    var canModifyPatDoc = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanUploadDocuments)).Succeeded;
+    var canModifyTmkDoc = (await AuthorizationService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanUploadDocuments)).Succeeded;
+    var canModifyGMDoc = (await AuthorizationService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.CanUploadDocuments)).Succeeded;
+
+    var canUploadDoc = canModifyPatDoc || canModifyTmkDoc || canModifyGMDoc;
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var kendoUploadController = "DocDocuments";
+    if (isSharePointIntegrationOn) { kendoUploadController = "SharePointGraph"; }
+
+}
+<div class="page-header cpiButtonsDetail" id="newDocVerificationHeaderContainer">
+    <nav class="nav nav-left pt-2">
+        @if (canUploadDoc)
+        {
+            <a class="nav-link add-doc" href="#" role="button"><i class="fal fa-plus pr-1"></i><span>@Localizer["Add"]</span></a>
+            <a class="nav-link select-all-record" href="#" role="button"><i class="fal fa-check pr-1"></i><span>@Localizer["Select all"]</span></a>
+            <a class="nav-link link-doc" href="#" role="button"><i class="fal fa-link pr-1"></i><span>@Localizer["Link"]</span></a>
+            <a class="nav-link delete-doc" href="#" role="button"><i class="fal fa-trash-alt pr-1"></i><span>@Localizer["Delete"]</span></a>
+        }
+        <a class="nav-link print-record" href="#" role="button"><i class="fal fa-print pr-1"></i><span>@Localizer["Print"]</span></a>
+        <a class="nav-link excel-export" href="#" role="button"><i class="fal fa-file-excel pr-1"></i><span>@Localizer["Export to Excel"]</span></a>
+    </nav>
+    <form id="dvExportToExcel" action="@Url.Action("ExportToExcel")" method="post">
+        <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+    </form>
+</div>
+
+<div id="newDocVerificationContainer"
+     data-label-link-warning="@Localizer["Please select document(s) to link."]"
+     data-label-link-error="@Localizer["One or more selected documents are already linked."]"
+     data-label-delete-warning="@Localizer["Please select document(s) to delete"]"
+     data-label-delete-msg="@Localizer["Are you sure you want to delete this document(s)?"]"
+     data-label-delete-header="@Localizer["Confirm Delete"]">
+    <div class="sidebar-link"></div>
+    <table>
+        <thead id="ndHeaderContainer">
+            <tr>
+                <th style="width:30%">
+                    <a id="NewDoc_DocName" href="#">@Localizer["Document"]</a>
+                </th>
+                <th style="width:15%">
+                    <a id="NewDoc_Responsible" href="#">@Localizer["Responsible"]</a>
+                </th>
+                <th style="width:10%">
+                    <a id="NewDoc_CaseNumber" href="#">@caseNumberLabel</a>
+                </th>
+                <th style="width:5%">
+                    <a id="NewDoc_Country" href="#">@countryLabel</a>
+                </th>
+                <th style="width:5%">
+                    <a id="NewDoc_SubCase" href="#">@Localizer["SubCase"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="NewDoc_DocLibrary" href="#">@Localizer["System"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="NewDoc_Source" href="#">@Localizer["Source"]</a>
+                </th>
+                <th style="width:10%">
+                    <a id="NewDoc_CreatedBy" href="#">@Localizer["Uploaded By"]</a>
+                </th>
+                <th style="width:10%">
+                    <a id="NewDoc_UploadedDate" href="#">@Localizer["Uploaded Date"]</a>
+                </th>
+                <th style="width:5%">
+                    <a href="#"></a>
+                </th>
+            </tr>
+        </thead>
+        @(Html.Kendo().ListView<DocumentVerificationNewDTO>()
+            .Name("documentVerificationNewDocGrid")
+            .TagName("tbody")
+            .ContentElement("")
+            .ClientTemplateId("ndTemplate")
+            .AutoBind(false)
+            .Events(e => e.DataBound($"function() {{documentVerificationPage.newDocDataBound({recRows});}}"))
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .ServerOperation(false)
+                .Read(read => read.Action("NewDocGrid_Read", "DocumentVerification")
+                .Data(additionalData))
+                .Sort(sort => sort.Add(c => c.UploadedDate).Descending())
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            )
+            .Pageable(pageable => pageable
+                .Refresh(true)
+                .ButtonCount(5)
+                .PageSizes(settings.SearchResultsPageSizeOptions)
+            )            
+            .HtmlAttributes(new { @class = "kendo-listView" })
+            )
+    </table>
+    <script type="text/x-kendo-tmpl" id="ndTemplate">
+        <tr class="main item">
+            <td style="width:30%">
+                @if (canUploadDoc)
+                {
+                    if (isSharePointIntegrationOn) {
+                        <input type="checkbox" class="click" name="chkNewDocLink" value="#:DriveItemId#" data-doc-name="#:DocName#" data-system-type="#:SystemType#"/>
+                        <a href="javascript:documentVerificationPage.editSPDocument('#:DriveItemId#', 'documentVerificationNewDocGrid')"><i class="fal fa-pencil-alt pr-1"></i>#=DocName#</a>
+                        <a href="javascript:documentVerificationPage.viewSPDocument('#:DocLibrary#', '#:DriveItemId#')"><i class="fal fa-file pr-1"></i></a>
+                        <a class="#:(DocLibrary == null || DocLibrary == '@SharePointDocLibrary.Orphanage') ? '' : 'd-none'#" href="javascript:documentVerificationPage.linkRecord('#:DriveItemId#', '#:DocName#')"><i class="fal fa-link pr-1"></i></a>
+                    }
+                    else {
+                        <input type="checkbox" class="click" name="chkNewDocLink" value="#:DocId#" data-doc-name="#:DocName#" data-system-type="#:SystemType#"/>
+                        <a href="javascript:documentVerificationPage.editNewDocument(#:DocId#)"><i class="fal fa-pencil-alt pr-1"></i>#=DocName#</a>
+                        <a href="javascript:documentVerificationPage.viewDocument('', '#:DocFileName#', #:ParentId#)"><i class="fal fa-file pr-1"></i></a>
+                        <a class="#:(SystemType === '' || SystemType == null || SystemType === 'O') ? '' : 'd-none'#" href="javascript:documentVerificationPage.linkRecord(#:DocId#, '#:DocName#')"><i class="fal fa-link pr-1"></i></a>
+                    }                    
+                }
+                else
+                {
+                    <span>#=DocName#</span>
+                    if (isSharePointIntegrationOn) {
+                        <a href="javascript:documentVerificationPage.viewSPDocument('#:DocLibrary#', '#:DriveItemId#')"><i class="fal fa-file pr-1"></i></a>
+                    }
+                    else {
+                        <a href="javascript:documentVerificationPage.viewDocument('', '#:DocFileName#', #:ParentId#)"><i class="fal fa-file pr-1"></i></a>
+                    }                    
+                }
+            </td>
+            <td style="width:15%">
+                <span>#=(Responsible == null) ? '' : Responsible#</span>
+            </td>
+            <td style="width:10%">
+                <span>#=(CaseNumber == null) ? '' : CaseNumber#</span>
+            </td>
+            <td style="width:5%">
+                <span>#=(Country == null) ? '' : Country#</span>
+            </td>
+            <td style="width:5%">
+                <span>#=(SubCase == null) ? '' : SubCase#</span>
+            </td>            
+            <td style="width:5%">
+                #if(SystemType === 'P')
+                {#
+                <span>#=getDVLabel('patentLabel')#</span>
+                #}
+                else if(SystemType === 'T') {#
+                <span>#=getDVLabel('trademarkLabel')#</span>
+                #}
+                else if (SystemType === 'G')
+                {#
+                <span>#=getDVLabel('genMatterLabel')#</span>
+                #}
+                else if (SystemType === 'O' || SystemType == null || SystemType === '')
+                {#
+                <span>#=getDVLabel('orphanageLabel')#</span>
+                #}
+                #
+            </td>
+            <td style="width:5%">
+                <span>#=(Source == null) ? '' : Source#</span>
+            </td>
+            <td style="width:10%">
+                <span>#=(CreatedBy == null) ? '' : CreatedBy#</span>
+            </td>
+            <td style="width:10%">
+                <span>#= kendo.toString(UploadedDate,'dd-MMM-yyyy hh:mm:ss tt')#</span>
+            </td>
+            <td style="width:5%">
+            @if (canUploadDoc)
+            {
+                if (isSharePointIntegrationOn) {
+                    <a href="javascript:documentVerificationPage.deleteNewDocument('#:DriveItemId#')"><i class="fal fa-trash-alt pr-1"></i>@Html.Raw(Localizer["Delete"])</a>
+                }
+                else {
+                    <a href="javascript:documentVerificationPage.deleteNewDocument(#:DocId#)"><i class="fal fa-trash-alt pr-1"></i>@Html.Raw(Localizer["Delete"])</a>
+                }                
+            }
+            </td>
+        </tr>
+    </script>
+    <div class="cpiContainerPopup"></div>
+</div>
+@if (canUploadDoc)
+{
+    <div class="drop-zone">
+        <div id="DropZone" data-save-email-url="@Url.Action("SaveDroppedAttachments", @kendoUploadController, new { Area = "Shared" })"
+             data-drop-confirm="@Localizer["Do you want to save the attachments in the email \"{subject}\" from {sender} for document verification?"]"
+             data-drop-confirm-multiple="@Localizer["Do you want to save the attachments from {count} emails for document verification?"]"
+             data-drop-no-attachments="@Localizer["Please select emails with attachment."]">
+            <div class="dropZoneEl dropZoneElement_newDocVerification" ondrop="documentVerificationPage.dropMail(event)" ondragover="documentVerificationPage.allowDropMail(event)">
+                <div class="textWrapper">
+                    <p class="dropImageHereText">@Localizer["Drop files here"]</p>
+                </div>
+            </div>
+            <div id="UploadZone" style="display:none;">
+                @(Html.Kendo().Upload()
+                    .Name($"droppedFiles")
+                    .Async(a => a
+                    .Save("SaveDroppedDocVerification", @kendoUploadController, new { Area = "Shared" })
+                    .AutoUpload(true)
+                    .Batch(true)
+                    )
+                    .DropZone($".dropZoneElement_newDocVerification")
+                    .ShowFileList(false)
+                    .Validation(validation => validation.AllowedExtensions(settings.ValidImageFileExtensions))
+                    .Multiple(true)
+                    .Events(e => e.Error($"documentVerificationPage.onNewDocUploadFail").Success($"documentVerificationPage.onNewDocUploadSuccess").Upload("function() {cpiLoadingSpinner.show();}"))
+                    )
+            </div>
+        </div>
+    </div>    
+}
+<style>
+    .dropZoneEl {
+        position: relative;
+        display: inline-block;
+        width: 100%;
+        height: 70px;
+        text-align: center;
+        justify-content: center;
+        background-color: var(--image-drop-zone-background);
+        border: 1px solid var(--control-border);
+    }
+
+    .textWrapper {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 100%;
+        font-size: 20px;
+        line-height: 1.2em;
+        font-family: Arial,Helvetica,sans-serif;
+        color: var(--text-body);
+    }
+
+    .wrapper:after {
+        content: ".";
+        display: block;
+        height: 0;
+        clear: both;
+        visibility: hidden;
+    }
+
+    #newDocVerificationContainer table {
+        width: 100%;
+        table-layout: fixed;
+        font-size: .8rem;
+    }
+
+    .page-content {
+        padding: 0px;
+    }
+
+    .kendo-listView {
+        border-style: none;
+    }
+
+    p {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    #ndHeaderContainer {
+        vertical-align: bottom;
+    }
+
+        #ndHeaderContainer td, #ndHeaderContainer th {
+            border-bottom: 1px solid #ddd;
+            padding: .5em .6em .4em .6em;
+        }
+
+        #ndHeaderContainer td, #ndHeaderContainer th, .item td {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: .3em;
+            border-spacing: 1px;
+            font-weight: 400;
+            text-align: left;
+            outline: 0;
+        }
+
+        #ndHeaderContainer a, #ndHeaderContainer a:hover {
+            color: var(--link-label);
+            font-weight: 400;
+            font-size: .9rem;
+            text-decoration: none;
+        }
+
+        #ndHeaderContainer th {
+            color: var(--text-header);
+            background-color: var(--bg-main);
+            border-bottom: 1px solid var(--separator);
+        }
+
+
+    .page-content {
+        padding: 0px;
+    }
+
+    .kendo-listView {
+        border-style: none;
+    }
+
+    p {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .altItem {
+        /*background-color: var(--grid-alt-row);*/
+    }
+
+    #documentVerificationNewDocGrid tr.main:not(:first-child) {
+        border-top: 1px solid var(--separator);
+    }
+
+    .titleHeader {
+        color: var(--text-header);
+    }
+
+    #altItem th {
+        background-color: var(--grid-alt-row);
+    }
+
+    #item th {
+        background-color: var(--bg-main);
+    }
+
+    #documentVerificationNewDocGrid_pager .k-pager-info {
+        display: block !important;
+    }
+</style>

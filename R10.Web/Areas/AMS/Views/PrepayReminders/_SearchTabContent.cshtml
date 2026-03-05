@@ -1,0 +1,39 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{    
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="amsRemindersSearchMainTabContent" aria-labelledby="amsRemindersSearchMainTab" role="tabpanel">
+        <input type="hidden" name="Token" value="" />
+        <input type="hidden" name="IncludeHiddenInstructionTypes" value="1" />
+        @if (settings.PortfolioHasNP)
+        {
+            <input type="hidden" name="IncludeNP" value="1" />
+        }
+        @if (settings.PortfolioHasCPIInstructed)
+        {
+
+        }
+        <input type="hidden" name="PayBeforeSending" value="1" />
+        <div class="form-row">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIClient">@clientLabel</label>
+                    @*@await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("AMSMain.CPIClient", clientLabel, clientNameLabel, "AnnuitiesDue"))*@
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("AMSMain.CPIClient", clientLabel, clientNameLabel, "AnnuitiesDue"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="SubCase">@Localizer["CPI Code"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSMain.CPIClientCode", textProperty = "CPIClientCode", controller = "Main" })
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

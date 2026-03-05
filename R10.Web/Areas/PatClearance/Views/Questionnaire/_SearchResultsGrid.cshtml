@@ -1,0 +1,36 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PacQuestionGroup>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(c => c.GroupName)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: GroupId#", fromSearch = true }), "GroupName"));
+                    columns.Bound(m => m.OrderOfEntry);
+                    columns.Bound(c => c.CreatedBy).Hidden();
+                    columns.Bound(c => c.UpdatedBy).Hidden();
+                    columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .Excel(excel => excel.FileName("QuestionGroupList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Questionnaire")))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("pacQuestionnairePage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("pacQuestionnairePage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "Questionnaire")
+                    .Data("pacQuestionnairePage.gridMainSearchFilters")
+                    )
+                .Sort(sort => sort.Add(c => c.GroupName))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

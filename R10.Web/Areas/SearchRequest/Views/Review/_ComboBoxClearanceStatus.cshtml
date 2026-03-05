@@ -1,0 +1,15 @@
+﻿@model  string
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="form-group float-label">
+    <label for="ClearanceStatus">@Localizer["Search Request Status"]</label>
+    @await Component.InvokeAsync("ComboBox", new { name = "ClearanceStatus", defaultValue = Model, action = "GetClearanceStatusList", controller = "ClearanceStatus", area = "SearchRequest", screen = "tmcReviewPage" })
+</div>
+@if (Model.ToLower() == "submitted")
+{
+    <div class="form-row float-label">
+        <label for="statusRemarks" class="required">@Localizer["Remarks"]</label>
+        <textarea class="form-control form-control-sm" required rows="4" id="statusRemarks"></textarea>
+        <span class="field-validation-error" style="display:none;" data-valmsg-for="statusRemarks"><span id="statusRemarks-error">@Localizer["Remarks is required."]</span></span>
+    </div>
+}

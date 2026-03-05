@@ -1,0 +1,111 @@
+﻿@model DMSValuationMatrix
+@inject ISystemSettings<DMSSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+    var screen = ViewData["PageId"];
+    var id = Model.ValId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var childViewModel = new ChildViewModel { Id=Model.ValId, Permission = detailPagePermission };
+
+    var pageId = ViewData["PageId"];
+    var saveAction = fullModify ? "Save" : "";
+
+    ViewData["RatingSystem"] = Model.RatingSystem;
+}
+
+<form cpi-detail-form action="@saveAction">
+    <input type="hidden" asp-for="ValId" />
+    <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Category"></label>
+                    <input class="form-control form-control-sm" asp-for="Category" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="Category"></span>
+                </div>
+            </div>     
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="ActiveSwitch" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="ActiveSwitch" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="ActiveSwitch"></span>
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="RatingSystem"></label>
+                    @if (!Model.CanEditRatingSystem)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="RatingSystem" readonly /> 
+                    }
+                    else
+                    { 
+                        @(Html.Kendo().DropDownList()
+                                .Name("RatingSystem")     
+                                .DataTextField("Text")
+                                .DataValueField("Value")
+                                .Value(Model.RatingSystem)
+                                .AutoBind(true)
+                                .DataSource(source =>
+                                {
+                                    source.Read(read =>
+                                    {
+                                        read.Action("GetRatingSystemData", "ValuationMatrix", new { Area = "DMS", dataType = "table" });
+                                    })
+                                        .ServerFiltering(true);
+                                })                               
+                                .HtmlAttributes(new { style = "width: 100%" })
+                            )
+                            <span asp-validation-for="RatingSystem"></span>
+                    }
+                </div>              
+            </div>
+        </div>   
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="dmsValuationMatrix-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="dmsValuationMatrixDetailRatesTab" data-toggle="tab" role="tab" aria-controls="dmsValuationMatrixDetailRatesContent" aria-selected="true" href="#dmsValuationMatrixDetailRatesTabContent">@Localizer["Rating"] </a>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="dmsValuationMatrixDetailRatesTabContent" role="tabpanel" aria-labelledby="dmsValuationMatrixDetailRates">
+                @await Html.PartialAsync("_GridValuationMatrixRate", id)
+            </div>
+        }
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+        dmsValuationMatrixPage.initialize('@screen',@id);
+    });
+</script>

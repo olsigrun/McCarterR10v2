@@ -1,0 +1,76 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsLinkTemplate = Model.DetailsLinkTemplate(Url.Action("Detail", "CountryApplication", new { id = "#: AppId#", singleRecord = true }), "CaseNumber");
+    var gridName = $"{Model.PageId}-Grid";
+}
+@(Html.Kendo().Grid<PatIDSManageDTO>()
+        .Name(gridName)
+        .Columns(columns =>
+        {
+            columns.Bound(a => a.CaseNumber).Title(caseNumberLabel).Width(300);
+            columns.Bound(m => m.Country);
+            columns.Bound(m => m.SubCase);
+            columns.Bound(m => m.CaseType);
+            columns.Bound(m => m.ApplicationStatus);
+            columns.Bound(a => a.AppNumber);
+            columns.Bound(a => a.FilDate).Format("{0:dd-MMM-yyyy}");
+            columns.Bound(m => m.CitedCount)
+        .Format("{0}")
+        .HtmlAttributes(new { @class = "text-right" })
+        .HeaderHtmlAttributes(new { @class = "text-right" });
+            columns.Bound(m => m.ByCount)
+        .Format("{0}")
+        .HtmlAttributes(new { @class = "text-right" })
+        .HeaderHtmlAttributes(new { @class = "text-right" });
+            columns.Bound(m => m.NonPatCount)
+        .Format("{0}")
+        .HtmlAttributes(new { @class = "text-right" })
+        .HeaderHtmlAttributes(new { @class = "text-right" });
+        })
+        .AutoBind(false)
+        .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate("", "", Localizer["Export to Excel"])))
+        .Excel(excel => excel.FileName("IDSManageList.xlsx").AllPages(true))
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+        .Sortable(sort => sort.AllowUnsort(false))
+        //.ColumnMenu()
+        .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+        .Events(events =>
+        {
+            events.Change("function() {idsManagePage.onRowSelect(this);}");
+        })
+        .DataSource(dataSource => dataSource
+        .Ajax().Events(events => events.Error("idsManagePage.searchResultGridError"))
+        .Events(events => events.RequestEnd("idsManagePage.searchResultGridRequestEnd"))
+        //.PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+        .PageSize(Model.GridPageSize)
+        .Model(model =>
+        {
+            model.Id(r => r.AppId);
+        })
+        .Read(read => read.Action("PageRead", "PatIDSManage")
+        .Data("idsManagePage.gridMainSearchFilters")
+        )
+        .Sort(sort => sort.Add(m => m.CaseNumber))
+        )
+        .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+<div id="idsManageDetail" 
+     data-url-copy-ref="@Url.Action("CopyRelatedCases","PatIDS")"
+     data-url-copy-lit="@Url.Action("CopyNonPatLiteratures","PatIDS")"></div>
+<div class="cpiContainerPopup"></div>
+<script>
+    idsManagePage.initialize();
+</script>
+<style>
+   
+    #@gridName tr:hover {
+        cursor:pointer;
+    }
+    #@(gridName) tr.k-state-selected {
+        background-color: var(--grid-hover) !important;
+    }
+</style>

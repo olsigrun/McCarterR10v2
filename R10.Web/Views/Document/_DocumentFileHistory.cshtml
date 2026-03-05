@@ -1,0 +1,97 @@
+﻿@model DocumentFileHistoryViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var fileHistoryGridName = $"fileHistoryGrid_{ViewData["PageId"]}";
+    var param = $"{{id: {Model.ParentValue}}}";
+    var viewUrl = Url.Action(Model.FileHistoryViewerAction, Model.FileHistoryViewerController, new { Area = Model.FileHistoryViewerArea, system = Model.FileHistoryArea, screenCode = Model.FileHistoryScreenCode });
+
+    if (isSharePointIntegrationOn)
+    {
+        viewUrl = Url.Action("DownloadPTOFile", "SharePointGraph", new { area = "Shared", systemType = Model.SystemType });
+    }
+}
+
+@(Html.Kendo().Grid<FileHistoryInfoViewModel>()
+    .Name(fileHistoryGridName)
+    .Columns(columns =>
+    {
+        columns.Bound(d => d.Description);
+        columns.Command(command =>
+        {
+            command.Custom("View").Text(Localizer["View"].ToString()).Click($"function(e) {{{(isSharePointIntegrationOn ? "openSharePointFile(e,this)" : "openMainDocViewer(e, this)")}}}").IconClass("k-icon fal fa-search-plus").HtmlAttributes(new { @class = "doc-viewer", style = "width:80px;" });
+        }).Width(15);
+        columns.Bound(d => d.MailRoomDate).Format("{0:dd-MMM-yyyy}").Width(200);
+    })
+    .HtmlAttributes(new { style = "height: 380px;" })
+    //.Scrollable()
+    .Pageable(page => page.Responsive(false))
+    .Sortable(sort => sort.AllowUnsort(false))
+    .AutoBind(false)
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .PageSize(10)
+    .Read(create => create.Action(Model.FileHistoryAction, Model.FileHistoryController, new { Area = Model.FileHistoryArea }).Data(param))
+    .Events(events =>
+    {
+        events.Error("pageHelper.onGridError");
+
+    })
+    )
+    .HtmlAttributes(new { @class = "mb-2 kendo-Grid" })
+)
+
+<script>
+    openMainDocViewer = (e, grid) => {
+        const selected = grid.dataItem($(e.currentTarget).closest("tr"));
+        let url = "@Html.Raw(viewUrl)";
+        url = url + "&filename=" + selected.Filename + "&key=" + selected.RecId + "&noPages=" + selected.NoPages + "&pageStart=" + selected.PageStart + "&zoom=1";
+        if (selected && selected.ViewUrl) {
+            url = selected.ViewUrl;
+        }
+        documentPage.zoomDocument(url)
+    }
+    openSharePointFile = (e, grid) => {
+        const selected = grid.dataItem($(e.currentTarget).closest("tr"));
+        let url = "@Html.Raw(viewUrl)";                
+        url = url + "&caseNumber=" + selected.CaseNumber + "&country=" + selected.Country + "&subCase=" + selected.SubCase + "&fileName=" + selected.DocName + "&noPages=" + selected.NoPages + "&pageStart=" + selected.PageStart + "&zoom=1";
+        if (selected && selected.ViewUrl) {
+            url = selected.ViewUrl;
+
+            openPreviewFile();
+
+            function openPreviewFile() {
+                $.get(url)
+                    .done(function (result) {
+                        const a = document.createElement("a");
+                        document.body.appendChild(a);
+                        a.href = result.previewUrl;
+                        a.target = "_blank"
+                        a.click();
+                        setTimeout(() => {
+                            document.body.removeChild(a);
+                        }, 0);
+                    })
+                    .fail(function (e) {
+                        if (e.status == 401 && retry < 3) {
+                            retry++;
+                            const baseUrl = $("body").data("base-url");
+                            const url = `${baseUrl}/Graph/SharePoint`;
+
+                            sharePointGraphHelper.getGraphToken(url, () => {
+                                openPreviewFile();
+                            });
+                        }
+                        else {
+                            pageHelper.showErrors(e.responseText);
+                        }
+                    });
+            }
+        }
+        else {
+            documentPage.zoomDocument(url)
+        }        
+    }
+</script>

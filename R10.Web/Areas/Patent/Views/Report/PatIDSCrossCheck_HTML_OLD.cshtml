@@ -1,0 +1,2320 @@
+﻿@using static R10.Web.Areas.Patent.Services.PatentReportService;
+@using R10.Web.Areas.Patent.ViewModels.Report;
+@model IDSCrossCheckData
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    Layout = null;
+}
+
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html>
+<head>
+    <title>PatIDSCrossCheck</title>
+    <META http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <META http-equiv="Content-Style-Type" content="text/css" />
+    <META http-equiv="Content-Script-Type" content="text/javascript" />
+    <META HTTP-EQUIV="X-UA-Compatible" CONTENT="IE=5">
+    <META HTTP-EQUIV="Location" CONTENT="https://localhost:44360/r9/FileViewer/GetSSRSHtmlImage?ReportServerUrl=http://jwanglw10/ReportServer%2FTest%2FReports%2FPatIDSCrossCheck" />
+    <META HTTP-EQUIV="Uri" CONTENT="https://localhost:44360/r9/FileViewer/GetSSRSHtmlImage?ReportServerUrl=http://jwanglw10/ReportServer%2FTest%2FReports%2FPatIDSCrossCheck" />
+    <META HTTP-EQUIV="Last-Modified" CONTENT="08/20/2021 15:38:28">
+    <META NAME="AppID" CONTENT="@Model.AppID">
+    <META NAME="BaseCaseNumber" CONTENT="@Model.BaseCaseNumber">
+    <META NAME="BaseCountry" CONTENT="@Model.BaseCountry">
+    <META NAME="BaseSubCase" CONTENT="@Model.BaseSubCase">
+    <META NAME="MatchMethod" CONTENT="@Model.MatchMethod">
+    <META NAME="CaseNumber" CONTENT="@Model.CaseNumber">
+    <META NAME="CaseNumbers" CONTENT="@Model.CaseNumbers">
+    <META NAME="Country" CONTENT="@Model.Country">
+    <META NAME="Countries" CONTENT="@Model.Countries">
+    <META NAME="CountryName" CONTENT="@Model.CountryName">
+    <META NAME="CountryNames" CONTENT="@Model.CountryNames">
+    <META NAME="Client" CONTENT="@Model.Client">
+    <META NAME="Clients" CONTENT="@Model.Clients">
+    <META NAME="ClientName" CONTENT="@Model.ClientName">
+    <META NAME="ClientNames" CONTENT="@Model.ClientNames">
+    <META NAME="RespOffice" CONTENT="@Model.RespOffice">
+    <META NAME="RespOffices" CONTENT="@Model.RespOffices">
+    <META NAME="IncludeRelatedCases" CONTENT="@Model.IncludeRelatedCases">
+    <META NAME="Attorney" CONTENT="@Model.Attorney">
+    <META NAME="Attorneys" CONTENT="@Model.Attorneys">
+    <META NAME="AttorneyName" CONTENT="@Model.AttorneyName">
+    <META NAME="AttorneyNames" CONTENT="@Model.AttorneyNames">
+    <META NAME="GroupArtUnit" CONTENT="@Model.GroupArtUnit">
+    <META NAME="Inventor" CONTENT="@Model.Inventor">
+    <META NAME="Inventors" CONTENT="@Model.Inventors">
+    <META NAME="ReportFormat" CONTENT="@Model.ReportFormat">
+    <META NAME="Keyword" CONTENT="@Model.Keyword">
+    <META NAME="Keywords" CONTENT="@Model.Keywords">
+    <META NAME="ShowDiscrepancy" CONTENT="@Model.ShowDiscrepancy">
+    <META NAME="CaseTypes" CONTENT="@Model.CaseTypes">
+    <META NAME="ApplicationStatuses" CONTENT="@Model.ApplicationStatuses">
+    <META NAME="CaseTypesOp" CONTENT="@Model.CaseTypesOp">
+    <META NAME="ApplicationStatusesOp" CONTENT="@Model.ApplicationStatusesOp">
+    <META NAME="LogoUrl" CONTENT="https://localhost:44360/r9/images/site_report_logo.png">
+    <META NAME="SettingDateFormat" CONTENT="dd-MMM-yyyy">
+    <META NAME="LabelReportTitle" CONTENT="IDS Cross Check Report">
+    <META NAME="LabelBaseCase" CONTENT="Base Case">
+    <META NAME="LabelCountry" CONTENT="Country">
+    <META NAME="LabelSubCase" CONTENT="Sub Case">
+    <META NAME="LabelCaseType" CONTENT="Case Type">
+    <META NAME="LabelComparing" CONTENT="Comparing">
+    <META NAME="LabelReference" CONTENT="Reference">
+    <META NAME="LabelPubNumber" CONTENT="Publication Number">
+    <META NAME="LabelPubDate" CONTENT="Publication Date">
+    <META NAME="LabelPatNumber" CONTENT="Patent Number">
+    <META NAME="LabelIssDate" CONTENT="Issue Date">
+    <META NAME="LabelApplicable" CONTENT="Applicable">
+    <META NAME="LabelBase" CONTENT="Base">
+    <META NAME="LabelBaseDateFiled" CONTENT="Base Date Filed">
+    <META NAME="LabelCitedBy" CONTENT="Cited By">
+    <META NAME="LabelThis" CONTENT="This">
+    <META NAME="LabelThisDateFiled" CONTENT="This Date Filed">
+    <META NAME="LabelYes" CONTENT="Yes">
+    <META NAME="LabelNo" CONTENT="No">
+    <META NAME="LabelNoRecords" CONTENT="There are no records to display.">
+    <META NAME="RespOffices" CONTENT="">
+    <META NAME="Generator" CONTENT="Microsoft Report 8.0 " />
+    <META NAME="Originator" CONTENT="Microsoft Report 8.0 " />
+    @*<link rel="stylesheet" href="~/lib/kendo-ui/styles/kendo.common-office365.min.css" />
+        <link rel="stylesheet" href="~/lib/kendo-ui/styles/kendo.office365.min.css" />*@
+    @*<link href="~/css/bootstrap/bootstrap.min.css" rel="stylesheet" />*@
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+
+    <link rel="stylesheet" href="~/lib/fontawesome/css/fontawesome-all.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-star-rating/css/star-rating.min.css" />
+
+    <script src="~/dist/js/vendor.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/signalr.min.js" asp-append-version="true"></script>
+    @*<script src="~/lib/kendo-ui/js/jszip.min.js" asp-append-version="true"></script>*@
+    <script src="~/lib/jquery/jquery.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/globals.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/shared.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/patent.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/trademark.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/gm.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/dms.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/ams.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/clearance.min.js" asp-append-version="true"></script>
+    <script src="~/dist/js/rms.min.js" asp-append-version="true"></script>
+
+    <script type="text/javascript">
+        function referenceAll(checkedBox) {
+            if (checkedBox.id == "BaseSyncCheckBox") {
+                document.querySelectorAll('.SyncCheckBox').forEach(element => {
+                    element.checked = checkedBox.checked;
+                });
+                document.querySelectorAll('.ComparingCheckBox').forEach(element => {
+                    element.checked = checkedBox.checked;
+                });
+            } else {
+                document.querySelectorAll('.' + checkedBox.id).forEach(element => {
+                    element.checked = checkedBox.checked;
+                });
+            }
+        }
+
+        function actionAll(checkedBox) {
+            document.querySelectorAll('.ActionCheckBox').forEach(element => {
+                element.checked = checkedBox.checked;
+            });
+        }
+
+        function syncIDSCases() {
+            var url = document.getElementById("SyncUrl").value;
+            var RefData = [];
+            document.querySelectorAll('.SyncCheckBox').forEach(element => {
+                if (element.checked)
+                    RefData.push(element.value);
+            });
+            var ActionData = [];
+            document.querySelectorAll('.ActionCheckBox').forEach(element => {
+                if (element.checked)
+                    ActionData.push(element.value);
+            });
+
+            $.ajax({
+                type: "POST",
+                url: url,
+                //data: JSON.stringify({ data: data }),
+                data: { RefData: RefData, ActionData: ActionData },
+                contentType: "application/x-www-form-urlencoded",
+                //processData: false,
+                success: function (result) {
+                    location.reload();
+                },
+                error: function (e) {
+                    alert("Error occurs during Synchronizing.");
+                }
+            });
+        }
+    </script>
+    <style type="text/css">
+        .ap {
+            background-color: Transparent;
+            border: 1pt none Black;
+        }
+
+        .a12c {
+            border: 1pt none Black;
+            background-color: Transparent;
+        }
+
+        .a12 {
+            min-width: 264.16mm;
+            HEIGHT: 33.02mm;
+            WIDTH: 264.16mm;
+            border: 1pt none Black;
+            background-color: Transparent;
+        }
+
+        .a1 {
+            padding-left: 0pt;
+            padding-top: 0pt;
+            padding-right: 0pt;
+            padding-bottom: 0pt;
+            border: 1pt none Black;
+        }
+
+        .a4 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 24pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: center;
+        }
+
+        .a7 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a10 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: right;
+        }
+
+        .a284xBc {
+            border: 1pt none Black;
+            background-color: Transparent;
+        }
+
+        .a284xB {
+            border: 1pt none Black;
+            background-color: Transparent;
+        }
+
+        .a279 {
+            border: 1pt none Black;
+            background-color: Transparent;
+        }
+
+        .a36c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a36 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a35 {
+            text-align: left;
+        }
+
+        .a33 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a34 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a40cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a40 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a45c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a45 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a44 {
+            text-align: left;
+        }
+
+        .a42 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a43 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a49cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a49cr {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: right;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a49 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a54c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a54 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a53 {
+            text-align: left;
+        }
+
+        .a51 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a52 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a58cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a63c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a63 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a62 {
+            text-align: left;
+        }
+
+        .a60 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a61 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a67cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a67 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a71c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a75c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a80cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a80 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a84cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a84 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a88cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a88 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a93c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: center;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a93 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: center;
+        }
+
+        .a98c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: center;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a98 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: center;
+        }
+
+        .a103c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a107c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a112cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a112 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a116cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a116 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a120cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a120 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a125cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a125 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a129cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a129 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a133cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a133 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a137cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a137 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a141cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a141 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a145cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a145 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a151c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a151 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a150 {
+            text-align: left;
+        }
+
+        .a148 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a149 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a155cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a155 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a160c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a160 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a159 {
+            text-align: left;
+        }
+
+        .a157 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a158 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a164cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a164 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a169c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a169 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a168 {
+            text-align: left;
+        }
+
+        .a166 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a167 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a173cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a178c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a178 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-size: 0pt;
+            unicode-bidi: normal;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+        }
+
+        .a177 {
+            text-align: left;
+        }
+
+        .a175 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a176 {
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            font-style: normal;
+            text-decoration: none;
+            color: Black;
+        }
+
+        .a182cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a182 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a186c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a190c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: #d3d3d3;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a195cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a195 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a199cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a203cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a203 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a208cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a208 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a212cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a212 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a216cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a216 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a220cl {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a220 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a224c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a228c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a233c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a237c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a241c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a246c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a250c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a254c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a258c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a262c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a266c {
+            padding-left: 2pt;
+            padding-top: 2pt;
+            padding-right: 2pt;
+            padding-bottom: 2pt;
+            border: 1pt none Black;
+            background-color: Transparent;
+            vertical-align: top;
+            text-align: left;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+        }
+
+        .a199 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a224 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a237 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a241 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a173 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .a228 {
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            font-style: normal;
+            font-family: Arial Unicode MS, sans-serif;
+            font-size: 10pt;
+            font-weight: 400;
+            text-decoration: none;
+            unicode-bidi: normal;
+            color: Black;
+            direction: ltr;
+            layout-flow: horizontal;
+            writing-mode: lr-tb;
+            vertical-align: top;
+            text-align: left;
+        }
+
+        .r1 {
+            HEIGHT: 100%;
+            WIDTH: 100%
+        }
+
+        .r2 {
+            HEIGHT: 100%;
+            WIDTH: 100%;
+            overflow: hidden
+        }
+
+        .r3 {
+            HEIGHT: 100%
+        }
+
+        .r4 {
+            border-style: none
+        }
+
+        .r5 {
+            border-left-style: none
+        }
+
+        .r6 {
+            border-right-style: none
+        }
+
+        .r7 {
+            border-top-style: none
+        }
+
+        .r8 {
+            border-bottom-style: none
+        }
+
+        .r10 {
+            border-collapse: collapse
+        }
+
+        .r9 {
+            border-collapse: collapse;
+            table-layout: fixed
+        }
+
+        .r11 {
+            WIDTH: 100%;
+            overflow-x: hidden
+        }
+
+        .r12 {
+            position: absolute;
+            display: none;
+            background-color: white;
+            border: 1px solid black;
+        }
+
+        .r13 {
+            text-decoration: none;
+            color: black;
+            cursor: pointer;
+        }
+
+        .r14 {
+            font-size: 0pt
+        }
+
+        .r15 {
+            direction: RTL;
+            unicode-bidi: embed
+        }
+
+        .r16 {
+            margin-top: 0pt;
+            margin-bottom: 0pt
+        }
+
+        .r17 {
+            HEIGHT: 100%;
+            WIDTH: 100%;
+            display: inline-table
+        }
+
+        .r18 {
+            HEIGHT: 100%;
+            display: inline-table
+        }
+
+        * {
+            box-sizing: border-box
+        }
+    </style>
+</head>
+<body style="BORDER: 0px; MARGIN: 0px; PADDING: 0px">
+    <input id="SyncUrl" value="@ViewBag.SyncUrl" hidden />
+    <DIV dir="LTR" style="HEIGHT:100%;WIDTH:10.4in;direction:ltr" ID="oReportDiv">
+        <DIV style="HEIGHT:100%;WIDTH:100%;" class="ap">
+            <TABLE CELLSPACING="0" CELLPADDING="0">
+                <TR>
+                    <TD ID="oReportCell">
+                        <TABLE CELLSPACING="0" CELLPADDING="0">
+                            <TR>
+                                <TD class="a12c">
+                                    <DIV class="a12">
+                                        <TABLE CELLSPACING="0" CELLPADDING="0" BORDER="0" COLS="5" LANG="en-US" class="r10" style="HEIGHT:33.02mm">
+                                            <TR HEIGHT="0">
+                                                <TD style="WIDTH:0px"></TD>
+                                                <TD style="WIDTH:0.00mm;min-width: 0.00mm"></TD>
+                                                <TD style="WIDTH:50.80mm;min-width: 50.80mm"></TD>
+                                                <TD style="WIDTH:162.56mm;min-width: 162.56mm"></TD>
+                                                <TD style="WIDTH:50.80mm;min-width: 50.80mm"></TD>
+                                            </TR>
+                                            <TR VALIGN="top">
+                                                <TD style="HEIGHT:17.78mm;WIDTH:0.00mm"></TD>
+                                                <TD COLSPAN="4">
+                                                    <TABLE CELLSPACING="0" CELLPADDING="0">
+                                                        <TR>
+                                                            <TD>
+                                                                <DIV class="a1">
+                                                                    <IMG onerror="this.errored=true;" SRC="@ViewBag.LogoUrl" />
+                                                                </DIV>
+                                                            </TD>
+                                                        </TR>
+                                                    </TABLE>
+                                                </TD>
+                                            </TR>
+                                            <TR>
+                                                <TD style="HEIGHT:1.06mm;WIDTH:0.00mm"></TD>
+                                                <TD COLSPAN="4"></TD>
+                                            </TR>
+                                            <TR VALIGN="top">
+                                                <TD style="HEIGHT:4.02mm;WIDTH:0.00mm"></TD>
+                                                <TD COLSPAN="2"></TD>
+                                                <TD ROWSPAN="3">
+                                                    <TABLE CELLSPACING="0" CELLPADDING="0" LANG="en-US" style="">
+                                                        <TR>
+                                                            <TD style="WIDTH:152.40mm;min-width: 152.40mm;HEIGHT:12.70mm;" class="a4">@Localizer["IDS Cross Check Report"]</TD>
+                                                        </TR>
+                                                    </TABLE>
+                                                </TD>
+                                                <TD></TD>
+                                            </TR>
+                                            <TR VALIGN="top">
+                                                <TD style="HEIGHT:6.35mm;WIDTH:0.00mm"></TD>
+                                                <TD></TD>
+                                                <TD>
+                                                    <TABLE CELLSPACING="0" CELLPADDING="0" LANG="en-US" style="">
+                                                        <TR>
+                                                            <TD style="WIDTH:55.88mm;min-width: 55.88mm;HEIGHT:6.35mm;" class="a7">@DateTime.Now.ToLongDateString()</TD>
+                                                        </TR>
+                                                    </TABLE>
+                                                </TD>
+                                                <TD>
+                                                    <TABLE CELLSPACING="0" CELLPADDING="0" LANG="en-US" style="">
+                                                        <TR>
+                                                            <TD style="WIDTH:55.88mm;min-width: 55.88mm;HEIGHT:6.35mm;" class="a10">Page 1 of 1</TD>
+                                                        </TR>
+                                                    </TABLE>
+                                                </TD>
+                                            </TR>
+                                            <TR>
+                                                <TD style="HEIGHT:2.33mm;WIDTH:0.00mm"></TD>
+                                                <TD ROWSPAN="2" COLSPAN="2"></TD>
+                                                <TD></TD>
+                                            </TR>
+                                            <TR><TD style="HEIGHT:1.48mm;WIDTH:0.00mm"></TD><TD COLSPAN="2"></TD></TR>
+                                        </TABLE>
+                                    </DIV>
+                                </TD>
+                            </TR>
+                            @if (Model.BaseCaseViewModel != null)
+                            {
+                                <TR>
+                                    <TD class="a284xBc">
+                                        <DIV class="a284xB">
+                                            <TABLE CELLSPACING="0" CELLPADDING="0" COLS="10" BORDER="0" style="border-collapse:collapse;" class="a279">
+                                                <TR HEIGHT="0">
+                                                    <TD style="WIDTH:23.19mm;min-width: 23.19mm"></TD>
+                                                    <TD style="WIDTH:45.15mm;min-width: 45.15mm"></TD>
+                                                    <TD style="WIDTH:22.92mm;min-width: 22.92mm"></TD>
+                                                    <TD style="WIDTH:23.45mm;min-width: 23.45mm"></TD>
+                                                    <TD style="WIDTH:21.60mm;min-width: 21.60mm"></TD>
+                                                    <TD style="WIDTH:11.54mm;min-width: 11.54mm"></TD>
+                                                    <TD style="WIDTH:2.00mm;min-width: 2.00mm"></TD>
+                                                    <TD style="WIDTH:7.00mm;min-width: 7.00mm"></TD>
+                                                    <TD style="WIDTH:23.19mm;min-width: 23.19mm"></TD>
+                                                    <TD style="WIDTH:21.69mm;min-width: 21.69mm"></TD>
+                                                    <TD style="WIDTH:30.33mm;min-width: 30.33mm"></TD>
+                                                    <TD style="WIDTH:32.10mm;min-width: 32.10mm"></TD>
+                                                </TR>
+                                                @if (Model.FullDataViewModels.Any(c => c.RelatedCasesId != 0))
+                                                {
+                                                    <tr>
+                                                        <TD style="HEIGHT:6.35mm;" class="a36c">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a40cl">&nbsp;</TD>
+                                                        <TD class="a45c">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a49cl">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a49cr" colspan="2">
+                                                            <label class="a67" style="text-align:right"><strong>@Localizer["Reference?"]</strong></label>
+                                                        </TD>
+                                                        <TD class="a45c">
+                                                                <input id="BaseSyncCheckBox" type="checkbox" onclick="referenceAll(this);" />
+                                                        </TD>
+                                                        <TD class="a71c r14" colspan="2">
+                                                            <div class="form-row">
+                                                                <input id="BaseActionCheckBox" type="checkbox" onclick="actionAll(this);" />
+                                                                <label class="a67"><strong>@Localizer["Action?"]</strong></label>
+                                                            </div>
+                                                        </TD>
+                                                        <TD class="a67cl">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a71c r14">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a75c r14"><input type="button" value="@Localizer["Synchronize"]" onclick="syncIDSCases();" /></TD>
+                                                    </tr>
+                                                }
+                                                    <TR VALIGN="top">
+                                                        <TD style="HEIGHT:6.35mm;" class="a36c">
+                                                            <DIV class="a36">
+                                                                <DIV style="overflow-x:hidden;WIDTH:21.78mm;">
+                                                                    <DIV class="a35"><span class="a33">@Localizer["Base Case"]</span><span class="a34">:</span></DIV>
+                                                                </DIV>
+                                                            </DIV>
+                                                        </TD>
+                                                        <TD class="a40cl"><DIV class="a40">@Model.BaseCaseViewModel.BaseCaseNumber</DIV></TD>
+                                                        <TD class="a45c">
+                                                            <DIV class="a45">
+                                                                <DIV style="overflow-x:hidden;WIDTH:21.51mm;">
+                                                                    <DIV class="a44"><span class="a42">@Localizer["Country"]</span><span class="a43">:</span></DIV>
+                                                                </DIV>
+                                                            </DIV>
+                                                        </TD>
+                                                        <TD class="a49cl">
+                                                            <DIV class="a49">@Model.BaseCaseViewModel.BaseCountry</DIV>
+                                                        </TD>
+                                                        <TD class="a54c">
+                                                            <DIV class="a54">
+                                                                <DIV style="overflow-x:hidden;WIDTH:20.19mm;">
+                                                                    <DIV class="a53"><span class="a51">@Localizer["Sub Case"]</span><span class="a52">:</span></DIV>
+                                                                </DIV>
+                                                            </DIV>
+                                                        </TD>
+                                                        <TD class="a58cl r14">
+                                                            <DIV class="a164">@Model.BaseCaseViewModel.BaseSubCase</DIV>
+                                                        </TD>
+                                                        <TD class="a45c">
+                                                        </TD>
+                                                        <TD class="a71c r14">
+                                                            @if (Model.FullDataViewModels.Any(c => c.AppID == Model.BaseCaseViewModel.AppID && c.RelatedCasesId != 0))
+                                                            {
+                                                                <input class="ActionCheckBox" type="checkbox" value="@Model.BaseCaseViewModel.BaseAppId"/>
+                                                            }
+                                                        </TD>
+                                                        <TD class="a63c">
+                                                            <DIV class="a63">
+                                                                <DIV style="overflow-x:hidden;WIDTH:21.78mm;">
+                                                                    <DIV class="a62"><span class="a60">@Localizer["Case Type"]</span><span class="a61">:</span></DIV>
+                                                                </DIV>
+                                                            </DIV>
+                                                        </TD>
+                                                        <TD class="a67cl">
+                                                            <DIV class="a67">@Model.BaseCaseViewModel.BaseCaseType</DIV>
+                                                        </TD>
+                                                        <TD class="a71c r14">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a75c r14">&nbsp;</TD>
+                                                    </TR>
+                                                    <TR VALIGN="top">
+                                                        <TD style="HEIGHT:6.35mm;" class="a80cl">
+                                                            <DIV class="a80">@Localizer["Reference"]</DIV>
+                                                        </TD>
+                                                        <TD class="a84cl">
+                                                            <DIV class="a84">@Localizer["Publication Number"]</DIV>
+                                                        </TD>
+                                                        <TD COLSPAN="2" class="a88cl">
+                                                            <DIV class="a88">@Localizer["Patent Number"]</DIV>
+                                                        </TD>
+                                                        <TD COLSPAN="4" class="a93c">
+                                                            <DIV class="a93">@Localizer["Cited By"]</DIV>
+                                                        </TD>
+                                                        <TD COLSPAN="2" class="a98c">
+                                                            <DIV class="a98">@Localizer["Applicable"]</DIV>
+                                                        </TD>
+                                                        <TD class="a103c r14">&nbsp;</TD>
+                                                        <TD class="a107c r14">&nbsp;</TD>
+                                                    </TR>
+                                                    <TR VALIGN="top">
+                                                        <TD style="HEIGHT:6.35mm;" class="a112cl">
+                                                            <DIV class="a112">@Localizer["Country"]</DIV>
+                                                        </TD>
+                                                        <TD class="a116cl">
+                                                            <DIV class="a116">@Localizer["Publication Date"]</DIV>
+                                                        </TD>
+                                                        <TD COLSPAN="2" class="a120cl">
+                                                            <DIV class="a120">@Localizer["Issue Date"]</DIV>
+                                                        </TD>
+                                                        <TD class="a125cl">
+                                                            <DIV class="a125">@Localizer["Base"]</DIV>
+                                                        </TD>
+                                                        <TD class="a129cl">
+                                                            <DIV class="a129">@Localizer["This"]</DIV>
+                                                        </TD>
+                                                        <TD class="a129cl">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a129cl">
+                                                            &nbsp;
+                                                        </TD>
+                                                        <TD class="a133cl">
+                                                            <DIV class="a133">@Localizer["Base"]</DIV>
+                                                        </TD>
+                                                        <TD class="a137cl">
+                                                            <DIV class="a137">@Localizer["This"]</DIV>
+                                                        </TD>
+                                                        <TD class="a141cl">
+                                                            <DIV class="a141">@Localizer["Base Date Filed"]</DIV>
+                                                        </TD>
+                                                        <TD class="a145cl">
+                                                            <DIV class="a145">@Localizer["This Date Filed"]</DIV>
+                                                        </TD>
+                                                    </TR>
+                                                    @foreach (PatIDSCrossCheckDataViewModel ComparingCase in Model.ComparingCasesViewModels)
+                                                    {
+                                                        <TR VALIGN="top">
+                                                            <TD style="HEIGHT:6.35mm;" class="a151c">
+                                                                <DIV class="a151">
+                                                                    <DIV style="overflow-x:hidden;WIDTH:21.78mm;">
+                                                                        <DIV class="a150">
+                                                                            <span class="a148">@Localizer["Comparing"]</span><span class="a149">:</span>
+                                                                        </DIV>
+                                                                    </DIV>
+                                                                </DIV>
+                                                            </TD>
+                                                            <TD class="a155cl">
+                                                                <DIV class="a155">@ComparingCase.CaseNumber</DIV>
+                                                            </TD>
+                                                            <TD class="a160c">
+                                                                <DIV class="a160">
+                                                                    <DIV style="overflow-x:hidden;WIDTH:21.51mm;">
+                                                                        <DIV class="a159"><span class="a157">@Localizer["Country"]</span><span class="a158">:</span></DIV>
+                                                                    </DIV>
+                                                                </DIV>
+                                                            </TD>
+                                                            <TD class="a164cl">
+                                                                <DIV class="a164">@ComparingCase.Country</DIV>
+                                                            </TD>
+                                                            <TD class="a169c">
+                                                                <DIV class="a169">
+                                                                    <DIV style="overflow-x:hidden;WIDTH:20.19mm;">
+                                                                        <DIV class="a168"><span class="a166">@Localizer["Sub Case"]</span><span class="a167">:</span></DIV>
+                                                                    </DIV>
+                                                                </DIV>
+                                                            </TD>
+                                                            <TD class="a173cl r14">
+                                                                <DIV class="a164">@ComparingCase.SubCase</DIV>
+                                                            </TD>
+                                                            <TD class="a160c">
+                                                                @if (Model.FullDataViewModels.Any(c => c.AppID == ComparingCase.AppID && c.RelatedCasesId != 0))
+                                                                {
+                                                                    <input id="@("CheckBox"+ComparingCase.AppID.ToString())" class="ComparingCheckBox" type="checkbox" onclick="referenceAll(this);" />
+                                                                }
+                                                            </TD>
+                                                            <TD class="a190c r14">
+                                                                @if (Model.FullDataViewModels.Any(c => c.AppID == ComparingCase.AppID && c.RelatedCasesId != 0))
+                                                                {
+                                                                    <input class="ActionCheckBox" type="checkbox" value="@ComparingCase.AppID"/>
+                                                                }
+                                                            </TD>
+                                                            <TD class="a178c">
+                                                                <DIV class="a178">
+                                                                    <DIV style="overflow-x:hidden;WIDTH:21.78mm;">
+                                                                        <DIV class="a177"><span class="a175">@Localizer["Case Type"]</span><span class="a176">:</span></DIV>
+                                                                    </DIV>
+                                                                </DIV>
+                                                            </TD>
+                                                            <TD class="a182cl">
+                                                                <DIV class="a182">@ComparingCase.CaseType</DIV>
+                                                            </TD>
+                                                            <TD class="a186c r14">
+                                                                &nbsp;
+                                                            </TD>
+                                                            <TD class="a190c r14">
+                                                                &nbsp;
+                                                            </TD>
+                                                        </TR>
+                                                        @foreach (PatIDSCrossCheckDataViewModel Data in Model.FullDataViewModels.Where(c => c.AppID == ComparingCase.AppID))
+                                                        {
+                                                            <TR VALIGN="top">
+                                                                <TD style="HEIGHT:6.35mm;" class="a195cl">
+                                                                    <DIV class="a195">@Data.RelCountries</DIV>
+                                                                </TD>
+                                                                <TD class="a199cl r14">
+                                                                    <DIV class="a199">@Data.RelPubNo</DIV>
+                                                                </TD>
+                                                                <TD COLSPAN="2" class="a203cl">
+                                                                    <DIV class="a203">@Data.RelPatNo</DIV>
+                                                                </TD>
+                                                                <TD class="a208cl">
+                                                                    <DIV class="a208">@(Data.CitedInMaster? Localizer["Yes"]: Localizer["No"])</DIV>
+                                                                </TD>
+                                                                <TD class="a212cl">
+                                                                    <DIV class="a212">@(Data.CitedInCompare? Localizer["Yes"]: Localizer["No"])</DIV>
+                                                                </TD>
+                                                                <TD class="a195cl">
+                                                                    @if (Data.RelatedCasesId != 0)
+                                                                    {
+                                                                        <input class="@("CheckBox"+ComparingCase.AppID.ToString()) SyncCheckBox" type="checkbox" value="@Data.RelatedCasesId.ToString()-@Data.BaseAppId.ToString()-@Data.AppID.ToString()-@(Data.CitedInCompare?"1":"0")" />
+                                                                    }
+                                                                </TD>
+                                                                <TD class="a195cl">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD class="a216cl">
+                                                                    <DIV class="a216">@(Data.ActiveSwitchInMaster? Localizer["Yes"]: Localizer["No"])</DIV>
+                                                                </TD>
+                                                                <TD class="a220cl">
+                                                                    <DIV class="a220">@(Data.ActiveSwitchInCompare? Localizer["Yes"]: Localizer["No"])</DIV>
+                                                                </TD>
+                                                                <TD style="" class="a224c r14">
+                                                                    <DIV style="word-wrap:break-word;white-space:pre-wrap;" class="a224">@(Data.RelatedDateFiledInMaster==null?"": Data.RelatedDateFiledInMaster.FormatToDisplay("dd-MMM-yyyy"))</DIV>
+                                                                </TD>
+                                                                <TD style="" class="a228c r14">
+                                                                    <DIV style="word-wrap:break-word;white-space:pre-wrap;" class="a228">@(Data.RelatedDateFiledInCompare == null?"": Data.RelatedDateFiledInCompare.FormatToDisplay("dd-MMM-yyyy"))</DIV>
+                                                                </TD>
+                                                            </TR>
+                                                            <TR VALIGN="top">
+                                                                <TD style="HEIGHT:6.35mm;" class="a233c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD style="" class="a237c r14">
+                                                                    <DIV style="word-wrap:break-word;white-space:pre-wrap;" class="a237">@(Data.RelPubDate == null?"": Data.RelPubDate.FormatToDisplay("dd-MMM-yyyy"))</DIV>
+                                                                </TD>
+                                                                <TD COLSPAN="2" style="" class="a241c r14">
+                                                                    <DIV style="word-wrap:break-word;white-space:pre-wrap;" class="a241">@(Data.RelIssDate == null?"": Data.RelIssDate.FormatToDisplay("dd-MMM-yyyy"))</DIV>
+                                                                </TD>
+                                                                <TD class="a246c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD class="a250c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD class="a254c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD class="a258c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD class="a262c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                                <TD class="a266c r14">
+                                                                    &nbsp;
+                                                                </TD>
+                                                            </TR>
+                                                        }
+                                                    }
+                                                </TABLE>
+                                        </DIV>
+                                    </TD>
+                                </TR>
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td style="text-align: center">
+                                        <p>@Localizer["There are no records to display."]</p>
+                                    </td>
+                                </tr>
+                            }
+
+                        </TABLE>
+                    </TD>
+                    <TD WIDTH="100%" HEIGHT="0"></TD>
+                </TR>
+                <TR><TD WIDTH="0" HEIGHT="100%"></TD></TR>
+            </TABLE>
+        </DIV>
+    </DIV>
+</body>
+</html>

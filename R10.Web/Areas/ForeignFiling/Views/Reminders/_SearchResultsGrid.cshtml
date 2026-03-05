@@ -1,0 +1,91 @@
+﻿@model FFReminderPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+
+    var clientDetailsUrl = Url.Action("DetailLink", "Client", new { area = "shared", code = "#: ClientCode#", fromSearch = true });
+    var contactDetailsUrl = Url.Action("Detail", "ContactPerson", new { area = "shared", id = "#: ContactID#", fromSearch = true });
+    //var printLink = $"<a class=\"k-button print-recipients pl-5\" " +
+    //                $"data-url=\"{Url.Action("PrintRecipients")}\" data-token-url=\"{Url.TokenEndpointLink()}\" data-username=\"{User.Identity.Name}\"" +
+    //                $" href=\"\\#\"><i class=\"fal fa-print pr-2\"></i>{Localizer["Print"]}</a>";
+    var printLink = "";
+
+    var sendReminderUrl = Model.CanSendReminder ? Url.Action("SendReminder") : "";
+    var sendReminderLink = Model.CanSendReminder ? $"<a class=\"k-button send-reminder no-results-hide pl-5\" " +
+                    $"data-url=\"{sendReminderUrl}\"" +
+                    $"data-token-url=\"{Url.TokenEndpointLink()}\"" +
+                    $"data-username=\"{User.Identity.Name}\"" +
+                    (settings.HasInstructByDate ? $"data-instruct-by-date-url=\"{Url.Action("GetInstructByDate")}\"" : "") +
+                    $"data-confirm-message=\"{Localizer["Reminders will be sent to all recipients matching the search critera. Please click Send Reminders to continue."]}\"" +
+                    $"data-label-send=\"{Localizer["Send Reminders"]}\"" +
+                    $"data-label-cancel=\"{Localizer["Cancel"]}\"" +
+                    $" href=\"\\#\"><i class=\"fal fa-share-square pr-2\"></i>{Localizer["Send Reminders"]}</a>" : "";
+
+}
+<form method="post"
+     data-save-reminder-option-url="@(Model.CanSendReminder ? Url.Action("SaveReminderOption") : "")"
+     data-portfolio-review-url="@Url.Action("Index", "PortfolioReview")">
+    @(Html.Kendo().Grid<FFReminderSearchResultViewModel>()
+        .Name($"{Model.PageId}-Grid")
+        .Columns(columns =>
+        {
+            columns.Bound(m => m.ClientCode)
+                    .Title(clientLabel)
+                    .ClientTemplate(
+                        "#if (ClientCode) {#" +
+                        $"<a href='{clientDetailsUrl}'  class='details-link'>#: ClientCode#</a>" +
+                        "#} else {#" +
+                        $"<span class='text-muted'>{Localizer["Empty"]}</span>" +
+                        "#}#")
+                    .HtmlAttributes(new { @class = "text-nowrap" });
+            columns.Bound(m => m.ClientName).Title(clientNameLabel).MinScreenWidth(1200);
+            columns.Bound(m => m.ContactName)
+                    .ClientTemplate(
+                        "#if (ContactID > 0) {#" +
+                        $"<a href='{contactDetailsUrl}'  class='details-link'>#: ContactName#</a>" +
+                        "#} else {#" +
+                        $"<span class='text-muted'>{Localizer["No Contact Person Assigned"]}</span>" +
+                        "#}#");
+            columns.Bound(m => m.Email).MinScreenWidth(576);
+            columns.Bound(m => m.ReceiveFFReminder)
+                    .ClientTemplate(Model.CanSendReminder ? $"<i style='cursor: pointer;' data-option='{ReminderOption.ReceiveFFReminder}' class=\'#:Email && Email.trim() != '' && ReminderCoverLetter && ReminderCoverLetter.trim() != ''? 'reminder-option' : 'd-none'# fal fa#= ReceiveFFReminder ? '-check' : ''#-square\'>" : "<i class='#: ReceiveFFReminder ? 'fal fa-check' : ''#' />")
+                    .HtmlAttributes(new { @class = "text-center" })
+                    .HeaderHtmlAttributes(new { @class = "text-center" });
+            columns.Bound(m => m.ReceiveFFReminderReport)
+                    .ClientTemplate(Model.CanSendReminder ? $"<i style='cursor: pointer;' data-option='{ReminderOption.ReceiveFFReminderReport}' class=\'#:Email && Email.trim() != '' && ReminderCoverLetter && ReminderCoverLetter.trim() != ''? 'reminder-option' : 'd-none'# fal fa#= ReceiveFFReminderReport ? '-check' : ''#-square\'>" : "<i class='#: ReceiveFFReminderReport ? 'fal fa-check' : ''#' />")
+                    .HtmlAttributes(new { @class = "text-center" })
+                    .HeaderHtmlAttributes(new { @class = "text-center" });
+            columns.Bound(m => m.LastReminderSentDate).Format("{0:dd-MMM-yyyy h:mm:ss tt}").MinScreenWidth(768);
+            //columns.Template($"<i class=\'pl-2 #:ReminderCoverLetter && ReminderCoverLetter.trim() != '' ? 'grid-actions fal fa-envelope-open-text' : 'text-muted far fa-ban'#\' title='#:ReminderCoverLetter && ReminderCoverLetter.trim() != '' ? '{Localizer["Preview cover letter."]}' : '{Localizer["No cover letter."]}'#' />")
+            //        .Visible(false);
+            columns.Template(
+                        "#if (ClientCode) {#" +
+                        $"<i class='pl-2 portfolio-review grid-actions fal fa-search-plus' title='{Localizer["Open Portfolio Review"]}' />" +
+                        "#}#"
+                        ).HtmlAttributes(new { @class = "text-right" });
+        })
+        //.ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+        //HIDE TOOLBAR BUT KEEP SPACING
+        //.ToolBar(tools => tools.ClientTemplate("<nav class='nav nav-right'><a class='k-button' style='visibility: hidden;'>&nbsp;</a></nav>"))
+        .ToolBar(tools => tools.ClientTemplate($"<nav class='nav nav-left sidebar-link'>{sendReminderLink}{printLink}{Model.ExportToExcelButton(Localizer["Export to Excel"])}</nav>"))
+        .AutoBind(false)
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+        .Sortable(sort => sort.AllowUnsort(false))
+        //.ColumnMenu()
+        .Excel(excel => excel.FileName("ForeignFilingReminderRecipientList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "AnnuitiesDue")))
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+            .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PageRead", "Reminders")
+                .Data($"{ViewBag.ActivePage}.gridMainSearchFilters"))
+            .Sort(sort => sort.Add(d => d.ClientCode))
+          )
+        .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+        .HtmlAttributes(new { @class = "kendo-Grid reminders" })
+    )
+</form>

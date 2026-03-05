@@ -1,0 +1,166 @@
+﻿@model PacWorkflowDetailViewModel
+@inject ISystemSettings<PacSetting> Settings
+@inject IStringLocalizer<PatentResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+    var screen = ViewData["PageId"];
+    var id = Model.WrkId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+
+    var childViewModel = new ChildViewModel { Id=Model.WrkId, Permission = detailPagePermission };
+
+    var pageId = ViewData["PageId"];
+    var saveAction = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+
+    bool showTriggerValueDropDown = Model.TriggerTypeId == (int)WorkflowTriggerType.StatusChanged;
+}
+
+<form cpi-detail-form action="@saveAction">
+    <input type="hidden" asp-for="WrkId" />
+    <input type="hidden" asp-for="TriggerTypeId" />
+    <input type="hidden" asp-for="TriggerValueId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Workflow"></label>
+                    <input class="form-control form-control-sm" asp-for="Workflow" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="Workflow"></span>
+                </div>
+            </div>
+            <div class="col col-sm-3 col-md-3 col-lg-3 col-xl-3">
+                <div class="form-group float-label">
+                    @*@(Html.Kendo().CheckBoxFor(m => m.ActiveSwitch))*@
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="ActiveSwitch" class="custom-control-input" asp-is-readonly="isReadOnly" />
+                        <label asp-for="ActiveSwitch" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="ActiveSwitch"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Trigger"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Trigger" readonly /> 
+                    }
+                    else
+                    { 
+                        @(Html.Kendo().DropDownList()
+                                .Name("Trigger")
+                                .DataTextField("Text")
+                                .DataValueField("Value")                               
+                                .Value(Model.TriggerTypeId.ToString())
+                                .AutoBind(true)
+                                .DataSource(source =>
+                                {
+                                    source.Read(read =>
+                                    {
+                                        read.Action("GetTriggerTypes", "Workflow", new { Area = "PatClearance", dataType = "table" });
+                                    })
+                                        .ServerFiltering(true);
+                                })
+                                .Events(events => {
+                                    events.Change("pacWorkflowPage.triggerTypeOnChange");
+                                })
+                                .HtmlAttributes(new { style = "width: 100%" })
+                            )
+                            <span asp-validation-for="Trigger"></span>
+                    }
+                </div>
+            </div>
+            @if (showTriggerValueDropDown)
+            {
+                <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-3">
+                    <div class="form-group float-label">
+                        <label asp-for="TriggerValue"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="TriggerValue" readonly /> 
+                        }
+                        else
+                        { 
+                            @(Html.Kendo().DropDownList()
+                                    .Name("TriggerValue")
+                                    .DataTextField("Text")
+                                    .DataValueField("Value")
+                                    .Value(Model.TriggerValueId.ToString())
+                                    .AutoBind(true)
+                                    .DataSource(source =>
+                                    {
+                                        source.Read(read =>
+                                        {
+                                            read.Action("GetTriggerValueList", "Workflow", new { Area = "PatClearance", dataType = "table" })
+                                                .Data("function() { { return pacWorkflowPage.getTriggerType(); } }");
+                                        })
+                                        .ServerFiltering(true);
+                                    })
+                                    .Events(events =>
+                                    {
+                                        events.Change("pacWorkflowPage.triggerValueOnChange");
+                                    })
+                                    .HtmlAttributes(new { style = "width: 100%" })                                    
+                            )
+                            <span asp-validation-for="TriggerValue"></span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="pacWorkflow-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="pacWorkflowDetailActionsTab" data-toggle="tab" role="tab" aria-controls="pacWorkflowDetailActionsContent" aria-selected="true" href="#pacWorkflowDetailActionsTabContent">@Localizer["Actions"] </a>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="pacWorkflowDetailActionsTabContent" role="tabpanel" aria-labelledby="pacWorkflowDetailActions">
+                @await Html.PartialAsync("_GridWorkflowAction", id)
+            </div>
+        }
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+        pacWorkflowPage.initialize('@screen',@id);
+    });
+</script>

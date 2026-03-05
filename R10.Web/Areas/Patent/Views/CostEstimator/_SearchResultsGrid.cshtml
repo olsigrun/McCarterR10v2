@@ -1,0 +1,56 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();    
+    var exportToExcelLabel = Localizer["Export to Excel"];    
+    var addLabel = Localizer["Add"];
+    var addUrl = Url.Action("Add", "CostEstimator", new { fromSearch = true, Area = "Patent" });
+    var toolbarTemplate = "";
+    if (ViewBag.IsSidebarPageLayout == true)
+    {
+        toolbarTemplate = Model.ToolbarTemplate(addUrl, addLabel, exportToExcelLabel, Localizer["Clear Filters"]);        
+    }
+    else
+    {
+        toolbarTemplate = Model.ToolbarTemplate(addUrl, addLabel, exportToExcelLabel);
+    }
+
+    var isAdmin = User.IsAdmin();
+}
+
+@(
+Html.Kendo().Grid<PatCostEstimatorSearchViewModel>()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(c => c.Name)
+            .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", "CostEstimator", new { id = "#: KeyId#", fromSearch = true, Area = "Patent" }), "Name"));  
+
+        if(isAdmin)
+        {
+            columns.Bound(c => c.CreatedBy);        
+            columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}");
+        }
+        
+        columns.Bound(c => c.UpdatedBy).Hidden();        
+        columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+    })
+    .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("CostEstimatorList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CostEstimator", new { Area = "Patent" })))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error("patCostEstimatorPage.searchResultGridError"))
+        .Events(events => events.RequestEnd("patCostEstimatorPage.searchResultGridRequestEnd"))
+        .PageSize(settings.SearchResultsPageSize)
+        .Read(read => read.Action("PageRead", "CostEstimator", new { Area = "Patent"})
+        .Data("patCostEstimatorPage.gridMainSearchFilters")
+        )
+    .Sort(sort => sort.Add(c => c.Name))
+)
+.HtmlAttributes(new { @class = "kendo-Grid" })
+)

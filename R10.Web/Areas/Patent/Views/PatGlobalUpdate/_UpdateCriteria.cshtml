@@ -1,0 +1,382 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+
+@{
+    var settings = await Settings.GetSetting();
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var ownerLabel = Localizer[settings.LabelOwner + " (Invention)"];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName + " (Invention)"];
+    var appOwnerLabel = Localizer[settings.LabelOwner + " (Application)"];
+    var appOwnerNameLabel = Localizer[settings.LabelOwnerName + " (Application)"];
+    var agentLabel = Localizer[settings.LabelAgent];
+    var agentNameLabel = Localizer[settings.LabelAgentName];
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keyword"];
+
+
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Patent);
+    var isMultipleOwners = settings.IsMultipleOwnerOn;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var screen = "patGlobalUpdate";
+}
+
+<style>
+    .k-multiselect-wrap {
+        max-height: 200px !important;
+        overflow: auto !important;
+    }
+</style>
+
+<form id="updateCriteriaForm"
+      data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper", "Invention")"
+    data-update-msg="@Localizer["This action will update the records using the criteria you entered. Are you sure you want to do this?"]" 
+    data-missing-from-msg="@Localizer["Please enter the data you want to update from."]" 
+    data-missing-to-msg="@Localizer["Please enter the data you want to update to."]" 
+    data-updated-msg="@Localizer["Records updated:"]" 
+    data-greater-date-msg="@Localizer["To Date should be later than From Date"]" 
+    data-less-date-msg="@Localizer["From Date should be earlier than To Date"]"> 
+
+    <div class="container-fluid">
+        <div class="col-md-12">
+            <div class="form-row">
+
+                <div class="form-group float-label col-xl-2 col-lg-2 col-md-6 col-12">
+                    <label for="CaseNumber">@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", area = "Patent", controller = "Invention", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "patGlobalUpdate.caseNumberSearchValueMapper" })
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-2 col-md-6 col-12">
+                    <label for="FamilyNumber">@Localizer["Family Number"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "FamilyNumber", area = "Patent", controller = "Invention" })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Country">@Localizer["Country"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Country", textProperty = "Country", valueProperty = "Country", screen = screen, area = "Patent", controller = "CountryApplicationLookup", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="CountryName">@Localizer["Country Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryName", textProperty = "CountryName", valueProperty = "CountryName", screen = screen, area = "Patent", controller = "CountryApplicationLookup", action = "GetCountryList", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Client">@clientLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Client", textProperty = "ClientCode", controller = "Invention", action = "GetClientList", area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="ClientName">@clientNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ClientName", textProperty = "ClientName", controller = "Invention", action = "GetClientNameList", area = "Patent", screen = screen })
+                </div>
+
+            </div>
+
+            <div class="form-row">
+
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Attorney1">@Localizer[settings.LabelAttorney1]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney1", textProperty = "AttorneyCode", valueProperty = "Attorney", screen = screen, area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney1List", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Attorney1Name">@Localizer["Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney1Name", textProperty = "AttorneyName", valueProperty = "AttorneyName", area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney1List", screen = screen, limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Attorney2">@Localizer[settings.LabelAttorney2]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney2", textProperty = "AttorneyCode", valueProperty = "Attorney", screen = screen, area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney2List", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Attorney2Name">@Localizer["Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney2Name", textProperty = "AttorneyName", valueProperty = "AttorneyName", area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney2List", screen = screen, limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Attorney3">@Localizer[settings.LabelAttorney3]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney3", textProperty = "AttorneyCode", valueProperty = "Attorney", screen = screen, area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney3List", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Attorney3Name">@Localizer["Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney3Name", textProperty = "AttorneyName", valueProperty = "AttorneyName", area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney3List", screen = screen, limitToList = false })
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Attorney4">@Localizer[settings.LabelAttorney4]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney4", textProperty = "AttorneyCode", valueProperty = "Attorney", screen = screen, area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney4List", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Attorney4Name">@Localizer["Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney4Name", textProperty = "AttorneyName", valueProperty = "AttorneyName", area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney4List", screen = screen, limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Attorney5">@Localizer[settings.LabelAttorney5]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney5", textProperty = "AttorneyCode", valueProperty = "Attorney", screen = screen, area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney5List", limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Attorney5Name">@Localizer["Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney5Name", textProperty = "AttorneyName", valueProperty = "AttorneyName", area = "Patent", controller = "CountryApplicationLookup", action = "GetAttorney5List", screen = screen, limitToList = false })
+                </div>
+                <div class="form-group float-label col-xl-4 col-lg-3 col-md-8 col-12">
+                    <label for="Keywords">@keywordLabel</label>
+                    @(Html.Kendo().MultiSelect()
+                        .Name("Keywords")
+                        .DataTextField("Keyword")
+                        .DataValueField("Keyword")                        
+                        .AutoBind(false)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetPicklistData", "PatKeyword", new { Area = "Patent", property = "Keyword" });
+                            })
+                            .ServerFiltering(true);
+                        }))
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="InvOwner">@ownerLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "InvOwner", textProperty = "OwnerCode", controller = (isMultipleOwners ? "PatOwnerInv" : ""), action = "GetOwnerList", area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="InvOwnerName">@ownerNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "InvOwnerName", textProperty = "OwnerName", controller = (isMultipleOwners ? "PatOwnerInv" : ""), action = (isMultipleOwners ? "" : "GetOwnerNameList"), area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="AppOwner">@appOwnerLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AppOwner", textProperty = "OwnerCode", controller = (isMultipleOwners ? "PatOwnerApp" : ""), action = "GetOwnerList", area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="AppOwnerName">@appOwnerNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AppOwnerName", textProperty = "OwnerName", controller = (isMultipleOwners ? "PatOwnerApp" : ""), action = (isMultipleOwners ? "" : "GetOwnerNameList"), area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-1 col-lg-1 col-md-2 col-4">
+                    <label for="Agent">@Localizer["Agent"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Agent", textProperty = "AgentCode", controller = "CountryApplicationLookup", action = "GetAgentList", area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="AgentName">@Localizer["Agent Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AgentName", textProperty = "AgentName", controller = "CountryApplicationLookup", action = "GetAgentList", area = "Patent", screen = screen })
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="FilDateFrom">@Localizer["Filing Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDateFrom"))
+                    <span data-for="FilDateFrom" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="FilDateTo">@Localizer["To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDateTo"))
+                    <span data-for="FilDateTo" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="PubDateFrom">@Localizer["Publication Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("PubDateFrom"))
+                    <span data-for="PubDateFrom" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="PubDateTo">@Localizer["To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("PubDateTo"))
+                    <span data-for="PubDateTo" class="k-invalid-msg"></span>
+                </div>
+
+                <div class="form-group float-label col-xl-4 col-lg-3 col-md-8 col-12">
+                    <label for="CaseTypes">@Localizer["Case Type"]</label>
+                    @(Html.Kendo().MultiSelect()
+                        .Name("CaseTypes")
+                        .DataTextField("CaseType")
+                        .DataValueField("CaseType")                        
+                        .AutoBind(false)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetCaseTypeList", "CaseType", new { Area = "Patent", property = "CaseType" });
+                            })
+                            .ServerFiltering(true);
+                        })
+                     )
+                </div>                
+            </div>
+
+            <div class="form-row">
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="IssDateFrom">@Localizer["Issue Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("IssDateFrom"))
+                    <span data-for="IssDateFrom" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="IssDateTo">@Localizer["To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("IssDateTo"))
+                    <span data-for="IssDateTo" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="ExpDateFrom">@Localizer["Expiration Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ExpDateFrom"))
+                    <span data-for="ExpDateFrom" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                    <label for="ExpDateTo">@Localizer["To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ExpDateTo"))
+                    <span data-for="ExpDateTo" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-4 col-lg-3 col-md-8 col-12">
+                    <label for="ApplicationStatuses">@Localizer["Application Status"]</label>
+                    @(Html.Kendo().MultiSelect()
+                        .Name("ApplicationStatuses")
+                        .DataTextField("ApplicationStatus")
+                        .DataValueField("ApplicationStatus")
+                        //.Placeholder(Localizer["Select status..."])
+                        .AutoBind(false)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetStatusBySwitch", "ApplicationStatus", new { Area = "Patent", activeSwitch = 2 });
+                                //.Data("getActiveSwitch");
+                            })
+                            .ServerFiltering(true);
+                        })
+
+                        )
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="col-8">
+                    <div class="form-row payment-group d-none">
+                        <div class="form-group float-label col-xl-3 col-lg-3 col-md-3 col-12">
+                            <label for="Agent">@Localizer["Invoice Number"]</label>
+                            @await Component.InvokeAsync("ComboBox", new { name = "InvoiceNumber", textProperty = "InvoiceNumber", controller = "CostTracking"})
+                        </div>
+                        <div class="form-group float-label col-xl-3 col-lg-3 col-md-3 col-12">
+                            <label for="InvoiceDateFrom">@Localizer["Invoice Date"]</label>
+                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("InvoiceDateFrom"))
+                            <span data-for="InvoiceDateFrom" class="k-invalid-msg"></span>
+                        </div>
+                        <div class="form-group float-label col-xl-3 col-lg-3 col-md-3 col-12">
+                            <label for="InvoiceDateTo">@Localizer["To"]</label>
+                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("InvoiceDateTo"))
+                            <span data-for="InvoiceDateTo" class="k-invalid-msg"></span>
+                        </div>
+                    </div>    
+                    <div class="form-row">
+                        <div class="form-group float-label col-xl-12 col-lg-12 col-md-12 col-12">
+                            <label for="Remarks">@Localizer["Add Remarks"]</label>
+                            <textarea name="Remarks" class="form-control form-control-sm" rows="3"></textarea>
+                        </div>
+                    </div>                    
+                </div> 
+                <div class="col-4">
+                    <div class="form-row">
+                        <div class="form-group col-xl-12 col-lg-12 col-md-12 col-12">
+                            <label for="ActiveSwitch">@Localizer["Status Codes"]</label>
+                            <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                                <label class="btn btn-outline">
+                                    <input type="radio" name="ActiveSwitch" id="Active" class="form-control" value="1" data-role="option"> @Localizer["Active"]
+                                </label>
+                                <label class="btn btn-outline">
+                                    <input type="radio" name="ActiveSwitch" id="Inactive" class="form-control" value="0" data-role="option"> @Localizer["Inactive"]
+                                </label>
+                                <label class="btn btn-outline active">
+                                    <input type="radio" name="ActiveSwitch" id="All" class="form-control" value="2" data-role="option"> @Localizer["All"]
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    @if (isRespOfficeOn)
+                    {
+                        <div class="form-row">
+                            <div class="form-group float-label col-xl-12 col-lg-12 col-md-12 col-12">
+                                <label for="RespOffice">@Localizer["Responsible Office"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "RespOffice", controller = "CountryApplicationLookup", area = "Patent", textProperty = "RespOffice", screen = screen })
+                            </div>
+                        </div>
+                    }
+                </div>                
+            </div>
+        </div>
+    </div>
+</form>
+
+<style>
+    .k-invalid {
+        border-color: var(--bg-danger) !important;
+    }
+
+    .btn {
+        font-size: 0.75rem;
+    }
+</style>
+
+<script>
+    $(function () {
+        var container = $("#updateCriteriaForm");
+        var validator = container.kendoValidator().data("kendoValidator");
+
+        $("#FilDateFrom_").attr("data-lessdate-field", "FilDateTo_");
+        $("#FilDateTo_").attr("data-greaterdate-field", "FilDateFrom_");
+
+        $("#PubDateFrom_").attr("data-lessdate-field", "PubDateTo_");
+        $("#PubDateTo_").attr("data-greaterdate-field", "PubDateFrom_");
+
+        $("#IssDateFrom_").attr("data-lessdate-field", "IssDateTo_");
+        $("#IssDateTo_").attr("data-greaterdate-field", "IssDateFrom_");
+
+        $("#ExpDateFrom_").attr("data-lessdate-field", "ExpDateTo_");
+        $("#ExpDateTo_").attr("data-greaterdate-field", "ExpDateFrom_");
+
+        container.kendoValidator({
+            rules: {
+                lessThanDate: function (input) {
+                    if (input.is("[data-lessdate-field]") && input.val() != "") {
+                        var date = new Date(input.val()),
+                            otherDate = $("[id='" + input.data("lessdateField") + "']");
+                        if (otherDate.val() != "") {
+                            validator.validateInput(otherDate);
+                            return date == null || new Date(otherDate.val()) > date;
+                        }
+                    }
+                    return true;
+                },
+                greaterdate: function (input) {
+                    if (input.is("[data-greaterdate-field]") && input.val() != "") {
+                        var date = new Date(input.val()),
+                            otherDate = new Date($("[id='" + input.data("greaterdateField") + "']").val());
+                        validator.validateInput($("[id='" + input.data("greaterdateField") + "']"));
+                        return otherDate == null || otherDate < date;
+                    }
+                    return true;
+                }
+            },
+            messages: {
+                greaterdate: container.data("greater-date-msg"),
+                lessThanDate: container.data("less-date-msg")
+            }
+        });
+    });
+
+    $(document).ready(function () {
+        $('input[name="ActiveSwitch"]').change(function () {
+            var appStatus = $("#ApplicationStatuses").data("kendoMultiSelect");
+            // appStatus.refresh(); -- this did not work!
+            $.ajax({
+                url: '@(ViewContext.HttpContext.Request.PathBase)/Patent/ApplicationStatus/GetStatusBySwitch',
+                data: { activeSwitch: $(this).val() },
+                success: function (data) {
+                    appStatus.value([]);
+                    appStatus.setDataSource(new kendo.data.DataSource({ data: data }));
+                },
+                error: function (e) {
+                    if (e.responseJSON !== undefined)
+                        alert(e.responseJSON);
+                    else
+                        alert(e.responseText);
+                }
+            });
+        });
+    });
+
+</script>

@@ -1,0 +1,217 @@
+﻿@model IDSCopySearchViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var screen = "patIDSReferencesCopy";
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var appId = ViewBag.AppId;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var dialogName = "patIDSCopyDialog";
+}
+
+<div class="modal fade" id="@dialogName" data-backdrop="static"  role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["Select Copy Source"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body py-0">
+                <div class="container-fluid">
+                    <form>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <input type="hidden" id="AppId" value="@appId" />
+                                <div class="form-group float-label">
+                                    <label>@Localizer[caseNumberLabel]</label>
+                                    @(Html.Kendo().ComboBox().Name("CaseNumber").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id=$"CaseNumber_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefCaseNumberList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+
+
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    @(Html.Kendo().ComboBox().Name("Country").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"Country_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefCountryList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="SubCase"></label>
+                                    @(Html.Kendo().ComboBox().Name("SubCase").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"SubCase_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefSubCaseList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Keyword"></label>
+                                    @(Html.Kendo().ComboBox().Name("Keyword").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"Keyword_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefKeywordList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Inventor"></label>
+                                    @(Html.Kendo().ComboBox().Name("Inventor").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"Inventor_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefInventorList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="ArtUnit"></label>
+                                    @(Html.Kendo().ComboBox().Name("ArtUnit").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"ArtUnit_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefArtUnitList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col">
+                                <div class="grid-options">
+                                    <div class="show-active-only">
+                                        <label class="option-name" for="showActiveOnly">@Localizer["Show Active Cases Only"]</label>
+                                        <span>
+                                            <label class="toggle-switch">
+                                                <input id="showActiveOnly" type="checkbox" class="toggle-option">
+                                                <span class="slider round"></span>
+                                            </label>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+
+
+                    <ul class="nav nav-tabs nav-tabs-horizontal" id="idsCopyInfo" role="tablist" style="font-size:.9rem">
+                        <li class="nav-item">
+                            <a class="nav-link active ml-1" id="ref-tab" data-toggle="tab" href="#idsCopyRefTabContent" role="tab" aria-controls="idsCopyRefTabContent" aria-selected="true">@Localizer["References"]</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link ml-0" id="related-tab" data-toggle="tab" href="#idsCopyRelatedTabContent" role="tab" aria-controls="idsCopyRelatedTabContent" aria-selected="false">@Localizer["Related Cases"]</a>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="idsCopyInfoContent">
+                        <div class="tab-pane active" id="idsCopyRefTabContent" role="tabpanel">
+                            @(Html.Kendo().Grid<PatIDSRelatedCaseDTO>()
+                                                          .Name("idsCopyGrid")
+                                                          .Columns(columns =>
+                                                          {
+                                    columns.Bound(r => r.Relationship).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedCaseNumber).Title(Localizer[caseNumberLabel]).Width(200).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedCountry).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedSubCase).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedCaseType).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedPatNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedPubNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+                                                              columns.Select().Width(50);
+
+                                                          })
+                                                          .Pageable(p=> p.Responsive(false))
+                                                          .Filterable(ftb => ftb.Enabled(true))
+                                                          .Sortable(sort => sort.AllowUnsort(false))
+                                                          .Events(ev => ev.Change($"function() {{patCountryAppPage.idsCopySelectionChange('{@dialogName}');}}"))
+                                                          .PersistSelection()
+                                                          .DataSource(dataSource => dataSource
+                                                              .Ajax()
+                                                              .Model(model => model.Id(r => r.RelatedCasesId))
+                                                              .PageSize(20)
+                                                              .Read(read => read.Action("CopyReferencesRead", "PatIDS")
+                                                              .Data("patCountryAppPage.getIDSCopyParam"))
+                                                              .ServerOperation(false)
+                                                          )
+                                  .HtmlAttributes(new { @class = "kendo-Grid" })
+                            )
+                        </div>
+                        <div class="tab-pane" id="idsCopyRelatedTabContent" role="tabpanel">
+                            @(Html.Kendo().Grid<PatRelatedCase>()
+                                                          .Name("idsCopyRelatedGrid")
+                                                          .Columns(columns =>
+                                                          {
+                                    columns.Bound(r => r.RelatedCaseNumber).Title(Localizer[caseNumberLabel]).Width(200).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedCountry).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedSubCase).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.RelatedPatNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+                                                              columns.Select().Width(50);
+                                                          })
+                                .Pageable(page => page.Responsive(false))
+                                                          .Filterable(ftb => ftb.Enabled(true))
+                                                          .Sortable(sort => sort.AllowUnsort(false))
+                                                          .Events(ev => ev.Change($"function() {{patCountryAppPage.idsCopySelectionChange('{@dialogName}');}}"))
+                                                          .PersistSelection()
+                                                          .DataSource(dataSource => dataSource
+                                                              .Ajax()
+                                                              .Model(model => model.Id(r => r.RelatedCasesId))
+                                                              .PageSize(20)
+                                                              .Read(read => read.Action("CopyRelatedCasesRead", "PatIDS")
+                                                              .Data("patCountryAppPage.getIDSCopyParam"))
+                                                              .ServerOperation(false)
+
+                                                          )
+                                  .HtmlAttributes(new { @class = "kendo-Grid" })
+                            )
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                <button type="button" class="btn btn-primary" disabled id="copy" data-url="@Url.Action("CopyRelatedCases", "PatIDS")"><i class="fa fa-copy pr-2"></i>@Localizer["Copy"]</button>
+            </div>
+
+        </div>
+    </div>
+    <style>
+        button {
+            cursor: not-allowed;
+        }
+    </style>
+</div>
+
+
+<style>
+    #idsCopyInfo {
+        background-color: var(--grid-header-background);
+    }
+
+        #idsCopyInfo .nav-link {
+            color: #fff;
+            margin-top: 2px;
+            border-right: 1px solid #fff;
+        }
+
+            #idsCopyInfo .nav-link.active {
+                color: #5e5656;
+                background-color: var(--bg-main);
+                margin-top: 3px;
+                margin-left: 8px;
+            }
+
+                #idsCopyInfo .nav-link.active:hover {
+                    color: #5e5656;
+                }
+
+            #idsCopyInfo .nav-link:hover {
+                color: #fff;
+            }
+
+    #idsCopyInfoContent {
+        border: 1px solid var(--separator) !important;
+        border-top: none !important;
+    }
+</style>
+
+
+

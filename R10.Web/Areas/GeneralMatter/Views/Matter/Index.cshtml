@@ -1,0 +1,26 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["General Matter"];
+    ViewData["ActivePage"] = "gmMatterPage";
+}
+
+@*@section Scripts {
+    <script src="~/js/@(ViewBag.ActivePage).js" asp-append-version="true"></script>
+}*@
+
+@if (Model.Page == PageType.Search)
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+
+<script>
+        $(document).ready(function () {
+            gmMatterPage.caseNumberSearchValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "Matter")";
+            gmMatterPage.caseNumberDetailValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "Matter")";
+        });
+</script>
+}
+else
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+}

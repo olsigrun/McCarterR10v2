@@ -1,0 +1,118 @@
+﻿@model DisclosureReviewSearchCriteriaViewModel_orig
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var ownerLabel = settings.LabelOwner;
+
+    var screen = "searchCriteria";
+}
+
+<div class="cpi-tab">
+    <form id="searchCriteriaForm" asp-area="DMS" asp-controller="DMSReview" method="post">
+        @(Html.Kendo().PanelBar()
+            .Name("panelbar")
+            .Items(panelbar =>
+            {
+                panelbar.Add().Text("Search Criteria")
+                .Expanded(true)
+                .Content(
+                            @<div>
+                                <br />
+                                <div class="form-row form-group ml-3">
+                                    <div class="col-md-2 text-md-right">
+                                        <label for="DisclosureNumber">@Localizer[disclosureNumberLabel]</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        @await Component.InvokeAsync("ComboBox", new { name = "DisclosureNumber", area = "DMS", controller = "DisclosureLookUp", screen = screen })
+                                        @*@await Component.InvokeAsync("ComboBox", new { name = "DisclosureNumber", controller = "DMSReview", area = "DMS", screen = screen })*@
+                                    </div>
+                                    <div class="col-md-1 text-md-right">
+                                        <label for="Client">@Localizer[clientLabel]</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        @await Component.InvokeAsync("ComboBoxClient", new { name = "ClientID", textProperty = "ClientCode", valueProperty = "ClientID", area = "DMS", controller = "DisclosureLookUp", screen = screen, requiredRelation = "ClientDisclosures" })
+                                    </div>
+                                    <div class="col-md-1 text-md-right">
+                                        <label for="Owner">@Localizer[ownerLabel]</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        @await Component.InvokeAsync("ComboBoxOwner", new { name = "OwnerID", textProperty = "OwnerCode", valueProperty = "OwnerID", area = "DMS", controller = "DisclosureLookUp", screen = screen, requiredRelation = "OwnerDisclosures" })
+                                    </div>
+                                </div>
+                                <div class="form-row form-group ml-3">
+                                    <div class="col-md-2 text-md-right">
+                                        <label for="Keyword">@Localizer["Keyword"]</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        @await Component.InvokeAsync("ComboBox", new { name = "Keywords.Keyword", controller = "DMSKeyword", textProperty = "Keyword", valueProperty = "Keyword", area = "DMS", screen = screen, requiredRelation = "" })
+                                    </div>
+                                    <div class="col-md-1 text-md-right">
+                                        <label for="Attorney">@Localizer["Attorney"]</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        @await Component.InvokeAsync("ComboBoxAttorney", new { name = "AttorneyID", textProperty = "AttorneyCode", valueProperty = "AttorneyID", area = "DMS", controller = "DisclosureLookUp", action = "GetAttorneysList", screen = screen })
+                                    </div>
+                                    <div class="col-md-1 text-md-right">
+                                        <label for="SubmittedDateFrom">@Localizer["Submitted Date"]</label>
+                                    </div>
+                                    <div class="col-md-1">
+                                        @(Html.Kendo().DatePicker().Name("RemarksUpdateDateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                    <div class="col-auto text-md-right">
+                                        <label>To</label>
+                                    </div>
+                                    <div class="col-md-1">
+                                        @(Html.Kendo().DatePicker().Name("RemarksUpdateDateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                </div>
+                                <div class="form-row form-group ml-3">
+                                    <div class="col-md-2 text-md-right">
+                                        <label for="OptionRated">Show</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="OptionRated" id="All" value="2" checked>
+                                            <label class="form-check-label" for="All">All</label>
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="OptionRated" id="Active" value="1">
+                                            <label class="form-check-label" for="Rated">Rated</label>
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="OptionRated" id="Inactive" value="0">
+                                            <label class="form-check-label" for="NotRated">Not yet rated</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-1 text-md-right">
+                                        <label for="Recommendation">@Localizer["Recommendation"]</label>
+                                    </div>
+                                    <div class="col-md-2">
+                                        @await Component.InvokeAsync("ComboBox", new { name = "Recommendation", controller = "DisclosureLookUp", area = "DMS", screen = screen })
+                                    </div>
+                                    <div class="col-md-1 text-md-right">
+                                        <label for="RatedDateFrom">@Localizer["Rated Date"]</label>
+                                    </div>
+                                    <div class="col-md-1">
+                                        @(Html.Kendo().DatePicker().Name("RatedDateFrom").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                    <div class="col-auto text-md-right">
+                                        <label>To</label>
+                                    </div>
+                                    <div class="col-md-1">
+                                        @(Html.Kendo().DatePicker().Name("RatedDateTo").Format("{0:dd-MMM-yyyy}").HtmlAttributes(new { style = "width: 100%;" }))
+                                    </div>
+                                </div>
+                                <div class="row border-top p-2 ml-2 mr-2">
+                                    <div class="col text-md-right">
+                                        <button class="cpiButtonClear btn btn-secondary" type="button" id="cancel"><span class="fa fa-times mr-2"></span> @Localizer["Clear"]</button>
+                                        <button class="btn btn-primary" type="button" id="search"><span class="fa fa-search"></span> @Localizer["Search"]</button>
+                                    </div>
+                                </div>
+                            </div>); // main div
+                  })
+        )
+    </form>
+</div>

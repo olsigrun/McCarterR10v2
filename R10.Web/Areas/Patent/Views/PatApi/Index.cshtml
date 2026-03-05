@@ -1,0 +1,32 @@
+﻿@using System.Net.Http.Headers
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+
+@{
+    ViewBag.Title = SharedLocalizer["Patent REST API"];
+    ViewBag.SampleCalls = new Dictionary<string, List<string>> {
+        { 
+            SharedLocalizer["Retrieves the bibliographic data of all patent types within a date range. The start and end dates refer to the last update date of the record."].ToString(), 
+            new List<string>() { 
+                "GET api/patent/countryapplications/?startDate={startDate}&endDate={endDate}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/patent/countryapplications/?startdate=2020-01-01&endDate=2020-12-31"
+           }
+        },
+        { 
+            SharedLocalizer["Retrieves the bibliographic data of all patent types that matches the application number parameter"].ToString(),
+            new List<string>() {
+                "GET api/patent/countryapplications/?appNumber={applicationNumber}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/patent/countryapplications/?appNumber=15592178"
+            }
+        },
+        { 
+            SharedLocalizer["Retrieves the bibliographic data of all patent types that matches the patent number parameter"].ToString(),
+           new List<string>() {
+                "GET api/patent/countryapplications/?patNumber={patentNumber}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/patent/countryapplications/?patNumber=10391130"
+            }
+        }
+    };
+    ViewBag.SchemaName = "GetCountryApplicationsDataResponse.xsd";
+}
+
+@await Html.PartialAsync("_RestApi")

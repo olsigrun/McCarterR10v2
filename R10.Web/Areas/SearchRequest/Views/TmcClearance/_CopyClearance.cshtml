@@ -1,0 +1,123 @@
+﻿@model TmcClearanceCopyViewModel
+@inject ISystemSettings<TmcSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keyword"];
+
+    var questionCopyCount = Model.TmcQuestionCopyList.Count;
+}
+
+
+<div class="modal fade" id="tmcClearanceCopyDialog" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-lg" role="document" >
+        <div class="modal-content">
+            <form method="post" asp-action="EditCopied">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Copy Search Request"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="CopiedQuestions" id="copiedQuestionList" />
+                        <input type="hidden" asp-for="CopyTmcId" />
+                        <div class="row">
+                            <div class="col-md-6 pl-0">
+                                <div class="form-group float-label">
+                                    <label for="CopyCaseNumber" class="required">@caseNumberLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" readonly />
+                                    <span asp-validation-for="CaseNumber"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="data-to-copy">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Data to Copy:"]</h5>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 d-flex">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCaseInfo">
+                                        <label class="k-checkbox-label" asp-for="CopyCaseInfo"></label>
+                                    </div>
+                                    <span class="case-info-set" title="@Localizer["Settings"]" style="cursor:pointer"><i class="pl-3 fal fa-cog mt-2"></i></span>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCountries">
+                                        <label class="k-checkbox-label" asp-for="CopyCountries"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyRequestedTerm">
+                                        <label class="k-checkbox-label" asp-for="CopyRequestedTerm"></label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyKeywords">
+                                        <label class="k-checkbox-label" asp-for="CopyKeywords">@keywordLabel</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyImages">
+                                        <label class="k-checkbox-label" asp-for="CopyImages"></label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row tmcQuestions">
+                                @{
+                                    for (var tabNo = 0; tabNo < questionCopyCount; tabNo++)
+                                    {
+                                        var groupName = Model.TmcQuestionCopyList[tabNo].GroupName;
+                                        var groupId = Model.TmcQuestionCopyList[tabNo].GroupId;
+                                        var tabLabel = Model.TmcQuestionCopyList[tabNo].TabLabel;
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input type="checkbox" class="k-checkbox" id="group_@groupName" name="@groupId" checked>
+                                                <label class="k-checkbox-label" for="group_@groupName">@Localizer[tabLabel]</label>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                            </div>
+                        </div>
+                        <div class="case-info-settings">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Case Info fields to copy:"]</h5>
+                            </div>
+                            <div class="case-info-settings-fields"></div>
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary case-info-set-cancel"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        tmcClearancePage.showCopyScreen();
+        tmcClearancePage.mainCopyInitialize(@Model.CopyTmcId);
+    });
+</script>

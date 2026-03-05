@@ -1,0 +1,641 @@
+﻿@inject IStringLocalizer<StatisticsResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var currentYear = DateTime.Now.Year - 1;
+    var yearFrom = currentYear - 4;
+
+    var seriesColors = settings.ColorScheme.Split("|");
+    var patMainColorScheme = seriesColors[0];
+
+    IDictionary<string, object> htmlAttributes = new Dictionary<string, object>();
+    htmlAttributes.Add("data-val", "true");
+    htmlAttributes.Add("data-val-required", Localizer["Year field is required."].Value);
+}
+
+<div id="portfolioAnalysisDataContainer">
+    <div id="portfolioAnalysisSearchContainer" class="portfolio-analysis-search search page-content">
+        <div class="form-row">
+            <div class="col-3">
+                <div class="portfolio-analysis-status alert alert-danger collapse" role="alert">
+                    <button type="button" class="close" data-hide="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <span class="message"></span>
+                </div>
+            </div>
+        </div>
+        
+        <form id="portfolioAnalysisSearchForm">                    
+            <div class="form-row">
+                <div class="col-12 col-md-6">
+                    <div class="form-row">                        
+                        <div class="col-12 col-lg-8">                
+                            <div class="form-group float-label">
+                                <label class="required" for="AnalysisCountry">@Localizer["Country"]</label>                                
+                                @(Html.Kendo().MultiSelect()
+                                    .Name("AnalysisCountry")
+                                    .DataTextField("Country")
+                                    .DataValueField("Country")                                    
+                                    .AutoBind(false)
+                                    .DataSource(source =>
+                                    {
+                                        source.Read(read =>
+                                        {
+                                            read.Action("GetCountryList", "Country", new { Area = "Patent", property = "Country" });                                            
+                                        })          
+                                        .ServerFiltering(false);
+                                    })
+                                    .ItemTemplate(ComboBoxHelper.GetItemTemplate("Country", "CountryName"))
+                                    .HeaderTemplate(ComboBoxHelper.GetHeaderTemplate(Localizer["Country"], Localizer["Country Name"]))
+                                )
+                                <span class="field-validation-valid" data-valmsg-for="AnalysisCountry" data-valmsg-replace="true"></span>                        
+                            </div>
+                        </div>       
+                        <div class="col-6 col-lg-2">
+                            <div class="form-group float-label">
+                                <label class="required" for="AnalysisYearFrom">@Localizer["Year From"]</label>                                
+                                @(Html.Kendo().DatePicker()
+                                    .Name("AnalysisYearFrom")                                    
+                                    .Format("yyyy") 
+                                    .Value(yearFrom.ToString())
+                                    .Depth(CalendarView.Decade)
+                                    .Start(CalendarView.Decade)
+                                    .Max(new DateTime(9999,12,31))
+                                    .Min(new DateTime(1800, 1, 1))
+                                    .HtmlAttributes(htmlAttributes)
+                                    )
+                                <span class="field-validation-valid" data-valmsg-for="AnalysisYearFrom" data-valmsg-replace="true"></span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <div class="form-group float-label">
+                                <label class="required" for="AnalysisYearTo">@Localizer["Year To"]</label>                                
+                                @(Html.Kendo().DatePicker()
+                                    .Name("AnalysisYearTo")                                    
+                                    .Format("yyyy") 
+                                    .Value(currentYear.ToString())
+                                    .Depth(CalendarView.Decade)
+                                    .Start(CalendarView.Decade)
+                                    .Max(new DateTime(9999,12,31))
+                                    .Min(new DateTime(1800, 1, 1))
+                                    .HtmlAttributes(htmlAttributes)
+                                    )
+                                <span class="field-validation-valid" data-valmsg-for="AnalysisYearTo" data-valmsg-replace="true"></span>
+                            </div>
+                        </div>
+                        <div class="col-12 applicantSearchCriteria">                            
+                            <div class="pa-applicant">
+                                <div class="form-group float-label">
+                                    <label class="required" for="AnalysisApplicant">@Localizer["Applicant"]</label>
+                                    <textarea rows="2" class="form-control form-control-sm data-val-ignore" name="AnalysisApplicant" id="AnalysisApplicant"
+                                                data-val="true" data-val-required="@Localizer["Applicant field is required."]"></textarea>
+                                    <span class="field-validation-valid" data-valmsg-for="AnalysisApplicant" data-valmsg-replace="true"></span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <p class="mb-0 ipc-help-text">@Localizer["(Use ~ for searching multiple applicants)"]</p> 
+                                    <span class="pl-2 pa-applicant-help" title="@Localizer["Open Applicant Search"]"><i class="fas fa-search" style="font-size:1.2rem"></i></span>
+                                </div>
+                                <span class="k-clear-value pa-applicant-clear" title="@Localizer["Clear Applicant Search"]"><i class="k-icon k-i-x clear-icon"></i></span>
+                            </div>                            
+                        </div>                       
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="form-row">                                
+                        <div class="col-12 d-flex">
+                            <p class="mb-0 mt-1 pr-3" style="font-size: .8rem">@Localizer["By"]</p>
+                            <div class="form-check pr-3">
+                                <input class="form-check-input" type="radio" name="AnalysisSymbolType" id="analysisSymbolType1" value="C" checked>
+                                <label class="form-check-label mt-0" for="analysisSymbolType1">
+                                    @Localizer["CPC"]
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="AnalysisSymbolType" id="analysisSymbolType2" value="I">
+                                <label class="form-check-label mt-0" for="analysisSymbolType2">
+                                    @Localizer["IPC"]
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12 cpcIPCSearchCriteria">
+                            <div class="pa-cpcipc">
+                                <div class="form-group float-label">
+                                    <label id="analysisSymbolTypeCPC" class="required" for="CPC2">@Localizer["Symbol"]</label>
+                                    @*<label id="analysisSymbolTypeIPC" class="required d-none" for="CPC2">@Localizer["IPC Symbol"]</label>*@
+                                    <textarea rows="2" class="form-control form-control-sm data-val-ignore" name="AnalysisCPC2" id="AnalysisCPC2"
+                                                data-val="true" data-val-required="@Localizer["CPC or IPC Symbol field is required."]"></textarea>
+                                    <span id="cpc-val-msg" class="field-validation-valid" data-valmsg-for="AnalysisCPC2" data-valmsg-replace="true"></span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <p class="mb-0 ipc-help-text">@Localizer["(Use ~ for searching multiple codes like B27K~C01B)"]</p>      
+                                    <span class="pl-2 pa-cpcipc-help" title="@Localizer["Open CPC/IPC Symbol Search"]"><i class="fas fa-search" style="font-size:1.2rem"></i></span>
+                                </div>
+                                <span class="k-clear-value pa-symbol-clear" title="@Localizer["Clear Symbol Search"]"><i class="k-icon k-i-x clear-icon"></i></span>
+                            </div>                           
+                        </div>  
+                        <div class="col">                                  
+                            <nav class="nav nav-right">  
+                                <button class="btn btn-primary analysis-search"><span class="fa fa-save"></span> @Localizer["Save"]</button>
+                            </nav>                
+                        </div>     
+                    </div>
+                </div>
+            </div>      
+        </form>
+    </div>
+</div>
+<hr/>
+
+<div id="dashboard">
+    <div class="widget">
+        <div class="widget-header">
+            <span class="widget-title">@Localizer["Application Trend"]</span>
+            <span class="widget-actions">
+                <i class="view fal fa-expand-alt" title="Expand view"></i>
+            </span>
+        </div>
+        <div class="widget-content">
+            <div id="applicationTrendStacked"></div>            
+        </div>        
+    </div>
+    <div class="widget">
+        <div class="widget-header">
+            <span class="widget-title">@Localizer["Top Countries"]</span>
+            <span class="widget-actions">
+                <i class="view fal fa-expand-alt" title="Expand view"></i>
+            </span>
+        </div>
+        <div class="widget-content">
+            <div id="topCountriesChartTemp"></div>                 
+        </div>        
+    </div>
+    <div class="widget">     
+        <div class="widget-header">
+            <span class="widget-title">@Localizer["Geographic Coverage"]</span>
+            <span class="widget-actions">
+                <i class="view fal fa-expand-alt" title="Expand view"></i>
+            </span>
+        </div>
+        <div class="widget-content">
+            <div id="geographicCoverageMap"></div>
+        </div>        
+    </div>
+    <div class="widget">
+        <div class="widget-header">
+            <span class="widget-title">@Localizer["Key Technologies"]</span>
+            <span class="widget-actions">
+                <i class="view fal fa-expand-alt" title="Expand view"></i>
+            </span>
+        </div>
+        <div class="widget-content">
+            <div id="keyTechnologiesChart"></div>            
+        </div>
+    </div>
+</div>
+@(Html.Kendo().Sortable()
+    .For("#dashboard")
+    .Filter(".widget")
+    .Handler(".widget-title")
+    .HintHandler("function(e) {return e.clone().addClass('hint').height(e.height()).width(e.width());}")
+    //.HintHandler("function(e) {return e.clone().addClass('widget-hint').height(e.height()).width(e.width());}")
+)
+<script>
+    var popup = $("<div class='toolTipPopup'></div>").appendTo(document.body).kendoPopup().data("kendoPopup");
+    var firstLoad = true;
+
+    function refreshCharts() {        
+        var apiDataUrl = "@Url.Action("GetAnalysisDataForChart", "PDTStatistics")";        
+        var criteriaValues = getWidgetCriteria();
+
+        criteriaValues.firstLoad = firstLoad;
+        firstLoad = false;
+
+        if (criteriaValues) {
+            cpiLoadingSpinner.show("Loading.");
+            $.ajax({
+                type: "post",
+                url: apiDataUrl,
+                data: criteriaValues,
+                success: function (data) {
+
+                    //APPLICATION TREND CHART
+                    var appTrendStackedDS = new kendo.data.DataSource({
+                        data: data.appTrendData,
+                        group: {
+                            field: "Group",
+                            dir: "asc"
+                        }
+                    });                
+                    $("#applicationTrendStacked").kendoChart({
+                        //dataSource: {
+                        //    transport: {
+                        //        read: {
+                        //            type: "POST",
+                        //            url: "@Url.Action("GetAnalysisApplicationTrendChart", "PDTStatistics")",  
+                        //            data: data
+                        //        }
+                        //    },
+                        //    group: {
+                        //        field: "Group",
+                        //        dir: "asc"
+                        //    }
+                        //},   
+                        dataSource: appTrendStackedDS,
+                        series: [{
+                            type: "column",
+                            field: "StackLayer1",
+                            categoryField: "Category",
+                            overlay: { gradient: "none" },
+                            tooltip: {
+                                visible: true,
+                                template: "#= dataItem.Group #: #= value == null ? 0 : value #"
+                            }
+                
+                        }],
+                        categoryAxis: [{
+                            labels: {
+                                rotation: 90
+                            }
+                        }],
+                        legend: {
+                            position: "top"
+                        },
+                        seriesColors: @Html.Raw(Json.Serialize(seriesColors)),
+                        dataBound: function (e) {
+                            var series = e.sender.options.series;
+                            for (var i = 0; i < series.length; i++) {                                
+                                if (series[i].data.length > 0) {
+                                    series[i].stack = series[i].data[0].Color;
+                                }                                
+                            }
+                        }
+                    });                   
+                
+                    //TOP COUNTRIES CHART                    
+                    var topCountriesDS = new kendo.data.DataSource({
+                        data: data.topCountriesData,
+                        group: {
+                            field: "Group",
+                            dir: "asc"
+                        }
+                    });
+                    $("#topCountriesChartTemp").kendoChart({                        
+                        dataSource: topCountriesDS,                        
+                        series: [{
+                            type: "bar",
+                            field: "Value",
+                            categoryField: "Category",
+                            overlay: { gradient: "none" },
+                            tooltip: {
+                                visible: true,
+                                template: kendo.htmlEncode("#= dataItem.Group #: #= value == null ? 0 : value #")
+                            },
+                            labels: {
+                                visible: function (e) {
+                                    if (e.value === undefined || e.value === null) {
+                                        return false
+                                    }
+                                    else {
+                                        return true
+                                    }
+                                },
+                                template: kendo.htmlEncode("#= value == null ? 0 : value #")
+                            }
+                        }],                        
+                        legend: {
+                            position: "top"
+                        },
+                        seriesColors: @Html.Raw(Json.Serialize(seriesColors))                        
+                    });
+
+                    //KEY TECHNOLOGIES CHART
+                    var keyTechnologiesDS = new kendo.data.DataSource({
+                        data: data.keyTechnologiesChart,
+                        group: {
+                            field: "Group",
+                            dir: "asc"
+                        }
+                    });
+                    $("#keyTechnologiesChart").kendoChart({
+                        dataSource: keyTechnologiesDS,
+                        series: [{
+                            type: "bar",
+                            field: "Value",
+                            categoryField: "Category",
+                            overlay: { gradient: "none" },
+                            tooltip: {
+                                visible: true,
+                                template: kendo.htmlEncode("#= dataItem.Group #: #= value == null ? 0 : value #")
+                            },
+                            labels: {
+                                visible: function (e) {
+                                    if (e.value === undefined || e.value === null) {
+                                        return false
+                                    }
+                                    else {
+                                        return true
+                                    }
+                                },
+                                template: kendo.htmlEncode("#= value == null ? 0 : value #")
+                            }
+                        }],
+                        legend: {
+                            position: "top"
+                        },
+                        seriesColors: @Html.Raw(Json.Serialize(seriesColors))
+                    });                    
+                    
+                    //GEOGRAPHIC COVERAGE MAP
+                    var geographicCoverageDS = new kendo.data.DataSource({
+                        data: data.geoMap
+                    });                                       
+                    $("#geographicCoverageMap").kendoMap({
+                        center: [23, 10],
+                        zoom: 1,     
+                        minZoom: 1,
+                        maxZoon: 4,
+                        wraparound: true,
+                        layers: [{
+                            type: "tile",
+                            urlTemplate: "https://#= subdomain #.tile.openstreetmap.org/#= zoom #/#= x #/#= y #.png",
+                            subdomains: ["a", "b", "c"],
+                            attribution: "&copy; <a href='https://osm.org/copyright'>OpenStreetMap contributors</a>"
+                        }, {
+                            type: "bubble",
+                            attribution: "Population data from Nordpil and UN Population Division.",
+                            style: {
+                                fill: {
+                                    color: "@patMainColorScheme",
+                                    opacity: 0.4
+                                },
+                                stroke: {
+                                    width: 1
+                                }
+                            },
+                            dataSource: geographicCoverageDS,
+                            locationField: "Location",
+                            valueField: "Value"
+                        }],
+                        shapeMouseEnter: onShapeMouseEnter,
+                        shapeMouseLeave: onShapeMouseLeave
+                    });
+
+                    cpiLoadingSpinner.hide();
+                },
+                error: function (e) {
+                    cpiLoadingSpinner.hide();    
+                    cpiAlert.warning("@Localizer["Unable to load widgets. Please try again."]");
+                }
+            });
+        }        
+    }
+
+    function onShapeMouseEnter(e) {
+        var oe = e.originalEvent; var x = oe.pageX || oi.clientX; var y = oe.pageY || oi.clientY; popup.element.html(template(e.shape.dataItem)); popup.open(x, y);
+    }
+
+    function onShapeMouseLeave(e) {
+        if (!$(e.originalEvent.relatedTarget).is('.k-popup, .k-animation-container')) { popup.close(); popup.element.kendoStop(true, true); };
+    }
+
+    function getWidgetCriteria() {
+        const form = $('#portfolioAnalysisSearchForm');
+        const criteria = pageHelper.gridMainSearchFilters(form);
+
+        const status = $(".portfolio-analysis-status");
+        status.slideUp()
+        if (!validateCriteria(criteria)) return;
+
+        criteria.mainSearchFilters = criteria.mainSearchFilters.filter(function (obj) { return obj.property !== 'AnalysisCountry'; });
+        var multiCountry = $('#AnalysisCountry').data('kendoMultiSelect');
+        if (multiCountry && multiCountry.value().toString() != '') {
+            criteria.mainSearchFilters.push({ property: 'AnalysisCountry', operator: '', value: multiCountry.value().toString() });
+        }
+        else {
+            showError('@Localizer["Country field is required"].Value');
+            return;
+        };  
+
+        return { mainSearchFilters: criteria.mainSearchFilters };
+    }    
+
+    function validateCriteria(criteria) {
+        const froms = criteria.mainSearchFilters.filter(c => c.property.toLowerCase().endsWith("from"));
+        const tos = criteria.mainSearchFilters.filter(c => c.property.toLowerCase().endsWith("to"));
+        for (let from of froms) {
+            const fromProperty = from.property.toLowerCase();
+            const toProperty = fromProperty.substring(0, (fromProperty.length - 4)) + "to";
+
+            const to = tos.find(c => c.property.toLowerCase() === toProperty);
+            if (to && to.value < from.value) {
+                const message = $("body").data("invalid-date-range");
+                showError(pageHelper.getErrorMessage(message));
+                return false;                
+            }
+        }
+        return true;
+    }
+
+    function showError(error) {        
+        const status = $(".portfolio-analysis-status");
+        status.find(".message").text(error || "An error has occurred.");
+        status.addClass("alert-danger");
+        status.removeClass("alert-success");
+        status.show();
+    }
+
+    function template(item) {
+        return "<table class='mapTooltip'><tr><td><p style='display:inline;'><img src='../images/flags/" + item.Country + ".gif' />" + item.CountryName + " " + item.Value + "</p></td></tr></table>";
+    };
+
+    function widgetHint(element) {
+        return element.clone().addClass("widget-hint")
+            .height(element.height())
+            .width(element.width());
+    }
+
+    $(document).ready(() => { 
+        const form = $("#portfolioAnalysisSearchForm");
+        form.floatLabels();
+        
+        form.find("input[data-role='datepicker']").blur(function () {
+            const el = $(this);
+            const date = window.kendo.parseDate(el.val(), ['yyyy']);
+            if (date === null) {
+                el.val("");
+            }
+        });
+
+        //Load saved search criteria
+        var data = JSON.stringify({ CriteriaName: 'Worldwide-PortfolioAnalysis', IsDefault: true, LoadType: 'load', OldCriteriaName: 'Worldwide-PortfolioAnalysis', ScreenName: 'pdtStatisticsSearch-PortfolioAnalysis' });
+        var url = '@Url.Action("Load","SearchCriteria", new { Area = "Shared" })';
+        $.ajax({
+            url: url,
+            data: data,
+            dataType: "json",
+            contentType: 'application/json',
+            type: "POST",
+            success: function (savedCriteria) {                          
+                if (savedCriteria.length > 0) {                    
+                    const keyValues = {};
+                    for (const item of savedCriteria) {
+                        keyValues[item.property] = item.value;
+                    }
+                    pageHelper.populateForm(form, keyValues);
+
+                    refreshCharts();
+                }
+            },
+            error: function (error) {
+                console.log(error);
+            }
+        });
+
+        $(document).on("click", ".analysis-search", function (e) {
+            e.preventDefault();           
+            pageHelper.resetFormValidator(form)
+
+            if (form.valid()) {                
+                //Save search criteria
+                var searchCriteria = pageHelper.gridMainSearchFilters(form);
+
+                var criteria = JSON.stringify(searchCriteria.mainSearchFilters);                                
+
+                var data = JSON.stringify({ CriteriaData: criteria, CriteriaName: 'Worldwide-PortfolioAnalysis', IsDefault: true, ScreenName: 'pdtStatisticsSearch-PortfolioAnalysis' });
+                var url = '@Url.Action("Save","SearchCriteria", new { Area = "Shared" })';
+                $.ajax({
+                    url: url,
+                    data: data,
+                    dataType: "json",
+                    contentType: 'application/json',
+                    type: "POST",
+                });
+
+                //Refresh charts
+                refreshCharts();
+            }           
+        });
+
+        $(document).on("click", ".widget .view", function (e) {
+            var widget = $(e.target).closest(".widget");
+            var id = widget.attr("id");
+            var viewMode;
+
+            if (widget.hasClass("double-width")) {
+                $(this).removeClass("fa-compress-alt");
+                $(this).addClass("fa-expand-alt");
+                $(this).attr("title", "Expand view");
+                widget.removeClass("double-width");
+                viewMode = 1;
+            }
+            else {
+                $(this).addClass("fa-compress-alt");
+                $(this).removeClass("fa-expand-alt");
+                $(this).attr("title", "Compress view");
+                widget.addClass("double-width");
+                viewMode = 2;
+            }
+            //Resize for k-chart
+            kendo.resize(widget.find("div.k-chart[data-role='chart']"));
+            //Resize for k-map
+            var kmap = widget.find("div.k-map[data-role='map']");
+            if (kmap.length > 0) {
+                //kendo.resize(widget.find("div.k-map[data-role='map']"));
+                $("#geographicCoverageMap").data("kendoMap").center([23, 10]).zoom(1).resize();
+            }
+            
+        });                
+        
+        $(document).on("click", ".pa-applicant-help", function (e) {
+            const baseUrl = $("body").data("base-url");
+            const url = `${baseUrl}/Patent/PDTStatistics/ApplicantSelection`;
+
+            $.get(url)
+                .done((result) => {
+
+                    const popupContainer = $(".cpiContainerPopup").last();
+                    popupContainer.html(result);
+                    const dialogContainer = $("#patStatApplicantSelectionDialog");
+                    dialogContainer.modal("show");
+
+                    dialogContainer.find("#apply").on("click", () => {
+                        const grid = $("#pdtStatApplicantsGrid").data("kendoGrid");
+                        const selected = grid.selectedKeyNames();
+
+                        const allData = grid.dataSource.data();
+                        const selection = allData.filter(item => selected.findIndex(f => +f === +item.Id) > -1);
+                        const applicants = [... new Set(selection.map(({ Applicant }) => Applicant))].join('~');
+                        const existingApplicants = $("#AnalysisApplicant").val();
+
+                        const applicant = $("#AnalysisApplicant");
+                        applicant.val(existingApplicants ? existingApplicants + "~" + applicants : applicants);
+                        applicant.closest(".float-label").removeClass("inactive").addClass("active");
+                        dialogContainer.modal("hide");
+                    });
+                })
+                .fail((e => {
+                    pageHelper.showErrors(e);
+                }));
+        });
+
+        $(document).on("click", ".pa-cpcipc-help", function (e) {
+            const baseUrl = $("body").data("base-url");
+            const url = `${baseUrl}/Patent/PDTStatistics/SymbolSelection`;
+
+            $.get(url)
+                .done((result) => {
+
+                    const popupContainer = $(".cpiContainerPopup").last();
+                    popupContainer.html(result);
+                    const dialogContainer = $("#patStatSymbolSelectionDialog");
+                    dialogContainer.modal("show");
+
+                    dialogContainer.find("#apply").on("click", () => {
+                        const grid = $("#pdtStatSymbolsGrid").data("kendoGrid");
+                        const selected = grid.selectedKeyNames();
+
+                        //const allData = grid.dataSource.data();                        
+                        //const selection = allData.filter(item => selected.findIndex(f => +f === +item.Text) > -1);
+                        const symbols = [... new Set(selected.map(d => d))].join('~');
+                        const existingSymbols = $("#AnalysisCPC2").val();
+
+                        const symbol = $("#AnalysisCPC2");
+                        symbol.val(existingSymbols ? existingSymbols + "~" + symbols : symbols);
+                        symbol.closest(".float-label").removeClass("inactive").addClass("active");
+                        dialogContainer.modal("hide");
+                    });
+                })
+                .fail((e => {
+                    pageHelper.showErrors(e);
+                }));
+        });
+
+        $(document).on("click", ".pa-applicant-clear", function (e) {            
+            $("#AnalysisApplicant").val("");
+        });
+        $(document).on("click", ".pa-symbol-clear", function (e) {
+            $("#AnalysisCPC2").val("");
+        });
+    });
+</script>
+<style>
+    .mapTooltip p {
+        color: #575050;
+        font-weight: bold;
+    }
+
+    .pa-cpcipc-help, .pa-applicant-help {
+        cursor: pointer;
+    }
+
+    .applicantSearchCriteria i.clear-icon, .cpcIPCSearchCriteria i.clear-icon {
+        position: absolute;
+        top: 20px;
+        right: 10px;
+        cursor: pointer;
+    }
+
+    #geographicCoverageMap {
+        height: 425px !important;
+    }
+</style>

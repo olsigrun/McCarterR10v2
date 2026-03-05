@@ -1,0 +1,232 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<StatisticsResource> Localizer
+@{
+    var currentYear = DateTime.Now.Year - 1;
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="statisticsSearchMainTabContent" aria-labelledby="statisticsSearchMainTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col-12 mb-3">
+                <p for="Status" class="mb-0 mt-1" style="font-size: .8rem">@Localizer["Report Type"]</p>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType1" value="1" checked>
+                    <label class="form-check-label mt-0" for="reportType1">
+                        @Localizer["Filing Statistics by Country and Year"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType2" value="2">
+                    <label class="form-check-label mt-0" for="reportType2">
+                        @Localizer["Grant Statistics by Country and Year"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType3" value="3">
+                    <label class="form-check-label mt-0" for="reportType3">
+                        @Localizer["Technological Filing Statistics by Country and Year"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType5" value="5">
+                    <label class="form-check-label mt-0" for="reportType5">
+                        @Localizer["Technological Filing Statistics by Applicant, Country and Year"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType6" value="6">
+                    <label class="form-check-label mt-0" for="reportType6">
+                        @Localizer["Technological Filing Statistics by Subclass, Country and Year"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType4" value="4">
+                    <label class="form-check-label mt-0" for="reportType4">
+                        @Localizer["Applicant Filing Statistics by Country and Year"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="ReportType" id="reportType7" value="7">
+                    <label class="form-check-label mt-0" for="reportType7">
+                        @Localizer["Applicant Filing Statistics by CPC, Country, Year"]
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="BasedOn">@Localizer["Based On"]</label>
+                    @(Html.Kendo().DropDownList()
+                      .Name("BasedOn")
+                      .DataTextField("Text")
+                      .DataValueField("Value")
+                      .BindTo(new List<SelectListItem>() {
+                          new SelectListItem() {
+                              Text = "Your Data from this system",
+                              Value = "1"
+                          },
+                          new SelectListItem() {
+                              Text = "Worldwide Data from the EPO",
+                              Value = "2"
+                          },
+                          new SelectListItem() {
+                              Text = "Worldwide Data vs. Your Data",
+                              Value = "3"
+                          }
+                      })
+                      .Value("3")
+                      .Events(e=> e.Select("pdtStatistics.onBasedOnSelect"))
+                      .HtmlAttributes(new { style = "width: 100%" })
+                    )
+                </div>
+            </div>
+        </div>
+        <div class="form-row group">
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label></label>
+                    @(Html.Kendo().DropDownList()
+                    .Name("CountryOp")
+                    .DataTextField("Text")
+                    .DataValueField("Value")
+                    .BindTo(new List<SelectListItem>()
+                    {
+                        new SelectListItem()
+                        {
+                            Text = "=",
+                            Value = "="
+                        },
+                        new SelectListItem()
+                        {
+                            Text = "<>",
+                            Value = "<>"
+                        }
+                    })
+                    .HtmlAttributes(new { style = "width: 100%" })
+                    )
+
+                </div>
+
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="Country">@Localizer["Country"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions()
+               {
+                   Name = "Country",
+                   Controller = "Country",
+                   Area = "Patent",
+                   Action = "GetCountryList",
+                   DataTextProperty = "Country",
+                   ListWidth = 500,
+                   HeaderTemplate = ComboBoxHelper.GetHeaderTemplate(Localizer["Country"], Localizer["Country Name"]),
+                   ItemTemplate = ComboBoxHelper.GetItemTemplate("Country", "CountryName")
+               })
+                </div>
+            </div>
+            <div class="col-12 by-year-criteria">
+                <div class="form-group float-label">
+                    <label class="required" for="YearFrom">@Localizer["Year From"]</label>
+                    <input type="text" class="form-control form-control-sm"
+                           data-val="true" data-val-length="@Localizer["The field Year From must have a maximum length of 4."]"
+                           data-val-length-max="4" data-val-required="@Localizer["The Year From field is required."]"
+                           id="YearFrom" name="YearFrom" maxlength="4" value="2011">
+                    <span class="field-validation-valid" data-valmsg-for="YearFrom" data-valmsg-replace="true"></span>
+                </div>
+            </div>
+            <div class="col-12 by-year-criteria">
+                <div class="form-group float-label">
+                    <label class="required" for="YearTo">@Localizer["Year To"]</label>
+                    <input type="text" class="form-control form-control-sm"
+                           data-val="true" data-val-length="@Localizer["The field Year To must have a maximum length of 4."]"
+                           data-val-length-max="4" data-val-required="@Localizer["The Year To field is required."]"
+                           id="YearTo" name="YearTo" maxlength="4" value="@currentYear">
+                    <span class="field-validation-valid" data-valmsg-for="YearTo" data-valmsg-replace="true"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row by-ipc-criteria d-none">
+            <div class="col-12 d-flex">
+                <p class="mb-0 mt-1 pr-3" style="font-size: .8rem">@Localizer["By"]</p>
+                <div class="form-check pr-3">
+                    <input class="form-check-input" type="radio" name="SymbolType" id="symbolType1" value="C" checked>
+                    <label class="form-check-label mt-0" for="symbolType1">
+                        @Localizer["CPC"]
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="SymbolType" id="symbolType2" value="I">
+                    <label class="form-check-label mt-0" for="symbolType2">
+                        @Localizer["IPC"]
+                    </label>
+                </div>
+            </div>
+            <div class="col-12">
+                @*<div class="form-group float-label">
+                        <label class="required">@Localizer["IPC Symbol"]</label>
+                        <textarea rows="2" class="form-control form-control-sm data-val-ignore" name="IPC" id="IPC"
+                                  data-val="true" data-val-required="@Localizer["IPC or CPC Symbol field is required."]"></textarea>
+                        <span class="field-validation-valid" data-valmsg-for="IPC" data-valmsg-replace="true"></span>
+                    </div>*@
+                <div class="form-group float-label cpc-req">
+                    <label id="symbolTypeCPC" class="required" for="CPC2">@Localizer["CPC Symbol"]</label>
+                    <label id="symbolTypeIPC" class="required d-none" for="CPC2">@Localizer["IPC Symbol"]</label>
+                    <textarea rows="2" class="form-control form-control-sm data-val-ignore" name="CPC" id="CPC"
+                              data-val="true" data-val-required="@Localizer["CPC or IPC Symbol field is required."]"></textarea>
+                    <span id="cpc-val-msg" class="field-validation-valid" data-valmsg-for="CPC" data-valmsg-replace="true"></span>
+                    <textarea rows="2" class="form-control form-control-sm" name="CPC2" id="CPC2"></textarea>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <p class="mb-0 ipc-help-text">@Localizer["(Use ~ for searching multiple codes like B27K~C01B)"]</p>
+                    <span class="pl-2 ipc-help" title="@Localizer["Open CPC or IPC Symbols link"]"><i class="fal fa-question-circle" style="font-size:1.2rem"></i></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-row by-applicant-criteria d-none">
+            <div class="col-12 ww-applicant">
+                <div class="form-group float-label">
+                    <label class="required" for="Applicant">@Localizer["Worldwide Applicant"]</label>
+                    <textarea rows="2" class="form-control form-control-sm data-val-ignore" name="Applicant" id="Applicant"
+                              data-val="true" data-val-required="@Localizer["Applicant field is required."]"></textarea>
+                    <span class="field-validation-valid" data-valmsg-for="Applicant" data-valmsg-replace="true"></span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <p class="mb-0 ipc-help-text">@Localizer["(Use ~ for searching multiple applicants)"]</p>
+                    <span class="pl-2 applicant-help" title="@Localizer["Open Applicant Search"]"><i class="fas fa-search" style="font-size:1.2rem"></i></span>
+                </div>
+            </div>
+            <div class="col-12 your-applicant">
+                <div class="form-group float-label">
+                    <label class="required" for="YourApplicant">@Localizer["Your Applicant"]</label>
+                    <textarea rows="2" class="form-control form-control-sm data-val-ignore" name="YourApplicant" id="YourApplicant"></textarea>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+<div class="cpiContainerPopup"></div>
+
+<style>
+    .form-check-label {
+        white-space: normal;
+    }
+
+    .btn-outline {
+        margin-top: 0;
+    }
+
+    .ipc-help-text {
+        font-size: .6rem;
+        line-height: .6rem;
+        font-weight: bold;
+    }
+
+    .ipc-help, .applicant-help {
+        cursor: pointer;
+    }
+</style>
+

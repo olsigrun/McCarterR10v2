@@ -1,0 +1,14 @@
+﻿@model string
+@(Html.Kendo().DropDownListFor(m => m)
+    .HtmlAttributes(new { style = "width: 200px;" })
+    .DataValueField("Text")
+    .DataTextField("Text")
+    .AutoBind(false)
+    .Events(e => { 
+        e.Change("disclosureReviewPage.valuationCategoryOnChange");         
+    })
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Read(read => read.Action("GetValuationCatergoryList", "Review").Data("disclosureReviewPage.getValuationDMSId"))
+    )
+)

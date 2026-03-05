@@ -1,0 +1,47 @@
+﻿@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<GMSetting> Settings
+@{ 
+    var settings = await Settings.GetSetting();
+}
+<div class="row" style="height: 370px;">
+    <div class="col-md-12 h-100">
+        @(Html.Kendo().Grid<GMGlobalUpdateLog>()
+                    .Name("updateLog")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(c => c.LogId).Hidden();
+                        columns.Bound(c => c.UpdatedOn).Format("{0:dd-MMM-yyyy hh:mm tt}").Width(200);
+                        columns.Bound(c => c.UpdateField).Width(200);
+                        columns.Bound(c => c.DataFrom).Width(200);
+                        columns.Bound(c => c.DataTo).Width(200);
+                        columns.Bound(c => c.Criteria).Width(300).ClientTemplate("<div class='col' style='padding-right: 0; padding-left: 0;'><div class='globalUpdate-collapsible'>#: Criteria#</div></div>");
+                        columns.Bound(c => c.Remarks).Width(300);
+                        columns.Bound(c => c.RecCount).Width(150);
+                        columns.Bound(c => c.UpdatedBy).Width(150);
+                    })
+                    .AutoBind(false)
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .Scrollable()
+                    .Pageable(pageable => pageable
+                        .Refresh(true)
+                        .ButtonCount(5)
+                        //.PageSizes(new[] { 10, 15, 20 })
+                        .PageSizes(settings.SearchResultsPageSizeOptions)
+                        .Responsive(false)
+                    )
+                    .Scrollable()
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Read(read => read.Action("ReadUpdateLog", "GMGlobalUpdate"))
+                        //.PageSize(10)
+                        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    )
+                     .Events(events =>
+                     {
+                         events.DataBound("gmGlobalUpdate.updateLogDataBound");
+                     })
+                    .HtmlAttributes(new { @class = "k-grid-border" })
+                    .HtmlAttributes(new { style = "height:370px;" })
+        )
+    </div>
+</div>

@@ -1,0 +1,82 @@
+﻿@inject IStringLocalizer<SharedResource> SharedLocalizer
+@{
+    ViewBag.Title = SharedLocalizer["Delegated Actions Global Utility"];
+    var label1 = "This screen will help you clear delegated tasks or delegate bulk actions based on optional criteria.";
+    var label2 = "Enter any applicable criteria to narrow down the record selection.";
+    var label3 = "View the affected records and run the update on the 'Records Affected' tab.";
+    var screen = "patDelegationUtility";
+}
+<div class="container-fluid" style="font-size: .9rem">
+    <div class="popup"></div>
+    <div>
+        <h3 class="page-title">@ViewBag.Title</h3>
+    </div>
+    <div class="text-md-left">
+        <div class="border p-2 col-xl-12 col-lg-13 col-md-12 col-12">
+            <span><strong>@SharedLocalizer[label1]</strong></span>
+            <ul>
+                <li>@SharedLocalizer[label2]</li>
+                <li>@SharedLocalizer[label3]</li>
+            </ul>
+        </div>
+    </div>
+    <div class="row pt-4 pb-5">
+            <div class="col-md-12" id="delegation-util-mode">
+                <div><strong>@SharedLocalizer["Mode"]</strong></div>   
+                <div class="btn-group btn-group-toggle pr-3" data-toggle="buttons">
+                    <label class="btn btn-outline active delegation-util-mode">
+                        <input type="radio" name="UtilMode" id="DelUtilModeClear" class="form-control" value="c" data-role="option">@SharedLocalizer["Clear Delegated Tasks"]
+                    </label>
+                    <label class="btn btn-outline delegation-util-mode">
+                        <input type="radio" name="UtilMode" class="form-control" value="d" data-role="option">@SharedLocalizer["Delegate Bulk Actions"]
+                    </label>
+                </div>
+                @(Html.Kendo().CheckBox().Name("TriggerWorkflow").Checked(true).Label("Trigger Workflow?"))
+            </div>
+    </div>
+
+
+    <ul class="nav nav-tabs detail nav-tabs-horizontal" id="update-tab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="Criteria-tab" data-toggle="tab" href="#tab-Criteria" role="tab" aria-controls="Criteria-tab" aria-selected="true">@SharedLocalizer["Criteria"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="Records-tab" data-toggle="tab" href="#tab-Records" role="tab" aria-controls="Records-tab" aria-selected="false">@SharedLocalizer["Records Affected"]</a>
+        </li>
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane border border-top-0 px-4 h-100 show active" id="tab-Criteria" role="tabpanel">
+            <br />
+            @await Html.PartialAsync("_UpdateCriteria")
+        </div>
+        <div class="tab-pane border border-top-0 px-4 h-100" id="tab-Records" role="tabpanel">
+            <br />
+            @await Html.PartialAsync("_RecordsAffected")
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function() {
+        patDelegationUtility.initialize();
+    });
+</script>
+
+<style>
+     .delegation-util-mode {
+        font-size: small;
+        font-weight: bold;
+    }
+
+    .float-label.inactive:not(.disabled) > label {
+        font-size: .75rem;
+    }
+
+    label {
+        font-size: 0.75rem;
+    }
+</style>
+
+
+
+

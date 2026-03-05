@@ -1,0 +1,174 @@
+﻿@model CountryListViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var showEP = Model.EP.Any();
+    var showWO = Model.WO.Any();
+    var showAll =  Model.All.Any();
+    var isEPSelected = !showAll || Model.All.Any(c => c.Country == "EP" && c.Selected) || Model.Country == "EP";
+    var isWOSelected = !showAll || Model.All.Any(c => c.Country == "WO" && c.Selected) || Model.Country == "WO";
+    var hasEP = Model.EP.Any(c => c.Selected);
+    var hasWO = Model.WO.Any(c => c.Selected);
+    var generatedMessage = Localizer["Generated country will be deleted."];
+    var ddId = (int)ViewData["DDId"];
+    var labelLoadDesCountry = Localizer[$"Load From {settings.LabelClient} Settings"];
+}
+<ul class="nav nav-tabs nav-tabs-horizontal countries-tab" role="tablist">
+    @if (showAll)
+    {
+        <li class="nav-item tab-all @(!isEPSelected && !isWOSelected ? "last" : "")">
+            <a id="allTab" href="#allTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="allTabContent" aria-selected="true">@ViewData["LabelAll"]</a>
+        </li>
+    }
+    @if (showEP)
+    {
+        <li class="nav-item tab-ep @(isEPSelected && !isWOSelected ? "last" : "")" style="@(isEPSelected ? "" : "display:none;")">
+            <a id="epTab" href="#epTabContent" class="nav-link @(showAll ? "" : "active")" data-toggle="tab" role="tab" aria-controls="epTabContent" aria-selected="true">EP</a>
+        </li>
+    }
+    @if (showWO)
+    {
+        <li class="nav-item tab-wo @(isWOSelected ? "last" : "")" style="@(isWOSelected ? "" : "display:none;")">
+            <a id="woTab" href="#woTabContent" class="nav-link @(showAll || showEP ? "" : "active")" data-toggle="tab" role="tab" aria-controls="woTabContent" aria-selected="true">WO</a>
+        </li>
+    }
+</ul>
+<div class="tab-content detail countries-tab-content">
+    @if (showAll)
+    {
+        <div class="tab-pane page-content active show" id="allTabContent" aria-labelledby="allTab" role="tabpanel">
+
+            <div class="page-header">
+                <nav class="nav nav-right">
+                    <a class="nav-link load-des-ctry" href="#" title="@labelLoadDesCountry" role="button" data-id="@ddId" data-url="@Url.Action("GetClientDesCountry")"><i class="fal fa-tasks pr-2"></i><span>@labelLoadDesCountry</span></a>
+                </nav>
+            </div>
+            <div class="card-columns">
+            @foreach (var country in Model.All)
+            {
+                <div class="country-check country-check-all">
+                    <input class="k-checkbox" type="checkbox" name="all-@country.Country" id="all-@country.Country" value="@country.Country" 
+                           data-des-ctry-tab="@(country.Country == "EP" ? "tab-ep" : country.Country == "WO" ? "tab-wo" : "")" 
+                           @(country.Country == "EP" && hasEP ? "disabled" : "")
+                           @(country.Country == "WO" && hasWO ? "disabled" : "")
+                           @(country.Selected ? "checked" : "")>
+                    <label class="k-checkbox-label" for="all-@country.Country">
+                        <span class="label-country">@country.Country</span><span class="label-country-name">@country.CountryName</span>
+                        @if (country.Country == "EP")
+                        {
+                            <span class="label-message" style="@(country.Selected && !hasEP ? "" : "display:none;")">@Localizer["Please select countries from EP tab"]</span>
+                        }
+                        @if (country.Country == "WO")
+                        {
+                            <span class="label-message" style="@(country.Selected && !hasWO ? "" : "display:none;")">@Localizer["Please select countries from WO tab"]</span>
+                        }
+                        @if (country.Generated)
+                        {
+                            <span class="is-generated"></span>
+                            <span class="generated-message" style="display: none;">@generatedMessage</span>
+                        }
+                    </label>
+                </div>
+            }
+            </div>
+        </div>
+    }
+    @if (showEP)
+    {
+        <div class="tab-pane page-content card-columns @(showAll ? "" : "active show")" id="epTabContent" aria-labelledby="epTab" role="tabpanel">
+            @if (Model.EP.Any(c => !c.Disabled))
+            {
+                <div class="country-all-check country-all-check-ep">
+                    <input class="k-checkbox" type="checkbox" name="ep-all" id="ep-all" value="country-check-ep">
+                    <label class="k-checkbox-label" for="ep-all">
+                        <span class="label-country">@Localizer["ALL EP COUNTRIES"]</span><span class="label-country-name"></span>
+                    </label>
+                </div>
+            }
+            @foreach (var country in Model.EP)
+            {
+                <div class="country-check country-check-ep">
+                    <input class="k-checkbox" type="checkbox" name="ep-@country.Country" id="ep-@country.Country" value="@country.Country" @(country.Selected ? "checked" : "") @(country.Disabled ? "disabled" : "")>
+                    <label class="k-checkbox-label" for="ep-@country.Country">
+                        <span class="label-country">@country.Country</span><span class="label-country-name">@country.CountryName</span>
+                        @if (country.Generated)
+                        {
+                            <span class="is-generated"></span>
+                            <span class="generated-message" style="display: none;">@generatedMessage</span>
+                        }
+                    </label>
+                </div>
+            }
+        </div>
+    }
+    @if (showWO)
+    {
+        <div class="tab-pane page-content card-columns @(showAll || showEP? "" : "active show")" id="woTabContent" aria-labelledby="woTab" role="tabpanel">
+            @if (Model.WO.Any(c => !c.Disabled))
+            { 
+                <div class="country-all-check country-all-check-wo">
+                    <input class="k-checkbox" type="checkbox" name="wo-all" id="wo-all" value="country-check-wo">
+                    <label class="k-checkbox-label" for="wo-all">
+                        <span class="label-country">@Localizer["ALL WO COUNTRIES"]</span><span class="label-country-name"></span>
+                    </label>
+                </div>
+            }
+            @foreach (var country in Model.WO)
+            {
+                <div class="country-check country-check-wo">
+                    <input class="k-checkbox" type="checkbox" name="wo-@country.Country" id="wo-@country.Country" value="@country.Country" @(country.Selected ? "checked" : "") @(country.Disabled ? "disabled" : "")>
+                    <label class="k-checkbox-label" for="wo-@country.Country">
+                        <span class="label-country">@country.Country</span><span class="label-country-name">@country.CountryName</span>
+                        @if (country.Generated)
+                        {
+                            <span class="is-generated"></span>
+                            <span class="generated-message" style="display: none;">@generatedMessage</span>
+                        }
+                    </label>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .countries-tab li {
+        width: 30%;
+        text-align: center;
+    }
+        .countries-tab li.last {
+            border-right: 1px solid var(--separator);
+        }
+    .countries-tab-content .card {
+        border: 0 !important;
+    }
+    .countries-tab-content .label-country {
+        font-weight: bold;
+        margin-right: 5px;
+    }
+    .countries-tab-content .label-country-name,
+    .countries-tab-content .label-message,
+    .countries-tab-content .generated-message {
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+        hyphens: auto;
+        white-space: normal;
+    }
+    .countries-tab-content .label-message,
+    .countries-tab-content .generated-message {
+        font-size: .85em;
+        line-height: .85em;
+        color: var(--bg-danger);
+        display: block;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        $(".country-all-check input").on("click", ffPortfolioReviewPage.checkAllCountries);
+        $(".country-check input").on("click", ffPortfolioReviewPage.checkCountries);
+        $("#epTabContent input").on("click", ffPortfolioReviewPage.toggleEP);
+        $("#woTabContent input").on("click", ffPortfolioReviewPage.toggleWO);
+        $(".load-des-ctry").on("click", ffPortfolioReviewPage.loadDesCountries);
+    });
+</script>

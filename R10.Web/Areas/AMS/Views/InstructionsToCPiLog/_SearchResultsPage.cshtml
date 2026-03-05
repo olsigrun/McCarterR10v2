@@ -1,0 +1,48 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{ 
+    string gridId = $"{Model.PageId}-Grid";
+    string formId = $"{Model.PageId}-RefineSearch";
+}
+
+<div id="@Model.PageId" class="page-main-flex">
+    <div class="page-sidebar refine-search" data-show-filters="@Localizer["Show Filters"]">
+        <form id="@formId" method="post">
+            <div class="header">
+                <div class="d-flex justify-content-between">
+                    <div class="title">@Localizer["Search"]</div>
+                    <a href="#" class="show-results" title="@Localizer["Show log details"]" role="button">@Localizer["Show log details"]<span class="total-results-count"></span><i class="fal fa-long-arrow-right pl-1"></i></a>
+                </div>
+                <nav class="nav">
+                    <a class="nav-link search-clear" href="#" title="@Localizer["Clear"]" role="button"><i class="fal fa-times pr-1"></i><span>@Localizer["Clear"]</span></a>
+                </nav>
+            </div>
+            <ul class="nav nav-tabs refine-search no-default-tab" role="tablist">
+                @await Html.PartialAsync("_SearchNavItems")
+            </ul>
+        </form>
+    </div>
+    <div class="page-main">
+        <div class="page-message"></div>
+        <div class="page-header page-crumbs">
+        </div>
+        <div class="page-grid">
+            @await Html.PartialAsync("_SearchResultsGrid", Model)
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        @*var gridPageSize = @Model.GridPageSize;*@
+
+        @(ViewBag.ActivePage).initializeSearchResultPage({
+            container: "#@Model.PageId",
+            url: "@Context.Request.PathBase@Context.Request.Path",
+            title: "@Model.Title",
+            grid: "#@gridId",
+            //gridPageSize: gridPageSize,
+            refineSearchContainer: "#@formId"
+        });
+    });
+</script>

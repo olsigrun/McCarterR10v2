@@ -1,0 +1,22 @@
+﻿@model List<RTSSearchIPCDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchIPCGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(p => p.IPClass);
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

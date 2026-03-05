@@ -1,0 +1,87 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+
+@{
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+}
+
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="inventorAwardCriteriaSearchTabContent" aria-labelledby="inventorAwardCriteriaSearchTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col-md-8">
+                <div class="form-group float-label">
+                    <label for="AwardType">@Localizer["Award Type"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AwardType" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-8">
+                <div class="form-group float-label">
+                    <label for="BasedOn">@Localizer["Based On"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "BasedOn" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-8">
+                <div class="form-group float-label">
+                    <label for="ClientID">@clientLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientID("ClientId", clientLabel, clientNameLabel,"","Patent"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-8">
+                <div class="form-group float-label">
+                    <label for="Description">@Localizer["Description"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Description" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row mt-4">
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="CreatedBy">@Localizer["Created By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy" })
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="DateCreatedFrom">@Localizer["Date Created From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateCreatedFrom"))
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="DateCreatedTo">@Localizer["Date Created To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateCreatedTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="UpdatedBy">@Localizer["Updated By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "UpdatedBy" })
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="LastUpdateFrom">@Localizer["Last Update From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastUpdateFrom"))
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="LastUpdateTo">@Localizer["Last Update To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastUpdateTo"))
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

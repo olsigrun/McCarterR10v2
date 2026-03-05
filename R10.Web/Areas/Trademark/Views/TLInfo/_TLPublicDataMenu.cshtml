@@ -1,0 +1,51 @@
+﻿@model TLPublicDataMenuViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var defaultTab = Model.ActiveTab ?? Model.InfoMenu[0].UserControlId;
+}
+<div class="mx-3">
+    <form asp-action="GetPublicDataInfo" id="tlPublicDataInfo" class="publicDataInfo">
+        <input type="hidden" name="TmkId" value="@Model.TmkId" />
+        <input type="hidden" name="TLTmkId" value="@Model.TLTmkId" />
+        <input type="hidden" id="tlMenuChoice" name="tlMenuChoice" value="@defaultTab" />
+        <nav class="nav">
+            @{
+                var counter = 0;
+                foreach (var item in Model.InfoMenu)
+                {
+                    <a class="tl-menu nav-link ml-@(counter==0 ? '1' : 0) @(item.UserControlId == defaultTab ? "active" : "")" href="#" style="padding: .3rem .6rem" data-value="@item.UserControlId">@Localizer[item.MenuText]</a>
+                    counter++;
+                }
+            }
+        </nav>
+    </form>
+</div>
+<div class="mx-3 mb-2 pt-2 px-2" id="tlPublicDataInfoContainer">
+</div>
+<script>
+    $(document).ready(function () { tmkTrademarkPage.tlHandleMenu(); });
+</script>
+
+<style>
+    #tlPublicDataInfo nav {
+        background-color: var(--tab-child-horizontal-background);
+    }
+
+    .tl-menu {
+        font-size: .85rem;
+        color: #000;
+        border-right: 1px solid #fff;
+        margin-top: 2px;
+    }
+
+        .tl-menu.active {
+            background-color: var(--bg-main);
+            margin-top: 3px;
+            margin-left: 5px;
+        }
+    
+    #tlPublicDataInfoContainer {
+        border: 1px solid var(--separator) !important;
+        border-top: none !important;
+    }
+</style>

@@ -1,0 +1,195 @@
+﻿@model PageViewModel
+@using Newtonsoft.Json
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["AttorneyName"];
+
+    var showClientRef = settings.HasClientRef;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var isIncludeInstructedChecked = settings.IsInstrxIncludeInstructedChecked;
+    var isIncludeServiceFeeChecked = settings.IsInstrxIncludeServiceFeeChecked;
+
+    var country = (string)ViewData["Country"];
+    var countries = new string[] { };
+
+    if (!string.IsNullOrEmpty(country))
+    {
+        try
+        {
+            countries = JsonConvert.DeserializeObject<string[]>(country).ToArray();
+        }
+        catch
+        {
+            countries = new string[] { country };
+        }
+    }
+
+    var caseNumber = (string)ViewData["CaseNumber"];
+    var instructionType = (string)ViewData["InstructionType"];
+    var instructionDescription = (string)ViewData["InstructionDescription"];
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="instructionsSearchMainTabContent" aria-labelledby="instructionsSearchMainTab" role="tabpanel"
+         @*todo: value mapper*@
+         data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper", "Main")">
+        <input type="hidden" name="IncludeHiddenInstructionTypes" value="1" />
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@caseNumberLabel</label>
+                    @*@await Component.InvokeAsync("ComboBox", new { name = "AMSMain.CaseNumber", textProperty = "CaseNumber", requiredRelation = "AMSDue", controller = "Main", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = $"{ViewBag.ActivePage}.caseNumberSearchValueMapper", defaultText = caseNumber, defaultValue = caseNumber })*@
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSMain.CaseNumber", textProperty = "CaseNumber", requiredRelation = "AMSDue", controller = "Main", defaultText = caseNumber, defaultValue = caseNumber })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="AMSMain.Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("AMSMain.Country", countryLabel, countryNameLabel, "AnnuitiesDue", countries))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIClientCode">@Localizer["CPI Code"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSMain.CPIClientCode", textProperty = "CPIClientCode", requiredRelation = "AMSDue", controller = "Main" })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIClient">@clientLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("AMSMain.CPIClient", clientLabel, clientNameLabel, "AnnuitiesDue"))
+                </div>
+            </div>
+            @if (showClientRef)
+            {
+                <div class="col-12">
+                    <div class="form-group float-label">
+                        <label for="ClientRef">@clientRefLabel</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "ClientRef", action = "GetClientRefList", controller = "Main" })
+                    </div>
+                </div>
+            }
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIClient">@attorneyLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyCode("AMSMain.CPIAttorney", attorneyLabel, attorneyNameLabel, "AnnuitiesDue"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIAppNo">@Localizer["Application No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSMain.CPIAppNo", textProperty = "CPIAppNo", controller = "Main", requiredRelation = "AMSDue" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIPatNo">@Localizer["Patent No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSMain.CPIPatNo", textProperty = "CPIPatNo", controller = "Main", requiredRelation = "AMSDue" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="IncludeInactive">@Localizer["Include Inactive"]</label>
+                    <label class="toggle-switch">
+                        <input id="IncludeInactive" name="IncludeInactive" type="checkbox" class="toggle-option">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+            @if (settings.HasServiceFee)
+            {
+                <div class="col">
+                    <div class="form-group d-flex justify-content-between">
+                        <label class="label" for="IncludeServiceFee">@Localizer["Include Service Fee"]</label>
+                        <label class="toggle-switch">
+                            <input id="IncludeServiceFee" name="IncludeServiceFee" type="checkbox" @(isIncludeServiceFeeChecked ? "checked" : "") class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div id="instructionsSearchInstructionsTabContent" class="tab-pane" aria-labelledby="instructionsSearchInstructionsTab" role="tabpanel">
+        <div class="form-row">
+            @if (settings.PortfolioHasCPIInstructed)
+            {
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="CPIInstructionType">@Localizer["CPI Instruction"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "CPIInstructionType", textProperty = "ClientDescription", valueProperty = "CPIInstructionType", controller = "AnnuitiesDue", action = "GetCPIInstructionTypeList", limitToList = true })
+                    </div>
+                </div>
+            }
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ClientInstructionType">@Localizer["Instruction"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ClientInstructionType", textProperty = "ClientDescription", valueProperty = "InstructionType", controller = "AnnuitiesDue", action = "GetInstructionTypeList", limitToList = true, defaultValue = instructionType, defaultText = instructionDescription })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group">
+                    <label for="SentToCPI">@Localizer["Show Instructions"]</label>
+                    <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                        <label class="btn btn-outline active">
+                            <input type="radio" name="SentToCPI" class="form-control" value="false" data-role="option" checked> @Localizer["Not Sent To CPI"]
+                        </label>
+                        <label class="btn btn-outline">
+                            <input type="radio" name="SentToCPI" class="form-control" value="true" data-role="option"> @Localizer["Sent"]
+                        </label>
+                        <label class="btn btn-outline">
+                            <input type="radio" name="SentToCPI" class="form-control" value="" data-role="option"> @Localizer["All"]
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="IncludeInstructed">@Localizer["Include Instructed"]</label>
+                    <span>
+                        <label class="toggle-switch">
+                            <input id="IncludeInstructed" name="IncludeInstructed" type="checkbox" @(isIncludeInstructedChecked ? "checked" : "") class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </div>
+            </div>
+            @if (settings.InstructionsHasNP)
+            {
+                <div class="col">
+                    <div class="form-group d-flex justify-content-between">
+                        <label class="label" for="IncludeNP">@Localizer["Include NP"]</label>
+                        <label class="toggle-switch">
+                            <input id="IncludeNP" name="IncludeNP" type="checkbox" class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

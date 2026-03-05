@@ -1,0 +1,69 @@
+﻿@model DisclosureView
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var childViewModel = new DisclosureView
+    {
+        DisclosureNumber = Model.DisclosureNumber,
+        DisclosureStatus = Model.DisclosureStatus,
+        DiscTitle = Model.DiscTitle,
+        AttorneyCode = Model.AttorneyCode,
+        ClientName = Model.ClientName,
+        OwnerCode = Model.OwnerCode,
+        Inventors = Model.Inventors,
+        Reviewers = Model.Reviewers,
+        UpdatedBy = Model.UpdatedBy,
+        LastUpdate = Model.LastUpdate
+    };
+}
+
+<div id="editRatingDialog" class="modal fade" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="editRatingDialogTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form id="remarksEditorForm" asp-area="DMS" asp-controller="DMSReview" method="post" asp-action="SaveRemarks">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editRemarksDialogLabel">@Localizer["Edit Remarks"]</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body container-fluid">
+
+                    <div id="disclosureContainer">
+                        @await Html.PartialAsync("_Disclosure", childViewModel)
+                    </div>
+
+                    <input type="hidden" name="DMSId" asp-for="DMSId" />
+                    <input type="hidden" name="RowVersion" asp-for="tStamp" />
+                    <div class="form-group row">
+                        <div class="col-md-12">
+                            <label>@Localizer["Remarks"]</label>
+                            <textarea autofocus type="text" name="Remarks" asp-for="Remarks" class="form-control" rows="4"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="cancel" type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button id="ok" type="submit" class="btn btn-primary float-right"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                </div>
+            </form>
+            
+        </div>
+    </div>
+</div>
+
+<script>
+
+    $(document).ready(function () {
+        var dialogContainer = $("#editRatingDialog");
+        var entryForm = dialogContainer.find("form")[0];
+
+        dialogContainer.modal("show");
+        $(entryForm).cpiPopupEntryForm(
+            {
+                dialogContainer: dialogContainer,
+                afterSubmit: dmsReviewPage.refreshSearchResultGrid
+            }
+        );
+    });
+    
+</script>

@@ -1,0 +1,80 @@
+﻿@model GMCostType
+@inject ISystemSettings<GMSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var id = Model.CostTypeID;
+    var addMode = id == 0;
+    var settings = await Settings.GetSetting();
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+    bool isBudgetManagementOn = settings.IsBudgetManagementOn;
+
+    var childViewModel = new ChildViewModel { Id = id, Permission = detailPagePermission };
+
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="CostTypeID" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="CostType"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CostType" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="CostType"></span>
+                </div>
+            </div>
+            <div class="col-sm-7 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="DefaultCost"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="number" class="form-control form-control-sm" asp-for="DefaultCost" readonly />
+                    }
+                    else
+                    {
+                        @(Html.Kendo().NumericTextBox<decimal>().Name("DefaultCost").Value(Model.DefaultCost).HtmlAttributes(new { style = "width: 100%" }))
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        if (isBudgetManagementOn)
+        {
+            <div class="col-sm-12">
+                <div class="form-control-grid">
+                    @await Html.PartialAsync("_BudgetManagements", childViewModel)
+                </div>
+            </div>
+        }
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<div class="cpiContainerPopup"></div>
+<script>
+    gmCostTypePage.editableGrids = [
+            {
+            title: '@Localizer["Budget Managements"]', name: 'budgetManagementsGrid', isDirty: false, filter: { CostTypeID: @id},
+            afterSubmit: gmCostTypePage.updateRecordStamps
+            }
+    ];
+</script>

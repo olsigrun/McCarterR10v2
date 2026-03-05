@@ -1,0 +1,136 @@
+﻿@model TLActionSearchDetailViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<PTOActionResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.TmkId;
+    var screen = ViewData["PageId"];
+
+    var isReadOnly = true;
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+}
+
+    <form cpi-detail-form>
+        <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="false"></vc:detail-page-nav-links>
+        <div class="page-content">
+            <div class="form-row">
+                <div class="col-12">
+                    <div class="form-row">
+                        <div class="col-12 col-md-4">
+                            <div class="form-group float-label">
+                                <label class="required" for="CaseNumber">@caseNumberLabel</label>
+                                <div class="d-flex">
+                                    <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" asp-is-readonly="@isReadOnly" />
+                                    <i cpi-button-link url="@Url.Action("DetailLink", "TmkTrademark", new { id = Model.TmkId })"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="Country"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="Country" readonly />
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="SubCase"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="SubCase" asp-is-readonly="@isReadOnly" />
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="CaseType"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="CaseType" readonly />
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="TrademarkStatus"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="TrademarkStatus" readonly />
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-row">
+                        <div class="col-12">
+                            <div class="form-group float-label">
+                                <label asp-for="TrademarkName"></label>
+                                <input type="text" class="form-control form-control-sm" asp-for="TrademarkName" readonly />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-row">
+                        <div class="col-12">
+                            <div class="form-row">
+                                <div class="col-12 col-md-3">
+                                    <div class="form-group float-label">
+                                        <label asp-for="AppNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="AppNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <div class="form-group float-label">
+                                        <label asp-for="FilDate"></label>
+                                        <input type="text" class="form-control form-control-sm" readonly value="@(Model.FilDate.FormatToDisplay())" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <div class="form-group float-label">
+                                        <label asp-for="TLAppNo"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="TLAppNo" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <div class="form-group float-label">
+                                        <label asp-for="TLFilDate"></label>
+                                        <input type="text" class="form-control form-control-sm" readonly value="@(Model.TLFilDate.FormatToDisplay())" />
+                                    </div>
+                                </div>
+
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="tlActionDetailTab" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" id="tlActionDetailCaseInfoTab" data-toggle="tab" role="tab" aria-controls="tlActionDetailCaseInfoTabContent" aria-selected="true" href="#tlActionDetailCaseInfoTabContent">@Localizer["Actions"] </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="tlActionWeblinksTab" data-toggle="tab" role="tab" aria-controls="tlActionWeblinksTabContent" aria-selected="true" href="#tlActionWeblinksTabContent">@Localizer["Web Links"] </a>
+            </li>
+        </ul>
+
+        <div class="tab-content detail">
+            <div class="tab-pane page-content show active" id="tlActionDetailCaseInfoTabContent" role="tabpanel" aria-labelledby="tlActionDetailCaseInfoTab">
+                 @await Component.InvokeAsync("GridTLAction", new GridOptions { ParentId = Model.TLTmkId, ParentScreen = "TLAct" })
+            </div>
+            <div class="tab-pane page-content" id="tlActionWeblinksTabContent" role="tabpanel" aria-labelledby="tlActionWeblinksTab">
+                 @await Component.InvokeAsync("GridWebLinks", new { parentId = Model.TmkId, module = "Trademark" })
+            </div>
+        </div>
+    </form>
+    @*<form id="tlPublicDataInfo">
+        <input type="hidden" asp-for="TmkId" />
+        <input type="hidden" asp-for="TLTmkId" />
+    </form>*@
+<script>
+    $(document).ready(function () {
+        const webLinksGrid = $("#tlActionWeblinksTabContent .webLinksGrid").data("kendoGrid");
+        webLinksGrid.dataSource.read();
+    });
+    
+</script>

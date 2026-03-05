@@ -1,0 +1,125 @@
+﻿@using R10.Web.Areas.Patent.ViewModels
+@using R10.Web.Areas.Patent.ViewModels.Report
+@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+
+}
+<div  data-url-report="@Url.Action("GetReport", "EmailedReports")">
+    @(Html.Kendo().Grid<RTSEmailedReportViewModel>()
+                                                    .Name("emailedReportsResultGrid")
+                                                    .Columns(columns =>
+                                                    {
+                                                        columns.Bound(p => p.SentDate)
+                                                        .HtmlAttributes(new { @class = "name-field" });
+                                                        columns
+                                                        .Command(command =>
+                                                        {
+                                                            command.Custom("ViewUpdate").Text("View").Click("function(e) {getUpdateReport(e,this)}").IconClass("k-icon fal fa-search");
+                                                        }).ClientHeaderTemplate(Localizer["Numbers & Dates Update"]);
+                                                        columns
+                                                        .Command(command =>
+                                                        {
+                                                            command.Custom("ViewCompare").Text("View").Click("function(e) {getCompareReport(e,this)}").IconClass("k-icon fal fa-search");
+                                                        }).ClientHeaderTemplate(Localizer["Compare Report"]);
+                                                        columns.Bound(p => p.Sender)
+                                                              .HtmlAttributes(new { @class = "name-field" });
+                                                        columns.Bound(p => p.Recipient)
+                                                              .HtmlAttributes(new { @class = "name-field" });
+                                                    })
+                                                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                                                    .Pageable()
+                                                    .Sortable(sort => sort.AllowUnsort(false))
+                                                    .DataSource(dataSource => dataSource
+                                                        .Ajax()
+                                                        .Batch(true)
+                                                        .PageSize(10)
+                                                        .Model(model =>
+                                                        {
+                                                            model.Field(s => s.SentDate).Editable(false);
+                                                            model.Field(s => s.Biblio).Editable(false);
+                                                            model.Field(s => s.Compare).Editable(false);
+                                                            model.Field(s => s.Sender).Editable(false);
+                                                            model.Field(s => s.Recipient).Editable(false);
+                                                        })
+                                                        .Read(read => read.Action("GetEmailedReportResultData", "EmailedReports"))
+                                                        .Events(events =>
+                                                        {
+                                                            events.Error("pageHelper.onGridError");
+                                                        })
+                                                    )
+                                                    .HtmlAttributes(new { @class = "k-grid-border" }).Events(events=>events.DataBound("onDataBound"))
+    )
+</div>
+
+    <script>
+        function getUpdateReport(e, grid) {
+            const dataItem = grid.dataItem($(e.currentTarget).closest("tr"));
+            getRepot(dataItem.Biblio);
+        }
+
+        function getCompareReport(e, grid) {
+            const dataItem = grid.dataItem($(e.currentTarget).closest("tr"));
+            getRepot(dataItem.Compare);
+        }
+        function getRepot(path) {
+            const parent = $("#emailedReportsResultGrid").parent();
+            const url = parent.data("url-report");
+
+            var data = {path:path};
+
+            fetch(url, {
+                method: "POST",
+                headers: {
+                    Accept: "arraybuffer",
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(data)
+            })
+                //if response ok, get response as blob
+                //if not ok, throw response as error
+                .then(response => {
+                    if (!response.ok)
+                        throw response;
+
+                    return response.blob();
+                })
+                .then(data => {
+                    cpiLoadingSpinner.hide();
+                    const a = document.createElement("a");
+                    document.body.appendChild(a);
+                    const blobUrl = window.URL.createObjectURL(data);
+                    a.href = blobUrl;
+                    a.download = path.substring(path.lastIndexOf("\\")+1);
+                    a.click();
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(blobUrl);
+                        document.body.removeChild(a);
+                    }, 0);
+                })
+                .catch(error => {
+                    cpiLoadingSpinner.hide();
+                    if (error.status >= 500)
+                        pageHelper.showErrors("Unhandled error.");
+                    else
+                        error.text().then(errorMessage => {
+                            pageHelper.showErrors(errorMessage);
+                        })
+                });
+        }
+
+        function onDataBound() {
+            document.querySelectorAll('.k-grid-ViewUpdate').forEach(element => {
+                var currentDataItem = $("#emailedReportsResultGrid").data("kendoGrid").dataItem($(element).closest("tr"));
+                if (currentDataItem.Biblio == null) {
+                    $(element).remove();
+                }
+            });
+            document.querySelectorAll('.k-grid-ViewCompare').forEach(element => {
+                var currentDataItem = $("#emailedReportsResultGrid").data("kendoGrid").dataItem($(element).closest("tr"));
+                if (currentDataItem.Compare == null) {
+                    $(element).remove();
+                }
+            });
+        }
+    </script>

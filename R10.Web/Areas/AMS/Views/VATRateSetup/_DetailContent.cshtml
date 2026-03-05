@@ -1,0 +1,143 @@
+﻿@model AMSVATRateSetupViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var id = Model.VATRateId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+    var screen = ViewData["PageId"];
+
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="VATRateId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Country" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CountryWithLink("Country", Localizer["Country"], Localizer["Country Name"],
+                            Model.Country, true, true, validationMessage: Localizer["Country field is required."]
+                            ))
+                        <span asp-validation-for="Country"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8 col-lg-9 col-xl-7">
+                <div class="form-group float-label">
+                    <label for="Country_@(screen)_Name">@Localizer["Country Name"]</label>
+                    <input type="text" class="form-control form-control-sm" id="Country_@(screen)_Name" disabled="disabled" asp-for="CountryName" />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-9">
+                <div class="form-group float-label">
+                    <label asp-for="VATName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="VATName" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="VATName"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-sm-12 col-xl-9">
+                <div class="form-row">
+                    <div class="col-sm-12  col-md-6">
+                        <div class="form-row">
+                            <div class="col-sm-12  col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="LocalVATRate"></label>
+                                    @if (isReadOnly)
+                                    {
+                                        <input type="number" class="form-control form-control-sm" asp-for="LocalVATRate" readonly />
+                                    }
+                                    else
+                                    {
+                                        @(Html.Kendo().NumericTextBox<decimal>().Name("LocalVATRate").Value(Model.LocalVATRate).HtmlAttributes(new { style = "width: 100%" }))
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-sm-12 mt-2 pt-1 ml-1">
+                                <div class="form-group float-label">
+                                    <div class=" custom-control custom-checkbox">
+                                        <input asp-for="LocalVATonPTOFee" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                                        <label asp-for="LocalVATonPTOFee" class="custom-control-label">
+                                        </label>
+                                    </div>
+                                    <span asp-validation-for="LocalVATonPTOFee"></span>
+                                </div>
+                            </div>
+                            <div class="col-sm-12 mt-1 pt-1 ml-1">
+                                <div class="form-group float-label">
+                                    <div class=" custom-control custom-checkbox">
+                                        <input asp-for="LocalVATonServiceFee" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                                        <label asp-for="LocalVATonServiceFee" class="custom-control-label">
+                                        </label>
+                                    </div>
+                                    <span asp-validation-for="LocalVATonServiceFee"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-12  col-md-6">
+                        <div class="form-row">
+                            <div class="col-sm-12  col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="ForeignVATRate"></label>
+                                    @if (isReadOnly)
+                                    {
+                                        <input type="number" class="form-control form-control-sm" asp-for="ForeignVATRate" readonly />
+                                    }
+                                    else
+                                    {
+                                        @(Html.Kendo().NumericTextBox<decimal>().Name("ForeignVATRate").Value(Model.ForeignVATRate).HtmlAttributes(new { style = "width: 100%" }))
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-sm-12 mt-2 pt-1 ml-1">
+                                <div class="form-group float-label">
+                                    <div class=" custom-control custom-checkbox">
+                                        <input asp-for="ForeignVATonPTOFee" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                                        <label asp-for="ForeignVATonPTOFee" class="custom-control-label">
+                                        </label>
+                                    </div>
+                                    <span asp-validation-for="ForeignVATonPTOFee"></span>
+                                </div>
+                            </div>
+                            <div class="col-sm-12 mt-1 pt-1 ml-1">
+                                <div class="form-group float-label">
+                                    <div class=" custom-control custom-checkbox">
+                                        <input asp-for="ForeignVATonServiceFee" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                                        <label asp-for="ForeignVATonServiceFee" class="custom-control-label">
+                                        </label>
+                                    </div>
+                                    <span asp-validation-for="ForeignVATonServiceFee"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>

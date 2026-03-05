@@ -1,0 +1,170 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter ?? ""] : Localizer[settings.LabelCaseNumber ?? ""];
+    var detailPagePermission = Model.Permission ?? (DetailPagePermission)ViewData["PagePermission"];
+    
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var idParam = $"{{parentId: {Model.Id}}}";
+    
+    var pageName = ViewBag.ActivePage;
+    var id = Model.Id;
+    bool addMode = id == 0;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var applicationLinkUrl = Url.Action("DetailLink", "CountryApplication", new
+    {
+        id = "actualValue"
+    });
+    var relatedCountryTemplate = $"<i class='pr-1 far fa-search-plus text-muted countryLink' data-url='{applicationLinkUrl}' style='cursor:pointer'></i><span>#=kendo.htmlEncode(Country)#</span>";
+}
+
+<script>
+    function isTerminalDisclaimerGridColumnEditable(data) {
+        var readOnly = data.ReadOnly === undefined ? false : data.ReadOnly;
+        let editable = !readOnly; 
+        editable = editable && !data.TerminalDisclaimerAppId > 0;
+        return editable;
+    }
+
+
+    function terminalDisclaimerGridDataBound(e) {
+
+        var dataItems = e.sender.dataSource.view();
+        for (var j = 0; j < dataItems.length; j++) {
+            var row = e.sender.tbody.find("[data-uid='" + dataItems[j].uid + "']");
+
+            var activeSwitchCell = row.children("td.status-field");
+            if (activeSwitchCell) {
+                if (dataItems[j].get("id") < 1) {
+                    activeSwitchCell.removeClass("inactive");
+                }
+                else if (!dataItems[j].get("ActiveSwitch")) {
+                    activeSwitchCell.addClass("inactive");
+                }
+            }
+        }
+    }
+</script>
+@(
+Html.Kendo().Grid<TerminalDisclaimerViewModel>()
+          .Name("terminalDisclaimersGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(r => r.RelatedCaseNumber).Width(300).Title(caseNumberLabel)
+               .EditorTemplateName("ComboBox")
+                        .EditorViewData(new
+                        {
+                            dataValueField = "CaseNumber",
+                            action = "GetTerminalDisclaimerList",
+                            controller = "PatTerminalDisclaimer",
+                            headerTemplate = ComboBoxHelper.GetHeaderTemplate(new Dictionary<string, int>() { { caseNumberLabel, 250 }, { Localizer["Country/SCase"], 150 } }),
+                            template = ComboBoxHelper.GetItemTemplate(new Dictionary<string, int>() { { "CaseNumber", 250 }, { "CountrySCase",150 } }),
+                            area = "Patent",
+                            enablePaging = enableComboPaging,
+                            valueMapper = "patCountryAppPage.caseNumberDetailValueMapper",
+                            onSelect = "patCountryAppPage.onChange_TerminalDisclaimer",
+                            name = "RelatedCaseNumber",
+                            readData = "patCountryAppPage.getFamilyReferenceParam",
+                            listWidth = 400
+                        });
+              columns.Bound(r => r.Country)
+              .EditorTemplateName("ComboBox")
+                    .EditorViewData(new
+                    {
+                        action = "GetCountryList",
+                        controller = "Country",
+                        area = "Patent",
+                        property = "Country",
+                        dataValueField = "Country",
+                        serverFiltering = false,
+                        headerTemplate = ComboBoxHelper.GetHeaderTemplate(@Localizer["Country"], @Localizer["Country Name"]),
+                        template = ComboBoxHelper.GetItemTemplate("Country", "CountryName"),
+                    })
+              .Editable($"function(data) {{return isTerminalDisclaimerGridColumnEditable(data);}}")
+              .ClientTemplate(relatedCountryTemplate).Width(150).HtmlAttributes(new { @class = "country-field" });
+              columns.Bound(r => r.SubCase).Width(180).HtmlAttributes(new { @class = "subCase-field" });
+              columns.Bound(r => r.CaseType).Width(180).HtmlAttributes(new { @class = "caseType-field" });
+              columns.Bound(r => r.PatNumber).Editable($"function(data) {{return isTerminalDisclaimerGridColumnEditable(data);}}").Width(200).HtmlAttributes(new { @class = "patNumber-field" });
+              columns.Bound(a => a.ExpDate)
+                                       .EditorTemplateName("Date")
+                                       .ClientTemplate("#= (ExpDate == null) ? '' : kendo.toString(ExpDate,'dd-MMM-yyyy')#")
+                                    .Editable($"function(data) {{return isTerminalDisclaimerGridColumnEditable(data);}}").Width(200).HtmlAttributes(new { @class = "expDate-field" });
+              columns.Bound(r => r.ApplicationStatus)
+                            .EditorTemplateName("ComboBox")
+                                  .EditorViewData(new
+                                  {
+                                      action = "GetApplicationStatusList",
+                                      controller = "ApplicationStatus",
+                                      area = "Patent",
+                                      property = "ApplicationStatus",
+                                      dataValueField = "ApplicationStatus",
+                                      serverFiltering = false,
+                                      headerTemplate = ComboBoxHelper.GetHeaderTemplate(@Localizer["Status"], @Localizer["Description"]),
+                                      template = ComboBoxHelper.GetItemTemplate("ApplicationStatus", "Description"),
+                                  })
+                            .Editable($"function(data) {{return isTerminalDisclaimerGridColumnEditable(data);}}")
+                            .Width(150).HtmlAttributes(new { @class = "status-field" });
+              columns.Command(command =>
+              {
+                  if (detailPagePermission.CanDeleteRecord)
+                      command.Custom("Delete")
+                              .Click("function(e) {" + pageName + ".deleteTerminalDisclaimerRow(e,this)}")
+                              .IconClass("k-icon fal fa-trash-alt")
+                              .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                              .HtmlAttributes(new { @class = "grid-action" });
+
+              }).Width(10);
+          })
+
+          .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+          .ToolBar(toolbar =>
+          {
+              //HIDE ADD BUTTON IF PARENT IS READONLY
+              if (detailPagePermission.CanEditRecord && detailPagePermission.CanAddRecord & !addMode)
+              {
+                  toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+              }
+              if (detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+              {
+                  toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                  toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+              }
+
+          })
+           .Editable(editable => editable.Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                                .Mode(GridEditMode.InCell).
+                                ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+          .Sortable(sort => sort.AllowUnsort(false))
+          .Pageable(page => page.Responsive(false))
+          .AutoBind(false)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .Batch(true)
+              .PageSize(settings.SubFormPageSize)
+              .ServerOperation(false)
+              .Model(model =>
+              {
+                  model.Id(r => r.TerminalDisclaimerId);
+                  model.Field(r => r.RelatedCaseNumber).Editable(fullModify);
+                 // model.Field(r => r.Country).Editable(false);
+                  model.Field(r => r.SubCase).Editable(false);
+                  model.Field(r => r.CaseType).Editable(false);
+                  //model.Field(r => r.PatNumber).Editable(false);
+                  //model.Field(r => r.ExpDate).Editable(false);
+              })
+              .Read(create => create.Action("TerminalDisclaimersRead", "PatTerminalDisclaimer").Data(@idParam))
+              .Update(update => update.Action("TerminalDisclaimersUpdate", "PatTerminalDisclaimer"))
+              .Destroy(destroy => destroy.Action("TerminalDisclaimerDelete", "PatTerminalDisclaimer"))
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+              })
+          )
+          .Events(events => events.DataBound("terminalDisclaimerGridDataBound"))
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+          )

@@ -1,0 +1,97 @@
+﻿@model DMSValuationMatrixCopyViewModel
+@inject ISystemSettings<DMSSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+}
+
+<div class="modal fade" id="dmsValuationMatrixCopyDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="EditCopied">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Copy Valuation Matrix"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+
+                        <input type="hidden" asp-for="CopyValId" />
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="CopyCategory"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CopyCategory" />
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="CopyRatingSystem"></label>
+                                    @(Html.Kendo().DropDownList()
+                                        .Name("CopyRatingSystem")
+                                        .DataTextField("Text")
+                                        .DataValueField("Value")
+                                        .Value(Model.CopyRatingSystem)
+                                        .AutoBind(true)
+                                        .DataSource(source =>
+                                        {
+                                            source.Read(read =>
+                                            {
+                                                read.Action("GetRatingSystemData", "ValuationMatrix", new { Area = "DMS", dataType = "table" });
+                                            })
+                                                .ServerFiltering(true);
+                                        })
+                                        .HtmlAttributes(new { style = "width: 100%" })
+                                    )
+                                    <span asp-validation-for="CopyRatingSystem"></span>
+                                </div>
+                            </div>                            
+                        </div>
+
+                        <div class="data-to-copy">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Data to Copy:"]</h5>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyRating">
+                                        <label class="k-checkbox-label" asp-for="CopyRating"></label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<style>
+    .case-info-settings-fields {
+        font-size: .8rem;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        dmsValuationMatrixPage.showCopyScreen();
+    });
+</script>
+
+
+
+
+
+
+
+

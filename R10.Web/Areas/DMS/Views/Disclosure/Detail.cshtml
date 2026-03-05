@@ -1,0 +1,69 @@
+﻿@using Microsoft.AspNetCore.Mvc.Localization;
+@using R9.Web.Extensions;
+@inject IStringLocalizer<SharedResource> Localizer
+@model DisclosureDetailViewModel
+
+@{
+    var requestContext = Context.Request;
+    if (requestContext.IsAjax())
+    {
+        Layout = null;
+    }
+
+    var fromMenu = ViewBag.FromMenu != null && (bool)ViewBag.FromMenu;
+    if (fromMenu)
+    {
+        Layout = "~/Views/Shared/_Layout.cshtml";
+    }
+
+    ViewBag.Title = "Disclosure Detail";
+    ViewBag.DetailUrl = Url.Action("Detail", "Disclosure", new { id = "recId" }).ToLower();
+    ViewBag.SearchUrl = Url.Action("Search", "Disclosure").ToLower();
+    var fromSearch = ViewBag.FromSearch != null && (bool)ViewBag.FromSearch;
+    var mainContainer = "disclosureDetailsView";
+    var navContainer = "disclosureDetailNavigator";
+}
+<div id="@mainContainer">
+    <script>
+        var detailUrl = '@ViewBag.DetailUrl';
+        var searchUrl = '@ViewBag.SearchUrl';
+        var title = '@ViewBag.Title';
+        var recordId =  @Model.DMSId;
+        var fromMenu = '@ViewBag.FromMenu';        
+
+        $(document).ready(function () {
+            var params = {
+                detailUrl: detailUrl,
+                searchUrl: searchUrl,
+                title: title,
+                recordId: recordId,
+                mainDetailContainer: '@mainContainer',
+                recordNavigatorContainer: '@navContainer',
+                activePage: disclosurePage,
+                singleRecord: @(ViewBag.SingleRecord !=null && (bool)ViewBag.SingleRecord ? "true":"false")
+            };
+
+            if (fromMenu) {
+                page.initializeSearchPage(searchUrl, "Disclosure Search", "disclosureSearchForm");
+            }
+
+            page.initializeDetailPage(params);
+
+        });
+    </script>
+    <div id="disclosureInfo" class="cpiDataContainer">
+        @await Html.PartialAsync("_DetailContent", Model)     
+    </div>
+    <div class="cpiContainerPopup"></div>
+
+    @if (Model.DMSId > 0)
+    {
+        <div id="@navContainer" class="mt-md-3">
+            @await Html.PartialAsync("_RecordNavigator")
+        </div>
+    }
+
+
+</div>
+
+

@@ -1,0 +1,94 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<PTOActionMappingResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var permission = Model.PagePermission;
+    var gridName = $"{Model.PageId}-Grid";
+
+    //var url = "PLActionMapLink/FormExtract/data?data=#: FormExtractLink#";
+    var url = Url.Action("PLActionMapLink", "FormExtract", new { Area = "Shared", data = "#:FormExtractLink#" });
+    if (url.StartsWith("/"))
+    {
+        url = url.Substring(1);
+    }
+    var pos = url.IndexOf("/");
+    if (pos > -1)
+    {
+        url = url.Substring(pos);
+    }
+
+    //var linkTemplate = $"<a href='{url}' class='details-link'>#: FormExtractLink #</a>";
+
+    //var linkTemplate = $"<a href='{url}' class='k-button' role='button'><i class='fal fa-cloud-download pr-1'></i></a>";
+
+    var linkTemplate = $"<a href=\"javascript: formExtractIFW.redirectToFormExtract('{url}')\" class='k-button' role='button'><i class='fal fa-cloud-download pr-1'></i></a>";
+}
+
+<script>
+   
+</script>
+
+@(Html.Kendo().Grid<RTSMapActionDueSource>()
+                .Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.MapCountry).Width(150);
+                    columns.Bound(m => m.MapSearchAction);
+                    columns.Bound(m => m.FormExtractLink).ClientTemplate("# if (FormExtractLink == '' || FormExtractLink == null){} else { #" + linkTemplate + "# }#").Title(Localizer["Forms Extraction?"]);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate("","",Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Events(events =>
+                {
+                    events.Change("function(e) {ptoMappingPage.onSourceRowSelect(this);}");
+                    events.DataBound("ptoMappingPage.onSourceRowDataBound");
+                })
+                .Excel(excel => excel.FileName("ActionMapping.xlsx").AllPages(true))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("ptoMappingPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("ptoMappingPage.searchResultGridRequestEnd"))
+                    //.PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .PageSize(Model.GridPageSize)
+                    .Read(read => read.Action("PageRead", "PTOActionMapping")
+                    .Data("ptoMappingPage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.MapSourceId))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+
+    <div id="detailForm" class="pto-mapping d-none"
+         data-error-message="@Localizer["An error occurred. No updates were made."]"
+         data-save-message="@Localizer["Record has been saved successfully." ]"
+         data-dirty-message="@Localizer["Please save or cancel your pending changes first."]"
+         data-delete-title="@Localizer["Confirm Delete"]"
+         data-entry-screen-url="@Url.Action("GetEntryScreen")"
+         data-cancel-title="@Localizer["Confirm Cancel Changes"]"
+         data-cancel-message="@Localizer["Changes will not be saved. Do you want to continue?"]">
+
+        <input type="hidden" id="ptoMappingSearchAction" />
+        <input type="hidden" id="ptoMappingCountry" />
+        <input type="hidden" id="mapSourceId" />
+        <input type="hidden" id="ptoMappingActionType" />
+
+        <div id="pto-mapping-grids">
+        </div>
+    </div>
+
+<script>
+    ptoMappingPage.initialize('@gridName')
+</script>
+<style>
+    #@gridName tr:hover {
+        cursor:pointer;
+    }
+    #@(gridName) tr.k-state-selected {
+        background-color: var(--grid-hover) !important;
+    }
+</style>

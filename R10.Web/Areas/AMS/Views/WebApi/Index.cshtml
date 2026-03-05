@@ -1,0 +1,24 @@
+﻿@using System.Net.Http.Headers
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@{
+    ViewBag.Title = SharedLocalizer["AMS REST API"];
+    ViewBag.SampleCalls = new Dictionary<string, List<string>> {
+        { 
+            SharedLocalizer["Retrieves portfolio data within a date range. The start and end dates refer to the annuity due date of the record."].ToString(), 
+            new List<string>() { 
+                "GET api/ams/annuities/?cpiCode={cpiCode}&startDate={startDate}&endDate={endDate}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/ams/annuities/?cpiCode=DEMO&startdate=2020-01-01&endDate=2020-12-31"
+            }
+        },
+        { 
+            SharedLocalizer["Retrieves all portfolio data by CPI annuity code."].ToString(), 
+            new List<string>() {
+                "GET api/ams/annuities/?cpiCode={cpiCode}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/ams/annuities/?cpiCode=DEMO"
+            }
+        }
+    };
+    ViewBag.SchemaName = "GetAnnuitiesDueDataResponse.xsd";
+}
+
+@await Html.PartialAsync("_RestApi")

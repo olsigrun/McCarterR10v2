@@ -1,0 +1,134 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var exportToExcelTemplate = Model.ExportToExcelButton(Localizer["Export to Excel"]);
+    var chartTemplate = $"<a class='k-button nav-chart d-none' href='\\#'><i class='far fa-chart-scatter pr-2'></i>{Localizer["Chart"]}</a>";
+    var patstatTemplate = $"<a class='k-button patstat-help' href='\\#'><span title='{Localizer["Open PATSTAT link"]}'><i class='fal fa-question-circle pr-2'></i>{Localizer["EPO PATSTAT"]}</span></a>";
+    var toolbar = $"<nav class='nav nav-left' style='padding-left: 12px;'>{patstatTemplate}{exportToExcelTemplate}{chartTemplate}</nav>";
+    var grid = $"{Model.PageId}-Grid";
+}
+
+@(Html.Kendo().Grid<RTSPFSStatisticsSearchOutput>
+    ()
+    .Name(grid)
+    .Columns(columns =>
+    {
+        columns.Bound(m => m.Company).Hidden(true);
+        columns.Bound(m => m.IPC).Hidden(true);
+        columns.Bound(m => m.Country).Width(150);
+        columns.Bound(m => m.CountryName);
+        //  columns.Bound(m => m.Applicant).Hidden(true);
+        columns.Bound(m => m.Year).Width(100);
+        columns.Bound(m => m.Count).Format("{0:n0}")
+               .HtmlAttributes(new { style = "text-align:right;" })
+               .HeaderHtmlAttributes(new { style = "text-align:right;" });
+        columns.Bound(m => m.WorldDataCount).Format("{0:n0}")
+                     .HtmlAttributes(new { style = "text-align:right;" })
+                     .HeaderHtmlAttributes(new { style = "text-align:right;" }).Width(180);
+        columns.Bound(m => m.YourDataCount).Format("{0:n0}")
+                           .HtmlAttributes(new { style = "text-align:right;" })
+                           .HeaderHtmlAttributes(new { style = "text-align:right;" }).Width(180);
+    })
+    .ToolBar(tools => tools.ClientTemplate(toolbar))
+    .AutoBind(false)
+    .Excel(excel => excel.FileName("List.xlsx").AllPages(true))
+    .Events(events=> events.DataBound("pdtStatistics.onGridDataBound"))
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error("pdtStatistics.searchResultGridError"))
+        .Events(events => events.RequestEnd("pdtStatistics.searchResultGridRequestEnd"))
+        .ServerOperation(false)
+        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+        .Read(read => read.Action("PageRead", "PDTStatistics")
+            .Data("pdtStatistics.gridMainSearchFilters"))
+            .Sort(sort => sort.Add(d => d.Country))
+      )
+      .HtmlAttributes(new { @class = "kendo-Grid" }))
+
+<div class="result-chart d-none">
+    <div class="d-flex justify-content-end">
+        <nav class='nav nav-right pr-3'>
+            <a class='nav-grid' href='#'><i class="fal fa-th pr-2"></i>@Localizer["List"]</a>
+        </nav>
+    </div>
+    <div class="chart-section">
+        <div class="d-flex justify-content-between">
+            <div class="ml-3" id="viz"></div>
+            <div id="viz-legend">
+            </div>
+            <div class="viz-params mt-5 mr-2">
+                <h5 class="mb-3 viz-params-head" style="font-size: .8rem">@Localizer["Chart Parameters"]</h5>
+                <form id="viz-params-form">
+                    <div class="viz-params-detail">
+                    </div>
+                    <div class="d-flex justify-content-center py-3">
+                        <button class="btn btn-primary" type="submit"><span class="far fa-chart-scatter pr-2"></span> @Localizer["Draw"]</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="ml-1" id="viz-legend-b">
+        </div>
+    </div>
+@*<script src="https://d3js.org/d3.v5.min.js"></script>*@
+<script src="~/dist/js/d3.v5.min.js" asp-append-version="true"></script>
+<style>
+    .chart-section {
+        border-top: 1px solid var(--bg-sidebar);
+    }
+    .result-chart nav a {
+        color: var(--link-text);
+        font-size: .9rem;
+        background-color: white;
+    }
+
+    /*.bar {
+        fill: var(--badge-info);
+    }*/
+
+        .bar:hover, .dot:hover {
+            fill: var(--grid-hover);
+        }
+
+    svg text.label {
+        fill: white;
+        /*font-size:.3rem;*/
+        /*font-weight: 400;*/
+        text-anchor: middle;
+    }
+
+    .axis-grid line {
+        stroke: #def;
+    }
+
+    .viz-options {
+        padding: .5rem;
+        width:200px;
+    }
+
+        .viz-options label {
+            font-size: .6rem;
+        }
+        .viz-options p {
+            font-size: .8rem;
+        }
+    
+
+    .viz-params {
+        border: 1px solid var(--bg-sidebar);
+        border-top: none;
+    }
+
+    .viz-params-head {
+        color: #fff;
+        background-color: var(--btn-primary);
+        padding: .5rem;
+    }
+   
+</style>

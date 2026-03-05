@@ -1,0 +1,26 @@
+﻿@model List<RTSPFSTitleUpdHistoryDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchTitleUpdHistoryGrid")
+                .Columns(columns =>
+                {
+                    columns.Bound(t => t.UndoFlag).ClientTemplate("<input type='checkbox' #= UndoFlag ? checked= 'checked' : '' # disabled='disabled'>");
+                    columns.Bound(t => t.BatchId);
+                    columns.Bound(t => t.Title);
+                    columns.Bound(t => t.UserId);
+                    columns.Bound(t => t.LastUpdate).Format("{0:dd-MMM-yyyy}");
+
+                })
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                .Ajax()
+                .Batch(true)
+                .ServerOperation(false)
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

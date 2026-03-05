@@ -1,0 +1,89 @@
+﻿@model PatIREuroExchangeRate
+@inject IStringLocalizer<SharedResource> Localizer
+@inject IAuthorizationService AuthService
+@{
+    var id = Model.ExchangeId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var canAccessAuxiliary = (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessAuxiliary)).Succeeded;
+    var childViewModel = new ChildViewModel { Id = id, Permission = detailPagePermission };
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="ExchangeId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                        <label asp-for="CurrencyType"></label>
+                        @if (isReadOnly)
+                        {
+                            <div class="d-flex">
+                                <input type="text" class="form-control form-control-sm" asp-for="CurrencyType" disabled />
+                                @if (canAccessAuxiliary)
+                                {
+                                    <i cpi-button-link url="@Url.Action("DetailLink", "CurrencyType", new { area = "shared", id = Model.CurrencyType })"></i>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CurrencyWithLink("CurrencyType", Localizer["Currency Type"], Localizer["Description"], Model.CurrencyType, false, false))
+                        }
+                    </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="DefaultExchangeRate"></label>
+                    <input type="number" class="form-control form-control-sm" asp-for="DefaultExchangeRate" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="DefaultExchangeRate"></span>
+                </div>
+            </div>
+            <div class="col col-sm-3 col-md-3 col-lg-3 col-xl-3">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="UseDefault" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="UseDefault" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="UseDefault"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="col-sm-12">
+             <div class="form-control-grid">
+                 @await Html.PartialAsync("_YearlyExchangeRate", childViewModel)
+             </div>
+        </div>
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<script>
+    patIREuroExchangeRatePage.editableGrids = [
+            {
+            title: '@Localizer["Yearly Rates"]', name: 'yearlyExchangeRateGrid', isDirty: false, filter: { ExchangeId: @id},
+            afterSubmit: patIREuroExchangeRatePage.updateRecordStamps
+            }
+    ];
+</script>

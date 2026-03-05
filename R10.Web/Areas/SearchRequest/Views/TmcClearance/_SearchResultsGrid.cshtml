@@ -1,0 +1,61 @@
+﻿@model PageViewModel
+@inject ISystemSettings<TmcSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+
+    var detailsLinkTemplate = Model.DetailsLinkTemplate(Url.Action("Detail", "TmcClearance", new { id = "#: TmcId#", fromSearch = true }), "CaseNumber");
+
+    // override export to excel with Templater (so image can be exported properly; Kendo grid can't export images as of 16-mar-2020)
+    var toolbarTemplate = Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-templater");
+}
+
+
+@(Html.Kendo().Grid<TmcClearanceSearchResultViewModel>
+                ()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(t => t.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(t => t.TrademarkTagline).Width(250).ClientTemplate("<div class='col' style='padding-right: 0; padding-left: 0;'><div class='tmkTaglineSearchResult-collapsible'>#: TrademarkTagline#</div></div>");
+                    columns.Bound(t => t.Requestor);
+                    columns.Bound(t => t.DateRequested).Format("{0:dd-MMM-yyyy}");
+                    columns.Bound(t => t.ClientCode);
+                    columns.Bound(t => t.ClearanceStatus);
+                    columns.Bound(t => t.ClearanceStatusDate).Format("{0:dd-MMM-yyyy}");
+                    columns.Bound(t => t.CreatedBy).Hidden();
+                    columns.Bound(t => t.UpdatedBy).Hidden();
+                    columns.Bound(t => t.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(t => t.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                //.ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(true).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .ColumnMenu()
+                //.Excel(excel => excel.FileName("List.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Trademark")))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("tmcClearancePage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("tmcClearancePage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "TmcClearance")
+                    .Data("tmcClearancePage.gridMainSearchFilters"))
+                    .Sort(sort => sort.Add(d => d.DateRequested).Descending())
+                )
+                .Events(events =>
+                {
+                    events.DataBound("tmcClearancePage.searchResultDataBound");
+                })
+                .HtmlAttributes(new { @class = $"kendo-Grid {(settings.ShowSearchButtonInMainScreens ? "no-refine-search" : "")}" })
+)
+
+
+<script>
+    $(document).ready(function () {
+        tmcClearancePage.initExportToExcel("@Url.Action("ExportToExcel", "TmcClearance")");
+    });
+</script>

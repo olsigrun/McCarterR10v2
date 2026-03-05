@@ -1,0 +1,120 @@
+﻿@model TLUpdatePageViewModel
+@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    string formId = $"{Model.PageId}-RefineSearch";
+    string gridId = $"{Model.PageId}-Grid";
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+}
+<ul class="nav nav-tabs refine-search nav-tabs-vertical" role="tablist">
+    <li class="nav-item">
+        <a id="actionsUpdateSearchMainTab" href="#actionsUpdateSearchMainTabContent" class="nav-link active" data-toggle="tab" role="tab"
+           aria-controls="actionsUpdateSearchMainTabContent" title="@Localizer["Main"]">@Localizer["Main"]</a>
+    </li>
+</ul>
+<div class="accordion-content show">
+    <div class="tab-pane show form-sidebar active" id="actionsUpdateSearchMainTabContent" aria-labelledby="actionsUpdateSearchMainTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="LastUpdateFrom">@Localizer["Download Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastWebUpdateFrom") { Screen = Model.PageId })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="LastUpdateTo">@Localizer["Download Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastWebUpdateTo") { Screen = Model.PageId })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label>@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new
+               {
+                   name = "TMSCaseNumber",
+                   controller = "TLUpdateLookup",
+                   action = "GetActionPicklist",
+                   enablePaging = enableComboPaging,
+                   pagingSize = comboPagingSize,
+                   valueMapper = "tmkPTOUpdateMainPage.actionCaseNumberValueMapper",
+                   screen = Model.PageId
+               })
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label>@Localizer["Country"]</label>
+@*                     @await Component.InvokeAsync("ComboBox", new
+               {
+                   name = "TMSCountry",
+                   controller = "TLUpdateLookup",
+                   action = "GetActionPicklist",
+                   screen = Model.PageId
+               }) *@
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("TMSCountry_Action", countryLabel, countryNameLabel, "TLUpdateLookup", action: "GetActionCountryList"))
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label>@clientLabel</label>
+                   @*  @await Component.InvokeAsync("ComboBox", new
+               {
+                   controller = "TLUpdateLookup",
+                   action = "GetActionClientList",
+                   name = "Client",
+                   textProperty = "Value",
+                   listWidth = 500,
+                   headerTemplate = ComboBoxHelper.GetHeaderTemplate(clientLabel, clientNameLabel),
+                   itemTemplate = ComboBoxHelper.GetItemTemplate("Value", "Text"),
+                   enablePaging = enableComboPaging,
+                   pagingSize = comboPagingSize,
+                   valueMapper = "tmkPTOUpdateMainPage.actionClientValueMapper",
+                   screen = Model.PageId
+               }) *@
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("Client_Action", clientLabel, clientNameLabel, "TLUpdateLookup", action:"GetActionClientList"))
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label>@Localizer["Action Type"]</label>
+                    @await Component.InvokeAsync("ComboBox", new
+               {
+                   name = "ActionType",
+                   controller = "TLUpdateLookup",
+                   action = "GetActionPicklist",
+                   screen = Model.PageId
+               })
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+<script>
+    var gridPageSize = @Model.GridPageSize;
+
+    $(document).ready(function () {
+        tmkPTOUpdateActionPage.initializeSearchPage({
+            container: "#@Model.PageId",
+            url: "@Context.Request.PathBase@Context.Request.Path",
+            title: "",
+            grid: "#@gridId",
+            form: "#@formId",
+            gridPageSize: gridPageSize,
+            refineSearchContainer: "#@formId"
+        });
+    });
+</script>
+

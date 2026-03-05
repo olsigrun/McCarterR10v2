@@ -1,0 +1,165 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    //var invIdParam = $"{{invId: {Model.Id}}}";
+    var permission = Model.Permission;
+    var detailPagePermission = Model.Permission ?? (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool addMode = Model.Id == 0;
+
+    var invIdParam = $"{{invId: {ViewBag.InvId}}}";
+    bool isUsingProductSalesOn = settings.IsInventorRemunerationUsingProductSalesOn;
+
+    var exchangeRateLinkUrl = Url.Action("DetailLinkCT", "EuroExchangeRate", new
+    {
+        Area = "Patent",
+        currencyType = "actualValue"
+    });
+    var currencyTemplate = $"<span class='pr-3'>#=CurrencyType? kendo.htmlEncode(CurrencyType) : ''#</span><i class='btn-link exchangeRateLink #=MissingExchangeRate ? 'fas fa-search-plus text-danger' : 'fal fa-search-plus'# #=MissingCurrencyType ? 'd-none' : ''#' data-url='{exchangeRateLinkUrl}' title='{Localizer["Open Euro Exchange Rate Screen"]}'></i>";
+    var revenueTemplate = $"<span class='pr-3'>#=Revenue? kendo.htmlEncode(Revenue) : ''#</span><i class='btn-link revenueRefreshLink fal fa-sync #=UseOverrideRevenue ? '' : 'd-none'#' title='{Localizer["Change Revenue to Calculate Amount"]}'></i>";
+
+    var toolbarTemplate = $"<div class='row'><nav class='nav nav-left col-6' style='padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px'>&nbsp&nbsp&nbsp&nbsp&nbsp";
+    toolbarTemplate += permission.CanEditRecord && !addMode ? $"<a class='k-button k-button-icontext k-grid-add grid-action' href='\\#'><span class='k-icon fal fa-plus'></span>{Localizer["Add"]}</a>":"";
+    toolbarTemplate += detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly ? $"<a class='k-button k-button-icontext k-grid-Save d-none' href='\\#'><span class='k-icon fal fa-save'></span>{Localizer["Save"]}</a><a class='k-button k-button-icontext k-grid-Cancel d-none' href='\\#'><span class='k-icon fal fa-times'></span>{Localizer["Cancel"]}</a></nav>":"";
+    toolbarTemplate += detailPagePermission.CanEditRecord && !addMode  ? $"<nav class='nav nav-right col-6' " :$"<nav class='nav nav-right col-12' ";
+    toolbarTemplate += $"style='padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px'><a class='k-button k-button-icontext k-grid-excel no-results-hide' href='\\#'><i class='fal fa-file-excel pr-2'></i>{Localizer["Export to Excel"]}</a>&nbsp&nbsp&nbsp&nbsp&nbsp</nav></div>";
+}
+    
+<div class="row">
+    <div class="col-md-12" id="yearlyAwardsContainer" 
+    data-url-stage="@Url.Action("CheckStage","PatInventorFRRemuneration")"
+    data-url-export-stage-excel="@Url.Action("ExportStageToExcel","PatInventorFRRemuneration")"
+    >
+@(Html.Kendo().Grid<InventionInventorFRRemunerationProductSaleInfoViewModel>()
+            .Name("inventionInventorFRRemunerationProductSalesInfoGrid")
+            .Columns(columns =>
+            {
+                    columns.Bound(p => p.Year).EditorTemplateName("TextBox").HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                    columns.Bound(r => r.Product).ClientTemplate("#=Product? kendo.htmlEncode(Product) : ''#")
+                          .EditorTemplateName("ComboBox").Width(200)
+                            .EditorViewData(new { action = "GetProductListForIRProductSale", controller = "Product", area = "Shared", dataValueField = "Product", readData=invIdParam , limitToList = false, valuePrimitive = true })
+                            .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                    columns.Bound(r => r.Country).ClientTemplate("#=Country? kendo.htmlEncode(Country) : ''#")
+                          .EditorTemplateName("ComboBox").Width(100)
+                            .EditorViewData(new { action = "GetCountryList", controller = "PatInventorFRRemuneration", area = "Patent", dataValueField = "Country", readData=invIdParam, limitToList = false, valuePrimitive = true })
+                            .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                    columns.Bound(p => p.InventionValue).HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null).ClientTemplate("#=InventionValue? kendo.htmlEncode(InventionValue) : ''##=InventionValue? '%' : ''#");
+                    columns.Bound(p => p.LicenseFactor).HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null).ClientTemplate("#=LicenseFactor? kendo.htmlEncode(LicenseFactor) : ''##=LicenseFactor? '%' : ''#");
+                    if(!isUsingProductSalesOn){
+                        columns.Bound(p => p.UnitPrice).EditorTemplateName("TextBox").HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                        columns.Bound(p => p.Quantity).EditorTemplateName("TextBox").HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                    }
+                    columns.Bound(ps => ps.CurrencyType)
+                            .ClientTemplate(currencyTemplate)
+                            .EditorTemplateName("ComboBox")
+                            .EditorViewData(new
+                            {
+                                action = "GetCurrencyTypeList",
+                                controller = "CurrencyType",
+                                area = "Shared",
+                                dataValueField = "CurrencyType",
+                                property = "CurrencyType",
+                                limitToList = false,
+                                valuePrimitive = true,
+                                template = "<div class='row combobox-item'><div class='col-sm-2'><span class='k-state-default'>#: data.CurrencyType !=null ? data.CurrencyType : ' ' #</span></div><div class='col-sm-5'><span style='white-space: pre-wrap !important;'>#: data.Description !=null ? data.Description : ' ' #</span></div></div>",
+                                headerTemplate = $"<div class='row combobox-header'><div class='col-sm-2'><span style='white-space: pre-wrap !important;'>{Localizer["Currency Type"]}</span></div><div class='col-sm-5' ><span>{Localizer["Description"]}</span></div></div>",
+                            })
+                            .Title(Localizer["Currency Type"].ToString())
+                            .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                    columns.Bound(p => p.Revenue)
+                        .ClientTemplate(revenueTemplate)
+                        .EditorTemplateName("TextBox").HtmlAttributes(new { @class = "name-field" })
+                        .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null)
+                        .HtmlAttributes(fullModify ? new { @class = "data-Revenue editable-cell" } : new { @class = "data-Revenue" })
+                        ;
+                    columns.Command(command =>
+                          {
+                              command.Custom("Stage")
+                            .Click("function(e) {patInventionFRRemunerationPage.showStage(e,this)}")
+                            .IconClass("k-icon fal fa-search-plus")
+                            .Text($"<span class='grid-action-label'>{Localizer["Stage"]}</span>")
+                            .HtmlAttributes(new { @class = "grid-action" });
+
+                          }).Width(10);
+                    columns.Command(command =>
+                          {
+                              if(fullModify)
+                              command.Custom("Delete")
+                            .Click("function(e) {patInventionFRRemunerationPage.deleteGridRow(e,this)}")
+                            .IconClass("k-icon fal fa-trash-alt")
+                            .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                            .HtmlAttributes(new { @class = "grid-action" });
+
+                          }).Width(10);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .ToolBar(toolbar =>
+            {
+                    @*if (permission.CanEditRecord && !addMode)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                }
+                if (permission.CanEditRecord && !permission.CanEditRemarksOnly)
+                {
+                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                }*@
+                toolbar.ClientTemplate(toolbarTemplate);
+            })
+            .Excel(excel => excel.FileName($"ExportList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "PatInventorFRRemuneration")))
+            .Editable(editable => editable.Enabled(permission.CanEditRecord && !permission.CanEditRemarksOnly)
+                            .Mode(GridEditMode.InCell).
+                            ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+            .Pageable()
+            .Sortable(sort => sort.AllowUnsort(false))                    
+            //TODO: refresh when tab is open
+            .AutoBind(false)
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Batch(true)
+                .PageSize(10)                
+                .ServerOperation(false) //allow pending changes to persist when paging or sorting
+                .Model(model =>
+                {
+                    model.Id(a => a.ProductSaleId);
+                })
+                .Read(read => read.Action("ProductSaleInfoGridRead", "PatInventorFRRemuneration", new { parentId = Model.Id })) //.Data(@invIdParam))
+                .Sort(sort => sort.Add("Yeae").Descending())
+                .Update(update => update.Action("ProductSaleInfoGridUpdate", "PatInventorFRRemuneration")) //.Data(@invIdParam))
+                .Destroy(create => create.Action("ProductSaleInfoGridDelete", "PatInventorFRRemuneration"))
+                .Events(events =>
+                {
+
+                    events.Error("pageHelper.onGridError");
+                })
+            )
+            .Events(events => 
+            {
+                events.DataBound("patInventionFRRemunerationPage.EditableCellHandler");
+            })
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+        </div>
+        </div>
+<style>
+    #inventionInventorFRRemunerationProductSalesInfoGrid .k-command-cell {
+        /*display:flex !important;*/
+        padding:0px;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        const salesGrid = $(`#inventionInventorFRRemunerationProductSalesInfoGrid`);
+            salesGrid.on("click", ".exchangeRateLink", (e) => {
+                e.stopPropagation();
+
+                let url = $(e.target).data("url");
+                const row = $(e.target).closest("tr");
+                const dataItem = salesGrid.data("kendoGrid").dataItem(row);
+                const linkUrl = url.replace("actualValue", dataItem.CurrencyType);
+                pageHelper.openLink(linkUrl, false);
+            });
+    })
+</script>

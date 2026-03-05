@@ -1,0 +1,691 @@
+﻿@using R10.Core.DTOs
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<PatSetting> Settings
+
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? SharedLocalizer[settings.LabelClientMatter] : SharedLocalizer[settings.LabelCaseNumber];
+    var clientLabel = SharedLocalizer[settings.LabelClient];
+    var ownerLabel = SharedLocalizer[settings.LabelOwner];
+    var agentLabel = SharedLocalizer[settings.LabelAgent];
+
+    var label1 = "Below are the records that satisfy the criteria. Records with CONFLICT will NOT be updated. Please click 'Run Update' to apply update.";
+}
+
+
+<div class="container-fluid global-update">
+    <div class="form-row form-group">
+        <div class="text-md-left col-xl-6 col-lg-13 col-md-12 col-12">
+            <span>@SharedLocalizer[label1]</span>
+        </div>
+        <div class="nav nav-right k-grid col-xl-6 col-lg-13 col-md-12 col-12">
+            @*<button class="k-button border" type="button" id="printUpdate"><span class="far fa-search mr-2"></span> @SharedLocalizer["Print"]</button>*@
+            <a href="#" id="printUpdateLink" class="k-button k-button-icontext"><i class="fal fa-file-excel pr-2"></i>@SharedLocalizer["Export to Excel"]</a>
+            @*<button class="btn modal-action btn-primary" style="font-size:small" type="button" id="runUpdate"><span class="far fa-eraser mr-2"></span> @SharedLocalizer["Run Update"]</button>*@
+            <a href="#" id="runUpdate" class="k-button k-button-icontext"><i class="far fa-eraser pr-2"></i>@SharedLocalizer["Run Update"]</a>
+            @*<button class="k-button border" type="button" id="refreshUpdate"><span class="far fa-eraser mr-2"></span> @SharedLocalizer["Refresh"]</button>*@
+        </div>
+    </div>
+
+    <div id="updatePreviewContainer" class="pt-2">
+        <div id="headerContainer" style="overflow-x:auto;">
+            <table id="header">
+                <tr>
+                    <td style="width:5%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:10%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:10%"></td>
+                </tr>
+                <tr>
+                    <th><input type="checkbox" checked class="page-update"></th>
+                    <th>
+                        @caseNumberLabel
+                    </th>
+                    <th>
+                        @SharedLocalizer["Family Number"]
+                    </th>
+                    <th colspan="2">
+                        @SharedLocalizer["Invention Title"]
+                    </th>
+                    <th>
+                        @clientLabel
+                    </th>
+                    <th>
+                        @ownerLabel
+                    </th>
+                    <th>
+                        @SharedLocalizer[settings.LabelAttorney1]
+                    </th>
+                    <th>
+                        @SharedLocalizer[settings.LabelAttorney2]
+                    </th>
+                    <th>
+                        @SharedLocalizer[settings.LabelAttorney3]
+                    </th>
+                    <th>
+                        @SharedLocalizer[settings.LabelAttorney4]
+                    </th>
+                    <th>
+                        @SharedLocalizer[settings.LabelAttorney5]
+                    </th>
+                    <th colspan="2">
+                        @SharedLocalizer["Conflicts"]
+                    </th>
+                </tr>
+            </table>
+        </div>
+        <script type="text/x-kendo-tmpl" id="template">
+            <table id="item">
+                <tr>
+                    <td style="width:5%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:10%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:10%"></td>
+                </tr>
+                <tr>
+                    <td>
+                     <input type="checkbox" data-id='#=KeyId#' #=Selected ? checked="checked" : "" #>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(CaseNumber)#</span>
+                    </td>
+                    <td>
+                        <span>#=(FamilyNumber == null) ? '' : kendo.htmlEncode(FamilyNumber)#</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=(Title == null) ? '' : kendo.htmlEncode(Title)#</span>
+                    </td>
+                    <td style="padding-left:10px;">
+                        <span>#=(Client == null) ? '' : kendo.htmlEncode(Client)#</span>
+                    </td>
+                    <td style="padding-left:10px;">
+                        <span>#=(Owner == null) ? '' : kendo.htmlEncode(Owner)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney1 == null) ? '' : kendo.htmlEncode(Attorney1)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney2 == null) ? '' : kendo.htmlEncode(Attorney2)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney3 == null) ? '' : kendo.htmlEncode(Attorney3)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney4 == null) ? '' : kendo.htmlEncode(Attorney4)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney5 == null) ? '' : kendo.htmlEncode(Attorney5)#</span>
+                    </td>
+                    <td colspan="2">
+                        <span style="color:red">#=(ErrorConflict == null) ? '' : ErrorConflict#</span>
+                    </td>
+                </tr>
+                <tr class="updateCtryAppBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Country"])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(Country)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Sub Case"])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(SubCase)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Status"])</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=kendo.htmlEncode(ApplicationStatus)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["App Owner"])</span>
+                    </td>
+                    <td>
+                        <span>#=(AppOwner == null) ? '' : kendo.htmlEncode(AppOwner)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Active?"])</span>
+                    </td>
+                    <td>
+                        <input type="checkbox" disabled #=ActiveSwitch ? checked="checked" : "" # />
+                    </td>  
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="updateCtryAppBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Application No."])</span>
+                    </td>
+                    <td>
+                        <span>#=(AppNumber == null) ? '' : kendo.htmlEncode(AppNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Patent No."])</span>
+                    </td>
+                    <td>
+                        <span>#=(PatNumber == null) ? '' : kendo.htmlEncode(PatNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Publication No."])</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=(PubNumber == null) ? '' : kendo.htmlEncode(PubNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Agent"])</span>
+                    </td>
+                    <td colspan="3">
+                        <span>#=(Agent == null) ? '' : kendo.htmlEncode(Agent)#</span>
+                    </td>
+                    @*<td class="itemLabel" style="text-align:right;">
+                            <span>@Html.Raw(SharedLocalizer["Resp Office"])</span>
+                        </td>
+                        <td>
+                            <span>#=(RespOffice == null) ? '' : RespOffice#</span>
+                        </td>*@
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="updateCtryAppBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Filing Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Issue Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(IssDate == null) ? '' : kendo.toString(IssDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Publication Date"])</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=(PubDate == null) ? '' : kendo.toString(PubDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Expiration Date"])</span>
+                    </td>
+                    <td colspan="3">
+                        <span>#=(ExpDate == null) ? '' : kendo.toString(ExpDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="updateActionBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Action Type"])</span>
+                    </td>
+                    <td colspan="3">
+                        <span>#=kendo.htmlEncode(ActionType)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Base Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(BaseDate == null) ? '' : kendo.toString(BaseDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td colspan="2" class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Responsible"])</span>
+                    </td>
+                    <td>
+                        <span>#=(Responsible == null) ? '' : kendo.htmlEncode(Responsible)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Action Due"])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(ActionDue)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Due Date Attorney"])</span>
+                    </td>
+                    <td>
+                        <span>#=(DueDateAttorney == null) ? '' : kendo.htmlEncode(DueDateAttorney)#</span>
+                    </td>
+                    
+                </tr>
+                <tr class="updateCostBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Invoice No."])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(InvoiceNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Invoice Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(InvoiceDate == null) ? '' : kendo.toString(InvoiceDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Payment Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(PayDate == null) ? '' : kendo.toString(PayDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td></td>
+                    <td colspan="6"></td>
+                </tr>
+            </table>
+        </script>
+        <script type="text/x-kendo-tmpl" id="altTemplate">
+            <table id="altItem">
+                <tr>                    
+                    <td style="width:5%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:10%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:8%"></td>
+                    <td style="width:10%"></td>
+                </tr>
+                <tr>
+                    <td>
+                     <input type="checkbox" data-id='#=KeyId#' #=Selected ? checked="checked" : "" #>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(CaseNumber)#</span>
+                    </td>
+                    <td>
+                        <span>#=(FamilyNumber == null) ? '' : kendo.htmlEncode(FamilyNumber)#</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=(Title == null) ? '' : kendo.htmlEncode(Title)#</span>
+                    </td>
+                    <td style="padding-left:10px;">
+                        <span>#=(Client == null) ? '' : kendo.htmlEncode(Client)#</span>
+                    </td>
+                    <td style="padding-left:10px;">
+                        <span>#=(Owner == null) ? '' : kendo.htmlEncode(Owner)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney1 == null) ? '' : kendo.htmlEncode(Attorney1)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney2 == null) ? '' : kendo.htmlEncode(Attorney2)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney3 == null) ? '' : kendo.htmlEncode(Attorney3)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney4 == null) ? '' : kendo.htmlEncode(Attorney4)#</span>
+                    </td>
+                    <td style="padding-left:12px;">
+                        <span>#=(Attorney5 == null) ? '' : kendo.htmlEncode(Attorney5)#</span>
+                    </td>
+                    <td colspan="2">
+                        <span style="color:red">#=(ErrorConflict == null) ? '' : ErrorConflict#</span>
+                    </td>
+                </tr>
+                <tr class="updateCtryAppBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Country"])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(Country)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Sub Case"])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(SubCase)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Status"])</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=kendo.htmlEncode(ApplicationStatus)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["App Owner"])</span>
+                    </td>
+                    <td>
+                        <span>#=(AppOwner == null) ? '' : kendo.htmlEncode(AppOwner)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Active?"])</span>
+                    </td>
+                    <td>
+                        <input type="checkbox" disabled #=ActiveSwitch ? checked="checked" : "" # />
+                    </td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="updateCtryAppBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Application No."])</span>
+                    </td>
+                    <td>
+                        <span>#=(AppNumber == null) ? '' : kendo.htmlEncode(AppNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Patent No."])</span>
+                    </td>
+                    <td>
+                        <span>#=(PatNumber == null) ? '' : kendo.htmlEncode(PatNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Publication No."])</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=(PubNumber == null) ? '' : kendo.htmlEncode(PubNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Agent"])</span>
+                    </td>
+                    <td colspan="3">
+                        <span>#=(Agent == null) ? '' : kendo.htmlEncode(Agent)#</span>
+                    </td>
+                    @*<td class="itemLabel" style="text-align:right;">
+                            <span>@Html.Raw(SharedLocalizer["Resp Office"])</span>
+                        </td>
+                        <td>
+                            <span>#=(RespOffice == null) ? '' : RespOffice#</span>
+                        </td>*@
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="updateCtryAppBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Filing Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Issue Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(IssDate == null) ? '' : kendo.toString(IssDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Publication Date"])</span>
+                    </td>
+                    <td colspan="2">
+                        <span>#=(PubDate == null) ? '' : kendo.toString(PubDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Expiration Date"])</span>
+                    </td>
+                    <td colspan="3">
+                        <span>#=(ExpDate == null) ? '' : kendo.toString(ExpDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                <tr class="updateActionBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Action Type"])</span>
+                    </td>
+                    <td colspan="3">
+                        <span>#=kendo.htmlEncode(ActionType)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Base Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(BaseDate == null) ? '' : kendo.toString(BaseDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td colspan="2" class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Responsible"])</span>
+                    </td>
+                    <td>
+                        <span>#=(Responsible == null) ? '' : kendo.htmlEncode(Responsible)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Action Due"])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(ActionDue)#</span>
+                    </td>
+                     <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Due Date Attorney"])</span>
+                    </td>
+                    <td>
+                        <span>#=(DueDateAttorney == null) ? '' : kendo.htmlEncode(DueDateAttorney)#</span>
+                    </td>
+                </tr>
+                <tr class="updateCostBlock">
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Invoice No."])</span>
+                    </td>
+                    <td>
+                        <span>#=kendo.htmlEncode(InvoiceNumber)#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Invoice Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(InvoiceDate == null) ? '' : kendo.toString(InvoiceDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td class="itemLabel" style="text-align:right;">
+                        <span>@Html.Raw(SharedLocalizer["Payment Date"])</span>
+                    </td>
+                    <td>
+                        <span>#=(PayDate == null) ? '' : kendo.toString(PayDate,'dd-MMM-yyyy')#</span>
+                    </td>
+                    <td></td>
+                    <td colspan="6"></td>
+                </tr>
+
+            </table>
+        </script>
+
+        @(Html.Kendo().ListView<PatGlobalUpdatePreviewDTO>()
+            .Name("previewListView")
+            .TagName("div")
+            .ClientTemplateId("template")
+            .ClientAltTemplateId("altTemplate")
+            .AutoBind(false)            
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .ServerOperation(false) //because of selection checkbox
+                .Read(read => read.Action("ReadPreviewList", "PatGlobalUpdate").Data("function() { return patGlobalUpdate.getCriteria(); }"))
+                //.PageSize(5)
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Events(events => events.Error("pageHelper.onGridError"))
+                .Events(events => events.RequestEnd("function(e) {cpiLoadingSpinner.hide();}"))
+                .Events(events => events.RequestStart("function(e) {cpiLoadingSpinner.show();}"))
+            )
+            .Pageable(pageable => pageable
+                .Refresh(true)
+                .ButtonCount(5)
+                //.PageSizes(new[] { 5, 10, 15 })
+                .PageSizes(settings.SearchResultsPageSizeOptions)
+                .Responsive(false)
+            )
+            .Events(events => events.DataBound("function() { patGlobalUpdate.configurePreviewRows(); }"))
+            .HtmlAttributes(new { @class = "kendo-listView" })
+        )
+
+    </div>
+</div>
+
+<script>
+$(document).ready(function () {
+       $("#printUpdateLink").click(function (e) {
+            e.preventDefault();
+            const updateField = $("#UpdateField_patGlobalUpdate").data('kendoComboBox').value();
+            let isCtryAppLevel = false;
+            let isActionLevel = false;
+            if (updateField === "RespAtty") isActionLevel = true;
+            if ("Agent-AppOwner-ApplicationStatus-AppInventor".search(updateField) > -1) isCtryAppLevel = true;
+
+            var ds = new kendo.data.DataSource({
+                data: $("#previewListView").data("kendoListView").dataItems()
+            });
+
+            if (isCtryAppLevel = false) {
+                var rows = [{
+                    cells: [
+                        { value: "@caseNumberLabel" },
+                        { value: "FamilyNumber" },
+                        { value: "Title" },
+                        { value: "@clientLabel" },
+                        { value: "Attorney1" },
+                        { value: "Attorney2" },
+                        { value: "Attorney3" },
+                        { value: "Attorney4" },
+                        { value: "Attorney5" },
+                        { value: "ErrorConflict" }
+                    ]
+                }];
+            }
+            else
+            {
+                var rows = [{
+                    cells: [
+                        { value: "@caseNumberLabel" },
+                        { value: "FamilyNumber" },
+                        { value: "Title" },
+                        { value: "@clientLabel" },
+                        { value: "Attorney1" },
+                        { value: "Attorney2" },
+                        { value: "Attorney3" },
+                        { value: "Attorney4" },
+                        { value: "Attorney5" },
+                        { value: "ErrorConflict" },
+                        { value: "Country" },
+                        { value: "Subcase" },
+                        { value: "Application Status" },
+                        { value: "Application Owner" },
+                        { value: "Application Number" },
+                        { value: "Filing Date" },
+                        { value: "Publication Number" },
+                        { value: "Publication Date" },
+                        { value: "Patent Number" },
+                        { value: "Issue Date" },
+                        { value: "Expiration Date" },
+                    ]
+                }];
+            }
+
+            // Use fetch so that you can process the data when the request is successfully completed.
+            //ds.fetch(function () {
+            //    var data = this.data();
+
+                var data = $("#previewListView").data("kendoListView").dataSource.data();
+
+                for (var i = 0; i < data.length; i++) {
+                    // Push single row for every record.
+
+                    if (isCtryAppLevel = false) {
+                        rows.push({
+                            cells: [
+                                { value: data[i].CaseNumber },
+                                { value: data[i].FamilyNumber },
+                                { value: data[i].Title },
+                                { value: data[i].Client },
+                                { value: data[i].Attorney1 },
+                                { value: data[i].Attorney2 },
+                                { value: data[i].Attorney3 },
+                                { value: data[i].Attorney4 },
+                                { value: data[i].Attorney5 },
+                                { value: data[i].ErrorConflict },
+                            ]
+                        })
+                    }
+
+                    else
+                    {
+                        rows.push({
+                            cells: [
+                                { value: data[i].CaseNumber },
+                                { value: data[i].FamilyNumber },
+                                { value: data[i].Title },
+                                { value: data[i].Client },
+                                { value: data[i].Attorney1 },
+                                { value: data[i].Attorney2 },
+                                { value: data[i].Attorney3 },
+                                { value: data[i].Attorney4 },
+                                { value: data[i].Attorney5 },
+                                { value: data[i].ErrorConflict },
+                                { value: data[i].Country },
+                                { value: data[i].Subcase },
+                                { value: data[i].ApplicationStatus },
+                                { value: data[i].AppOwner },
+                                { value: data[i].AppNumber },
+                                { value: kendo.toString(data[i].FilDate, 'dd-MMM-yyyy') },
+                                { value: data[i].PubNumber },
+                                { value: kendo.toString(data[i].PubDate, 'dd-MMM-yyyy') },
+                                { value: data[i].PatNumber },
+                                { value: kendo.toString(data[i].IssDate, 'dd-MMM-yyyy') },
+                                { value: kendo.toString(data[i].ExpDate, 'dd-MMM-yyyy') },
+                            ]
+                        })
+                    }
+                }
+
+                var workbook = new kendo.ooxml.Workbook({
+                    sheets: [
+                        {
+                            columns: [
+                                // Column settings (width).
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true },
+                                { autoWidth: true }
+                            ],
+
+                            // The title of the sheet.
+                            title: "Records Affected",
+                            // The rows of the sheet.
+                            rows: rows
+                        }
+                    ]
+                });
+
+                // Save the file as an Excel file with the xlsx extension.
+                kendo.saveAs({ dataURI: workbook.toDataURL(), fileName: "RecordsAffected_List.xlsx" });
+            //});
+        });
+    });
+</script>
+

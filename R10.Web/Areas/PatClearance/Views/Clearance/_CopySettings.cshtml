@@ -1,0 +1,30 @@
+﻿@model List<PacClearanceCopySetting>
+@inject IStringLocalizer<PatentResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var clientLabel = settings.LabelClient;
+}
+<div class="row">
+    @{
+        foreach (var setting in Model)
+        {
+            var id = setting.CopySettingId;
+            var fieldDesc = setting.FieldDesc;
+
+            if (fieldDesc == "Client")
+            {
+                fieldDesc = clientLabel;
+            }
+
+            fieldDesc = Localizer[fieldDesc].ToString();
+            <div class="col-md-4">
+                <input type="checkbox" class="k-checkbox" id="tmcClearanceCopy_@id" name="@id" @(setting.Copy ? "checked" : "")>
+                <label class="k-checkbox-label" for="tmcClearanceCopy_@id">
+                    @fieldDesc
+                </label>
+            </div>
+
+        }
+    }
+</div>

@@ -1,0 +1,139 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@inject IAuthorizationService AuthService
+@inject ICPiSystemSettingManager SystemSettingManager
+@{
+    var settings = await Settings.GetSetting();
+    int id = Model;
+    bool addMode = id == 0;
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+
+    var attorneyLinkUrl = Url.Action("DetailLink", "Attorney", new
+    {
+        Area = "Shared",
+        id = "actualValue"
+    });
+    var attorneyTemplate = $"<span class='pr-3'>#=kendo.htmlEncode(Attorney.AttorneyCode)#</span>";
+
+    if ((await AuthService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.CanAccessAuxiliary)).Succeeded)
+    {
+        attorneyTemplate = $"{attorneyTemplate}<i class='fal fa-search-plus btn-link attorneyLink #=ReadOnly ? 'd-none' : ''#' data-url='{attorneyLinkUrl}' title='{Localizer["Open Attorney Screen"]}'></i>";
+    }
+
+    if ((bool?)ViewData["IsDeDocketerModify"] ?? false)
+    {
+        var deDocketFields = (DeDocketFields?)ViewData["DeDocketFields"];
+
+        if (deDocketFields?.GeneralMatter?.Attorneys ?? false)
+        {
+            detailPagePermission = new DetailPagePermission();
+            detailPagePermission.CanAddRecord = true;
+            detailPagePermission.CanEditRecord = true;
+            detailPagePermission.CanDeleteRecord = true;
+        }
+    }
+}
+@(Html.Kendo().Grid<GMMatterAttorneyViewModel>()
+                                    .Name("gmAttorneysGrid")
+                                    .Columns(columns =>
+                                    {
+                                        columns.Bound(ma => ma.OrderOfEntry)
+                                            .ClientTemplate($"<i class='fal fa-grip-lines sort-handler attorney-item-handler' title='{Localizer["Sort"]}'></i>")
+                                            .ClientHeaderTemplate("&nbsp;")
+                                            .Visible(fullModify)
+                                            .Width(50);
+                                        columns.Bound(ma => ma.Attorney)
+                                            .ClientTemplate(attorneyTemplate)
+                                            .Width(150)
+                                            .Editable("gmMatterPage.isGridColumnEditable")
+                                            //.EditorTemplateName("ComboBox")
+                                            //.EditorViewData(new
+                                            //{
+                                            //    dataTextField = "AttorneyCode",
+                                            //    dataValueField = "AttorneyID",
+                                            //    action = "GetAttorneyList",
+                                            //    controller = "Attorney",
+                                            //    routeValues = new { area = "Shared", property = "AttorneyCode" },
+                                            //    template = ComboBoxHelper.GetItemTemplate("AttorneyCode", "AttorneyName"),
+                                            //    headerTemplate  = ComboBoxHelper.GetHeaderTemplate(Localizer["Attorney"], Localizer["Attorney Name"]),
+                                            //    width = "100",
+                                            //    onSelect = "function(e) { pageHelper.refreshGridNameField(e, 'AttorneyName'); }"
+                                            //})
+                                            .EditorViewData(new { id = "gmAttorneysGrid_Attorney"})
+                                            .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                                        columns.Bound(ma => ma.Attorney.AttorneyName)
+                                            .HtmlAttributes(new { @class = "name-field" });
+                                        //.HtmlAttributes(new { @class = "d-none d-sm-table-cell name-field" })
+                                        //.HeaderHtmlAttributes(new { @class = "d-none d-sm-table-cell" });
+                                        columns.Command(command =>
+                                        {
+                                            if (detailPagePermission.CanDeleteRecord)
+                                                command.Custom("Delete")
+                                                        .Click("function(e) {gmMatterPage.deleteGridRow(e,this)}")
+                                                        .IconClass("k-icon fal fa-trash-alt")
+                                                        .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                                        .HtmlAttributes(new { @class = "grid-action" });
+
+                                        }).Width(10);
+                                    })
+                                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                                    .ToolBar(toolbar =>
+                                    {
+                                        if (detailPagePermission.CanAddRecord && !addMode)
+                                        {
+                                            toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                                        }
+                                        if (detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                                        {
+                                            toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                                            toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                                        }
+                                    })
+                                    .Editable(editable => editable
+                                        .Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                                        .Mode(GridEditMode.InCell)
+                                        .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false)
+                                        )
+
+                                    .Pageable(page => page.PageSizes(new int[] {2, 5, 10}).Refresh(true).Responsive(false))
+                                    .AutoBind(false)
+                                    .DataSource(dataSource => dataSource
+                                        .Ajax()
+                                        .Batch(true)
+                                        .PageSize(settings.MultipleEntitiesPageSize)
+                                        .ServerOperation(false) //allow pending changes to persist when paging or sorting
+                                        .Model(model =>
+                                        {
+                                            model.Id(ma => ma.AttID);
+                                            model.Field(ma => ma.OrderOfEntry).Editable(false);
+                                            model.Field(ma => ma.Attorney.AttorneyName).Editable(false);
+                                            model.Field(ma => ma.Attorney).DefaultValue(new AttorneyListViewModel() { AttorneyCode = "" });
+
+                                        })
+                                        .Read(read => read.Action("GridRead", "MatterAttorney", new { id = id }))
+                                        .Update(update => update.Action("GridUpdate", "MatterAttorney").Data($"{{id: {id}}}"))
+                                        .Destroy(destroy => destroy.Action("GridDelete", "MatterAttorney"))
+                                        .Events(events =>
+                                        {
+                                            events.Error("pageHelper.onGridError");
+                                        })
+                                        )
+                .Events(events =>
+                {
+                    events.DataBound("gmMatterPage.setGridReadOnlyRow");
+                })
+                                    .HtmlAttributes(new { @class = "k-grid-border" })
+)
+@(Html.Kendo().Sortable()
+                .For("#gmAttorneysGrid")
+                .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+                .Cursor("grabbing")
+                .Handler(".attorney-item-handler")
+                .HintHandler("pageHelper.hint")
+                .PlaceholderHandler("pageHelper.placeholder")
+
+                .ContainerSelector("#gmAttorneysGrid tbody")
+                .Events(events => events.Change($"function (e) {{ gmMatterPage.onGridReorder(e, '{Url.Action("GridReorder", "MatterAttorney")}') }}"))
+)

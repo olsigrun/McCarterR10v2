@@ -1,0 +1,37 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var gridName = $"patentLicensesGrid_{ViewData["PageId"]}";
+}
+
+@(Html.Kendo().Grid<LicenseeViewModel>().Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.Licensor);
+                    columns.Bound(d => d.Licensee);
+                    columns.Bound(d => d.LicenseNo);
+                    columns.Bound(d => d.LicenseStart).ClientTemplate("#= (LicenseStart == null) ? '' : kendo.toString(LicenseStart,'dd-MMM-yyyy')#").MinScreenWidth(992);
+                    columns.Bound(d => d.LicenseExpire).ClientTemplate("#= (LicenseExpire == null) ? '' : kendo.toString(LicenseExpire,'dd-MMM-yyyy')#").MinScreenWidth(992);
+                    columns.Bound(d => d.Remarks).MinScreenWidth(992);
+                })
+                .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Editable(e => e.Enabled(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model => { model.Id(d => d.LicenseeId); })
+                    .Read(create => create.Action("LicenseesRead", "Patent", new { parentId = Model }))
+                    .Sort(sort => sort.Add("Licensor"))
+                    .Events(events =>
+                    {
+                        events.Error("pageHelper.onGridError");
+                    })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid k-grid-popup" })
+    )

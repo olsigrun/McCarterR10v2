@@ -1,0 +1,49 @@
+﻿@model List<RTSSearchIFWDTO>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var downloadUrl = "";
+    var downloadLink = "";
+    var downloadTemplate = "";
+    if (settings.IsSharePointIntegrationOn)
+    {
+        downloadUrl = Url.Action("DownloadPTOFile", "SharePointGraph", new { area = "Shared",systemType="P"});
+        downloadLink = $"<a href='{downloadUrl}&caseNumber=#=CaseNumber#&country=#=Country#&subCase=#=SubCase#&fileName=#=DocName#&nopages=#=NoPages#&pageStart=#=PageStart#' title='{Localizer["Download?"]}'><i class='far fa-file-pdf'></i></a>";
+        downloadTemplate = "#if(DocName){#" + downloadLink + " #}else{##}#";
+    }
+    else
+    {
+        downloadUrl = Url.Action("GetPTODoc", "FileViewer", new { area = "", system = "Patent", screenCode = "rts" });
+        downloadLink = $"<a href='{downloadUrl}&fileName=#=Filename#&key=#=PLAppId#&nopages=#=NoPages#&pageStart=#=PageStart#' title='{Localizer["Download?"]}'><i class='far fa-file-pdf'></i></a>";
+        downloadTemplate = "#if(Filename){#" + downloadLink + " #}else{##}#";
+    }
+    
+}
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchIFWGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(i => i.OrderOfEntry);
+                      columns.Bound(i => i.Description);
+                      columns.Bound(i => i.MailRoomDate).Format("{0:dd-MMM-yyyy}");
+            columns.Bound(i => i.Filename).ClientHeaderTemplate("<span></span>").ClientTemplate(downloadTemplate);
+                      columns.Bound(i => i.NoPages);
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

@@ -1,0 +1,103 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["AttorneyName"];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var showClientRef = settings.HasClientRef;
+    var isSendRemindersToAttorney = settings.IsSendRemindersToAttorney;
+    var showNeedsPayment = !settings.IsCorporation;
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="instructionsToCPiSearchMainTabContent" aria-labelledby="instructionsToCPiSearchMainTab" role="tabpanel">
+        <div class="form-row group">
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="AMSMain.Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("AMSMain.Country", countryLabel, countryNameLabel, "AnnuitiesDue"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="AMSMain.CPIClient">@clientsLabel</label>
+                    @*@await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("AMSMain.CPIClient", clientLabel, clientNameLabel, "AnnuitiesDue"))*@
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("AMSMain.CPIClient", clientLabel, clientNameLabel, "AnnuitiesDue"))
+                </div>
+            </div>
+            @if (showClientRef)
+            {
+                <div class="col-12">
+                    <div class="form-group float-label">
+                        <label for="ClientRef">@clientRefLabel</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "ClientRef", action = "GetClientRefList", controller = "Main" })
+                    </div>
+                </div>
+            }
+            @if (isSendRemindersToAttorney)
+            {
+                <div class="col-12">
+                    <div class="form-group float-label">
+                        <label for="AMSMain.CPIAttorney">@attorneyLabel</label>
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyCode("AMSMain.CPIAttorney", attorneyLabel, attorneyNameLabel, "AnnuitiesDue"))
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ClientInstructionType">@Localizer["Instruction"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions()
+                    {
+                        Name = "ClientInstructionType",
+                        Action = "GetInstructionTypeList",
+                        Controller = "AnnuitiesDue",
+                        DataTextProperty = "ClientDescription",
+                        DataValueProperty = "InstructionType"
+                    })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ClientInstructionDateFrom">@Localizer["Instruction Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ClientInstructionDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ClientInstructionDateTo">@Localizer["Instruction Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ClientInstructionDateTo"))
+                </div>
+            </div>
+        </div>
+        @if (showNeedsPayment)
+        {
+            <div class="col">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="NeedsPayment">@Localizer["Show Needs Payment Only"]</label>
+                    <label class="toggle-switch">
+                        <input id="NeedsPayment" name="NeedsPayment" type="checkbox" class="toggle-option">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        }
+    </div>
+</div>

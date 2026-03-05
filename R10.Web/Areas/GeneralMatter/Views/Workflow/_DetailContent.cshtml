@@ -1,0 +1,283 @@
+﻿@model GMWorkflowDetailViewModel
+@inject ISystemSettings<GMSetting> Settings
+@inject IStringLocalizer<MatterResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var screen = ViewData["PageId"];
+    var id = Model.WrkId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var childViewModel = new ChildViewModel { Id = Model.WrkId, Permission = detailPagePermission };
+
+    var pageId = ViewData["PageId"];
+    var saveAction = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+
+    bool showTriggerValueDropDown = true;
+
+    var triggerValueTemplate = "<div class='d-flex'><div style='width:300px'><span class='k-list-item-text'>#: data.Text !=null ? data.Text : '' #</span></div><div><span class='k-list-item-text'>#: data.Description !=null ? data.Description : '' #</span></div></div>";
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    
+    var clientFilterDefault = new List<string>();
+    if (!string.IsNullOrEmpty(Model.ClientFilter))
+    {
+        clientFilterDefault = Model.ClientFilter.Split("|").ToList();
+        clientFilterDefault = clientFilterDefault.Where(f => !string.IsNullOrEmpty(f)).ToList();
+    }
+
+    var attyFilterDefault = new List<string>();
+    if (!string.IsNullOrEmpty(Model.AttorneyFilter))
+    {
+        attyFilterDefault = Model.AttorneyFilter.Split("|").ToList();
+        attyFilterDefault = attyFilterDefault.Where(f => !string.IsNullOrEmpty(f)).ToList();
+    }
+    
+    var matterTypeFilterDefault = new List<string>();
+    if (!string.IsNullOrEmpty(Model.MatterTypeFilter))
+    {
+        matterTypeFilterDefault = Model.MatterTypeFilter.Split("|").ToList();
+        matterTypeFilterDefault = matterTypeFilterDefault.Where(f => !string.IsNullOrEmpty(f)).ToList();
+    }
+
+    var respOfficeFilterDefault = new List<string>();
+    if (!string.IsNullOrEmpty(Model.RespOfficeFilter))
+    {
+        respOfficeFilterDefault = Model.RespOfficeFilter.Split("|").ToList();
+        respOfficeFilterDefault = respOfficeFilterDefault.Where(f => !string.IsNullOrEmpty(f)).ToList();
+    }
+
+
+    var fileUploadLabel = Localizer["File Name Contains"];
+    var showTriggerValue = !(Model.TriggerTypeId == (int)GMWorkflowTriggerType.NewFileUploaded 
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.RecordDeleted 
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.ActionDelegated 
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.ActionDelegatedCompleted 
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.ActionDelegatedReAssigned 
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.ActionDelegatedDuedateChanged 
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.ActionDelegatedDeleted
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.DocumentResponsibleAssigned
+                            || Model.TriggerTypeId == (int)GMWorkflowTriggerType.DocumentResponsibleReAssigned);
+
+    var cpiWorkflow = Model.CPIWorkflow.HasValue && (bool)Model.CPIWorkflow;
+    ViewBag.CPIWorkflow = cpiWorkflow;
+
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.GeneralMatter);
+}
+
+<form cpi-detail-form action="@saveAction">
+    <input type="hidden" asp-for="WrkId" />
+    <input type="hidden" asp-for="TriggerTypeId" />
+    <input type="hidden" asp-for="TriggerValueId" />
+    <input type="hidden" asp-for="ScreenName" />
+    <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Workflow"></label>
+                    <input class="form-control form-control-sm" asp-for="Workflow" asp-is-readonly="@(isReadOnly)" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="Workflow"></span>
+                </div>
+            </div>
+            <div class="col col-sm-3 col-md-3 col-lg-3 col-xl-3 d-flex justify-content-between">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="ActiveSwitch" class="custom-control-input" asp-is-readonly="isReadOnly" />
+                        <label asp-for="ActiveSwitch" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="ActiveSwitch"></span>
+                </div>
+                @if (cpiWorkflow)
+                {
+                    <h5 class="text-danger text-right">@Localizer["CPI Workflow"]</h5>
+                }
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@(isReadOnly)" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+            <div class="col col-md-3">
+                <div class="form-group float-label">
+                    <label asp-for="Trigger"></label>
+                    @(Html.Kendo().DropDownList()
+                        .Name("Trigger")
+                        .DataTextField("Text")
+                        .DataValueField("Value")
+                        .Value(Model.TriggerTypeId.ToString())
+                        .AutoBind(true)
+                        .Enable(!(isReadOnly))
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetTriggerTypes", "Workflow", new { Area = "GeneralMatter", dataType = "table" });
+                            })
+                            .ServerFiltering(true);
+                        })
+                        .Events(events =>
+                        {
+                            events.Change("gmWorkflowPage.triggerTypeOnChange");
+                        })
+                        .HtmlAttributes(new { style = "width: 100%" })
+                        )
+                    <span asp-validation-for="Trigger"></span>
+
+                </div>
+            </div>
+            @if (showTriggerValueDropDown)
+            {
+                <div id="trigger-value-id" class="col col-md-3 @(showTriggerValue  ? "":"d-none")">
+                    <div class="form-group float-label">
+                        <label asp-for="TriggerValue"></label>
+                        @(Html.Kendo().DropDownList()
+                            .Name("TriggerValue")
+                            .DataTextField("Text")
+                            .DataValueField("Value")
+                            .Value(Model.TriggerValueId.ToString())
+                            .AutoBind(true)
+                            .Enable(!(isReadOnly))
+                            .DataSource(source =>
+                            {
+                                source.Read(read =>
+                                {
+                                    read.Action("GetTriggerValueList", "Workflow", new { Area = "GeneralMatter", dataType = "table" })
+                                .Data("function() { { return gmWorkflowPage.getTriggerType(); } }");
+                                })
+                                .ServerFiltering(true);
+                            })
+                            .Events(events =>
+                            {
+                                events.Change("gmWorkflowPage.triggerValueOnChange");
+                            })
+                            .HtmlAttributes(new { style = "width: 100%" })
+                            )
+                        <span asp-validation-for="TriggerValue"></span>
+
+                    </div>
+                </div>
+
+                <div id="trigger-value-name" class="col col-md-3 @(Model.TriggerTypeId == (int)GMWorkflowTriggerType.NewFileUploaded ? "":"d-none")">
+                    <div class="form-group float-label">
+                        <label>@fileUploadLabel</label>
+                        <input type="text" class="form-control form-control-sm" asp-for="TriggerValueName" asp-is-readonly="@(isReadOnly)" />
+                        <span asp-validation-for="TriggerValueName"></span>
+                    </div>
+                </div>
+            }
+        </div>
+
+        
+        <div class="form-row">
+            <div class="col col-md-4">
+                <div class="form-group float-label">
+                    <label>@clientLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientId("ClientFilterList", clientLabel, clientNameLabel, "Client",clientFilterDefault.ToArray(),"Shared"))
+                </div>
+            </div>
+            <div class="col col-md-4">
+                <div class="form-group float-label">
+                    <label>@attorneyLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.AttorneyId("AttorneyFilterList", attorneyLabel, attorneyNameLabel, "Attorney",attyFilterDefault.ToArray(),"Shared"))
+                </div>
+            </div>
+            <div class="col col-md-4">
+                <div class="form-group float-label">
+                    <label asp-for="MatterTypeFilter"></label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.MatterType("MatterTypeFilterList", Localizer["Matter Type"], Localizer["Description"], matterTypeFilterDefault.ToArray()))
+                </div>
+            </div>
+        </div>
+         <div class="form-row">
+            @if (isRespOfficeOn)
+            {
+                <div class="col col-md-4">
+                    <div class="form-group float-label">
+                        <label asp-for="RespOfficeFilter"></label>
+                        @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.RespOffice("RespOfficeFilterList", Localizer["Responsible Office"], Localizer["Name"],respOfficeFilterDefault.ToArray(),"GeneralMatter"))
+                    </div>
+                </div>    
+            }
+            
+            <div id="screen-name" class="col col-md-4 @(Model.ShowScreenField ? "":"d-none")">
+                <div class="form-group float-label">
+                    <label asp-for="ScreenId"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="ScreenName" readonly />
+                        <input type="hidden" asp-for="ScreenId" />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "ScreenId",
+                    textProperty = "ScreenName",
+                    valueProperty = "ScreenId",
+                    action = "GetScreenList",
+                    defaultValue = Model.ScreenId > 0 ? Model.ScreenId.ToString() : "",
+                    defaultText = Model.ScreenName,
+                    limitToList=true,
+                    onChange="gmWorkflowPage.screenTypeOnChange"
+                    })
+                        <span asp-validation-for="ScreenId"></span>
+                    }
+                </div>
+            </div>
+         </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="gmWorkflow-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="gmWorkflowDetailActionsTab" data-toggle="tab" role="tab" aria-controls="gmWorkflowDetailActionsContent" aria-selected="true" href="#gmWorkflowDetailActionsTabContent">@Localizer["Actions"] </a>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="gmWorkflowDetailActionsTabContent" role="tabpanel" aria-labelledby="gmWorkflowDetailActions">
+                @if (Model.TriggerTypeId == (int)GMWorkflowTriggerType.Indicator)
+                {
+                    @await Html.PartialAsync("_GridActionParameters", id)
+                }
+                else
+                {
+                    @await Html.PartialAsync("_GridWorkflowAction", id)
+                }
+
+            </div>
+        }
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+        gmWorkflowPage.initialize('@screen', @id);
+    });
+</script>

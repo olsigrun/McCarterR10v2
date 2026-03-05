@@ -1,0 +1,43 @@
+﻿@using R10.Core.Identity
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ICPiUserSettingManager UserSettingManager
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var userAccountSettings = await UserSettingManager.GetUserSetting<UserAccountSettings>(User.GetUserIdentifier());
+    var settings = await Settings.GetSetting();
+    var customFieldsLabel = settings.AuxCustomFieldsTabLabel;
+}
+
+<li class="nav-item">
+    <a class="nav-link active" data-toggle="tab" id="inventorSearchMainTab" href="#inventorSearchMainTabContent" role="tab" aria-controls="inventorSearchMainTabContent" aria-selected="true">@Localizer["Inventor"]</a>
+</li>
+@if (!userAccountSettings.RestrictInventorInfo) 
+{
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventorSearchAddressTab" href="#inventorSearchAddressTabContent" role="tab" aria-controls="inventorSearchAddressTabContent" aria-selected="false">@Localizer["Address"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventorSearchPOBoxTab" href="#inventorSearchPOBoxTabContent" role="tab" aria-controls="inventorSearchPOBoxTabContent" aria-selected="false">@Localizer["PO Box"]</a>
+</li>
+@if (User.IsAdmin())
+{
+    <li class="nav-item">
+        <a id="inventorSearchPermissionsTab" href="#inventorSearchPermissionsTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="inventorSearchPermissionsTabContent" title="@Localizer["Permissions"]">@Localizer["Permisssions"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventorSearchOtherInfoTab" href="#inventorSearchOtherInfoTabContent" role="tab" aria-controls="inventorSearchOtherInfoTabContent" aria-selected="false">@Localizer["Other Info"]</a>
+</li>
+}
+@if (settings.IsShowCustomFieldOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="inventorSearchCustomFieldsTab" href="#inventorSearchCustomFieldsTabContent" role="tab" aria-controls="inventorSearchCustomFieldsTabContent" aria-selected="false">@Localizer[customFieldsLabel]</a>
+    </li>
+}
+@if (settings.IsInventorAwardOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="inventorSearchInventorAwardsTab" href="#inventorSearchInventorAwardsTabContent" role="tab" aria-controls="inventorSearchInventorAwardsTabContent" aria-selected="false">@Localizer["Inventor Awards"]</a>
+    </li>
+}

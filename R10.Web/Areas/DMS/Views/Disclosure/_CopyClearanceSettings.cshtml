@@ -1,0 +1,44 @@
+﻿@model List<DisclosureCopyClearanceSetting>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var ownerLabel = Localizer[settings.LabelOwner];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+}
+<div class="row">
+    @{
+        foreach (var setting in Model)
+        {
+            var id = setting.CopySettingId;
+            var fieldDesc = setting.FieldDesc;
+
+            if (fieldDesc == "Attorney")
+            {
+                fieldDesc = attorneyLabel;
+            }            
+            else if (fieldDesc == "Client")
+            {
+                fieldDesc = clientLabel;
+            }
+            else if (fieldDesc == "Owner")
+            {
+                fieldDesc = ownerLabel;
+            }
+
+            fieldDesc = Localizer[fieldDesc].ToString();
+            <div class="col-md-4">
+                <input type="checkbox" class="k-checkbox" id="disclosureCopy_@id" name="@id" @(setting.Copy ? "checked" : "")>
+                <label class="k-checkbox-label" for="disclosureCopy_@id">
+                    @fieldDesc
+                </label>
+            </div>
+
+        }
+    }
+</div>

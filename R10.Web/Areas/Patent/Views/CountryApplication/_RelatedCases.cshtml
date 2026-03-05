@@ -1,0 +1,151 @@
+﻿@model ChildViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var appIdParam = $"{{appId: {Model.Id}}}";
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var applicationLinkUrl = Url.Action("DetailLink", "CountryApplication", new
+    {
+        id = "actualValue"
+    });
+    var countryLinkUrl = Url.Action("DetailLink", "Country", new
+    {
+        id = "actualValue"
+    });
+    var relatedCountryTemplate = $"<i class='pr-1 far fa-search-plus text-muted countryLink' data-url='{applicationLinkUrl}' data-country-url='{countryLinkUrl}' style='cursor:pointer'></i><span>#=kendo.htmlEncode(RelatedCountry)#</span>";
+}
+<script>
+    function relatedCasesRefreshIndicator(e) {
+        const data = e.sender.dataSource.data();
+        if (data.length == 0)
+            $("#countryAppRelatedCasesTab").removeClass("has-related-cases");
+        else
+            $("#countryAppRelatedCasesTab").addClass("has-related-cases");
+    }
+</script>
+
+<div class="row">
+    <div class="col-md-12" id="appRelatedCasesContainer">
+        @(Html.Kendo().Grid<PatRelatedCaseDTO>()
+      .Name("appRelatedCasesGrid")
+      .Columns(columns =>
+      {
+          columns.Bound(r => r.RelatedCaseNumber).Title(caseNumberLabel).EditorTemplateName("ComboBox")
+              .EditorViewData(new
+              {
+                  action = "GetPicklistData",
+                  controller = "CountryApplicationLookup",
+                  dataTextField= "CaseNumber",
+                  dataValueField = "CaseNumber",
+                  enablePaging = enableComboPaging,
+                  pageSize = comboPagingSize,
+                  routeValues = new {area="Patent",property= "CaseNumber" },
+                  valueMapper = "patCountryAppPage.caseNumberDetailValueMapper"
+              }).Width(250);
+
+          columns.Bound(r => r.RelatedCountry)
+                 .ClientTemplate(relatedCountryTemplate)
+                 .ClientHeaderTemplate($"<label class='required'>{Localizer["Country"]}</span>").EditorTemplateName("ComboBox")
+              .EditorViewData(new
+              {
+                  action = "GetSelectableCountries", controller = "PatRelatedCase", area = "Patent", property = "RelatedCountry", readData = "patCountryAppPage.relatedCountryGetParam",
+                  dataTextField = "Country",dataValueField = "Country",
+                  serverFiltering=false,
+                  headerTemplate = ComboBoxHelper.GetHeaderTemplate(Localizer["Country"], Localizer["Sub case/Name"]),
+                  template = ComboBoxHelper.GetItemTemplate("Country","Name"),
+                  onSelect = "function(e) { patCountryAppPage.relatedShowOtherInfo(e); }"
+              }).Width(150);
+
+          columns.Bound(r => r.RelatedSubCase).HtmlAttributes(new {@class = "d-md-table-cell data-SubCase"});
+          columns.Bound(r => r.RelatedCaseType).HtmlAttributes(new { @class = "d-md-table-cell data-CaseType" });
+          columns.Bound(r => r.RelatedStatus).HtmlAttributes(new { @class = "d-md-table-cell data-Status" });
+
+          columns.Bound(r => r.RelatedPatNumber).HtmlAttributes(new {@class = "d-md-table-cell data-PatentNo"}).Width(250);
+          columns.Bound(r => r.RelatedIssDate).Format("{0:dd-MMM-yyyy}").Width(200).HtmlAttributes(new { @class = "d-none d-md-table-cell data-IssDate" });
+
+          columns.Bound(r => r.RelationshipType).Title(Localizer["Relationship"]).EditorTemplateName("DropdownList")
+              .EditorViewData(new
+              {
+                  data = new string[] {"Family", "Subject Matter","Other" }
+              }).Width(150);
+
+          columns.Bound(r => r.Remarks).EditorTemplateName("TextArea");
+          columns.Command(command =>
+          {
+              if (Model.Permission.CanDeleteRecord)
+                  command.Custom("Delete")
+                          .Click("function(e) {patCountryAppPage.deleteGridRow(e,this)}")
+                          .IconClass("k-icon fal fa-trash-alt")
+                          .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                          .HtmlAttributes(new { @class = "grid-action" });
+
+          }).Width(10);
+      })
+                            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                            .ToolBar(toolbar =>
+                            {
+                                if (Model.Permission.CanAddRecord)
+                                {
+                                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]);
+                                }
+                                if (Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly)
+                                {
+                                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                                }
+
+                            })
+                            .Editable(editable => editable.Enabled(Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly)
+                                        .Mode(GridEditMode.InCell).
+                                        ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+                            .Sortable(sort => sort.AllowUnsort(false))
+            .Pageable(page => page.Responsive(false))
+            //  .Scrollable(s=>s.Height(200))
+                            .AutoBind(false)
+                             .Events(e => e.DataBound($"relatedCasesRefreshIndicator"))
+                            .DataSource(dataSource => dataSource
+                                  .Ajax()
+                                  .Batch(true)
+                                  .PageSize(settings.SubFormPageSize)
+                                  .ServerOperation(false)
+                                  .Model(model =>
+                                  {
+                                      model.Id(r => r.RelatedCasesId);
+                                      model.Field(r => r.RelatedCountry).Editable(Model.Permission.CanEditRecord &&  !Model.Permission.CanEditRemarksOnly);
+                                      model.Field(r => r.RelatedSubCase).Editable(false);
+                                      model.Field(r => r.RelatedCaseType).Editable(false);
+                                      model.Field(r => r.RelatedStatus).Editable(false);
+                                      model.Field(r => r.RelatedIssDate).Editable(false);
+                                      model.Field(r => r.Remarks).Editable(Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly);
+                                      model.Field(r => r.RelationshipType).Editable(Model.Permission.CanEditRecord && !Model.Permission.CanEditRemarksOnly);
+                                  })
+                                  .Read(create => create.Action("RelatedCasesRead", "PatRelatedCase").Data(@appIdParam))
+                                  .Update(create => create.Action(Model.Permission.CanEditRemarksOnly ? "RelatedCasesUpdateRemarksOnly": "RelatedCasesUpdate", "PatRelatedCase").Data(@appIdParam))
+                                  .Destroy(create => create.Action("RelatedCasesDelete", "PatRelatedCase"))
+                                  .Events(events =>
+                                  {
+                                      events.Error("pageHelper.onGridError");
+                                  })
+                              )
+              .Events(events =>
+              {
+                  events.Edit("patCountryAppPage.relatedCasesEdit");
+                  events.Save("patCountryAppPage.relatedCasesRowSave");
+              })
+              .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+</div>
+    
+
+
+
+
+
+

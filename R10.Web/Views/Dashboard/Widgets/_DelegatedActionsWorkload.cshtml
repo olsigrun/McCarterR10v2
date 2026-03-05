@@ -1,0 +1,708 @@
+﻿@model IEnumerable<StackedChartViewModel>
+@using Newtonsoft.Json.Linq;
+@using Microsoft.AspNetCore.Authorization;
+@using Microsoft.EntityFrameworkCore;
+@inject IAttorneyService _attyService
+@inject IStringLocalizer<SharedResource> Localizer
+@inject IAuthorizationService AuthorizationService
+@inject IClientService ClientService
+@inject ISystemSettings<DefaultSetting> Settings
+@inject ICPiUserGroupManager groupManager
+@inject UserManager<CPiUser> userManager
+@{
+    var defaultSettings = await Settings.GetSetting();
+    var isDelegationOn = defaultSettings.IsDelegationOn;
+    var clientLabel = Localizer[defaultSettings.LabelClient];
+    var clientNameLabel = Localizer[defaultSettings.LabelClientName];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    WidgetViewModel widget = (WidgetViewModel)(ViewData["WidgetViewModel"] ?? new WidgetViewModel());
+    var viewNameSplit = widget.ViewName.ToString().Split("/");
+    var viewName = viewNameSplit[viewNameSplit.Length - 1];
+    var userWidgetId = widget.Id.ToString() + viewName;
+
+    var settings = widget.UserSettings;
+
+    var systems = new string[] { SystemType.Patent, SystemType.Trademark, SystemType.GeneralMatter, SystemType.DMS };
+    var policies = widget.Policy.Split(',').ToList().Select(p => p.Trim());
+    var authorizedSystems = new List<string>();
+
+    foreach (var system in systems)
+    {
+        var authorized = true;
+
+        if (policies.Any())
+        {
+            authorized = false;
+            var policy = policies.FirstOrDefault(p => p == "*" || p.ToUpper().Contains(system.ToUpper()));
+
+            if (string.IsNullOrEmpty(policy) || policy == "*" ||
+                (await AuthorizationService.AuthorizeAsync(User, policy)).Succeeded)
+            {
+                authorized = true;
+            }
+        }
+
+        if (User.IsInSystem(system) && authorized)
+        {
+            authorizedSystems.Add(system);
+        }
+    }
+    bool showPatent = settings.Property("ShowPatent") != null ? settings["ShowPatent"].Value<bool>() : true;
+    bool showTrademark = settings.Property("ShowTrademark") != null ? settings["ShowTrademark"].Value<bool>() : true;
+    bool showGenmatter = settings.Property("ShowGenMatter") != null ? settings["ShowGenMatter"].Value<bool>() : true;
+    bool showDMS = settings.Property("ShowDMS") != null ? settings["ShowDMS"].Value<bool>() : true;
+
+    List<AttorneyListViewModel> attorneys = new List<AttorneyListViewModel>();
+
+    if (settings.Property("Attorneys") != null)
+    {
+        try
+        {
+            int[] attyFilter = ((JArray)settings.Property("Attorneys").Value).Select(a => (int)a).ToArray();
+
+            if (attyFilter.Count() > 0)
+            {
+                attorneys = await _attyService.QueryableList
+                                        .Where(a => attyFilter.Contains(a.AttorneyID))
+                                        .Select(a => new AttorneyListViewModel
+                                        {
+                                            AttorneyID = a.AttorneyID,
+                                            AttorneyCode = a.AttorneyCode,
+                                            AttorneyName = a.AttorneyName
+                                        })
+                                        .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }
+
+    List<AttorneyListViewModel> attorneyPositions = new List<AttorneyListViewModel>();
+
+    List<AttorneyListViewModel> fixedAttyPositions = new List<AttorneyListViewModel>()
+{
+        new AttorneyListViewModel {AttorneyID = 0, AttorneyCode = "", AttorneyName = ""},
+        new AttorneyListViewModel {AttorneyID = 1, AttorneyCode = "Attorney1", AttorneyName = "Attorney1"},
+        new AttorneyListViewModel {AttorneyID = 2, AttorneyCode = "Attorney2", AttorneyName = "Attorney2"},
+        new AttorneyListViewModel {AttorneyID = 3, AttorneyCode = "Attorney3", AttorneyName = "Attorney3"},
+        new AttorneyListViewModel {AttorneyID = 4, AttorneyCode = "Attorney4", AttorneyName = "Attorney4"},
+        new AttorneyListViewModel {AttorneyID = 5, AttorneyCode = "Attorney5", AttorneyName = "Attorney5"},
+        new AttorneyListViewModel {AttorneyID = 6, AttorneyCode = "Responsible", AttorneyName = "Responsible"}
+    };
+
+    if (settings.Property("AttorneyPositions") != null)
+    {
+        try
+        {
+            int[] attyFilter = ((JArray)settings.Property("AttorneyPositions").Value).Select(a => (int)a).ToArray();
+
+            if (attyFilter.Count() > 0)
+            {
+                attorneyPositions = fixedAttyPositions.Where(a => attyFilter.Contains(a.AttorneyID))
+                                .Select(a => new AttorneyListViewModel
+                                {
+                                    AttorneyID = a.AttorneyID,
+                                    AttorneyCode = a.AttorneyCode,
+                                    AttorneyName = a.AttorneyName
+                                })
+                                .ToList();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }
+
+    List<ClientListViewModel> clients = new List<ClientListViewModel>();
+
+    if (settings.Property("Clients") != null)
+    {
+        try
+        {
+            int[] clientFilter = ((JArray)settings.Property("Clients").Value).Select(a => (int)a).ToArray();
+
+            if (clientFilter.Count() > 0)
+            {
+                clients = await ClientService.QueryableList
+                                        .Where(c => clientFilter.Contains(c.ClientID))
+                                        .Select(c => new ClientListViewModel
+                                        {
+                                            ClientID = c.ClientID,
+                                            ClientCode = c.ClientCode,
+                                            ClientName = c.ClientName
+                                        })
+                                        .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }
+
+    List<string> excludeIndicators = new List<string>();
+
+    if (settings.Property("ExcludeIndicators") != null)
+    {
+        try
+        {
+            string[] excludeIndicatorsFilter = ((JArray)settings.Property("ExcludeIndicators").Value).Select(a => (string)a).Where(a => !string.IsNullOrEmpty(a)).ToArray();
+
+            if (excludeIndicatorsFilter.Count() > 0)
+            {
+                excludeIndicators = new List<string>(excludeIndicatorsFilter);
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }   
+
+    List<GroupListViewModel> userGroups = new List<GroupListViewModel>();
+
+    if (settings.Property("UserGroups") != null)
+    {
+        try
+        {
+            int[] userGroupFilter = ((JArray)settings.Property("UserGroups").Value).Select(a => (int)a).ToArray();
+
+            if (userGroupFilter.Count() > 0)
+            {
+                userGroups = await groupManager.GetGroups().Where(c => userGroupFilter.Contains(c.Id))
+                                        .Select(c => new GroupListViewModel
+                                        {
+                                            Id = c.Id, 
+                                            Name = c.Name
+                                        })
+                                        .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+        }
+    }    
+
+    List<PickListViewModel> users = new List<PickListViewModel>();
+
+    if (settings.Property("Users") != null)
+    {
+        try
+        {
+            string[] userFilter = ((JArray)settings.Property("Users").Value).Select(a => (string)a).ToArray();
+
+            if (userFilter.Count() > 0)
+            {
+                users = await userManager.Users
+                                        .Where(c => userFilter.Contains(c.Id))
+                                        .Select(c => new PickListViewModel
+                                        {
+                                            Id = c.Id, 
+                                            Name = c.FirstName + " " + c.LastName + "(" + c.Email + ")"
+                                        })
+                                        .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+        }
+    }  
+
+    bool showOfficeActions = settings.Property("ShowOfficeActions") != null ? settings["ShowOfficeActions"].Value<bool>() : false;
+    bool showInactiveCases = settings.Property("ShowInactiveCases") != null ? settings["ShowInactiveCases"].Value<bool>() : false;
+
+    var monthOrder = Model.Select(d => new { MonthName = d.Category, MonthOrder = d.Id }).Distinct().ToList();
+}
+
+<style>
+    #attorneyFilter_@userWidgetId .atty-code {
+        font-weight: 600;
+        margin-right: 10px;
+    }
+</style>
+<script>
+    $(document).ready(function () {  
+        var attyList = [@String.Join(",", attorneys.Select(a => a.AttorneyID).ToList())];
+        var attyPositionsList = [@String.Join(",", attorneyPositions.Select(a => a.AttorneyID).ToList())];
+        var clientList = [@String.Join(",", clients.Select(a => a.ClientID).ToList())];
+        var excludeIndicatorList = "@String.Join(",", excludeIndicators.Select(a => (string)a).ToList())".split(",").filter(item => item);
+        var userGroupList = [@String.Join(",", userGroups.Select(a => a.Id).ToList())]; 
+        var userList = "@String.Join(",", users.Select(a => (string)a.Id).ToList())".split(",").filter(item => item);
+        var refresh = false;
+
+        $(document).off("click", "#@widget.Id .widget-settings .toggle-option");
+        $(document).on("click", "#@widget.Id .widget-settings .toggle-option", function (e) {
+            saveSetting(@widget.Id, `{ ${$(this).data("setting")}: ${$(this).is(':checked')} }`, function () { refresh = true; });
+        });
+
+        $(document).off("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close");
+        $(document).on("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close", function (e) {
+            if (refresh) {
+                $("#@widget.Id .refresh").click();
+            }
+        });
+
+        $(document).off("click", "#attorneyFilter_@userWidgetId .delete-atty");
+        $(document).off("change", "#AttorneyCode_@userWidgetId");
+        $(document).on("click", "#attorneyFilter_@userWidgetId .delete-atty", function (e) {
+            var item = $.inArray($(this).data("id"), attyList);
+
+            if (item !== -1) {
+                attyList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Attorneys: [${attyList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#AttorneyCode_@userWidgetId", function (e) {
+            var atty = $(this).data("kendoMultiColumnComboBox");
+
+            if (atty.selectedIndex >= 0) {
+                var dataItem = atty.dataItem(atty.selectedIndex);
+
+                var attyId = dataItem.AttorneyID;
+                var attyCode = dataItem.AttorneyCode;
+                var attyName = dataItem.AttorneyName;
+
+                if ($.inArray(attyId, attyList) == -1) {
+                    attyList.push(attyId);
+                    $("#attorneyFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="atty-code">${attyCode}</span><span class="atty-name">${attyName}</span></div><div class="delete-filter delete-atty" data-id="${attyId}" title="Remove ${attyCode}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Attorneys: [${attyList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            atty.value("");
+        });
+
+        $(document).off("click", "#attorneyPositionFilter_@userWidgetId .delete-attyPos");
+        $(document).off("change", "#AttorneyPosition_@userWidgetId");
+        $(document).on("change", "#AttorneyPosition_@userWidgetId", function (e) {
+            var attyPositions = $(this).data("kendoDropDownList");
+
+            if (attyPositions.selectedIndex >= 0) {
+                var dataItem = attyPositions.dataItem(attyPositions.selectedIndex);
+
+                var attyId = dataItem.AttorneyID;
+                var attyCode = dataItem.AttorneyCode;
+                var attyName = dataItem.AttorneyName;
+
+                if ($.inArray(attyId, attyPositionsList) == -1) {
+                    attyPositionsList.push(attyId);
+                    $("#attorneyPositionFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="atty-code">${attyCode}</span></div><div class="delete-filter delete-attyPos" data-id="${attyId}" title="Remove ${attyCode}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ AttorneyPositions: [${attyPositionsList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            attyPositions.value("");
+        });
+        $(document).on("click", "#attorneyPositionFilter_@userWidgetId .delete-attyPos", function (e) {
+            var item = $.inArray($(this).data("id"), attyPositionsList);
+
+            if (item !== -1) {
+                attyPositionsList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ AttorneyPositions: [${attyPositionsList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+
+        $(document).off("click", "#clientFilter_@userWidgetId .delete-client");
+        $(document).off("change", "#ClientCode_@userWidgetId");
+        $(document).on("click", "#clientFilter_@userWidgetId .delete-client", function (e) {
+            var item = $.inArray($(this).data("id"), clientList);
+
+            if (item !== -1) {
+                clientList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Clients: [${clientList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#ClientCode_@userWidgetId", function (e) {
+            var client = $(this).data("kendoMultiColumnComboBox");
+
+            if (client.selectedIndex >= 0) {
+                var dataItem = client.dataItem(client.selectedIndex);
+
+                var clientId = dataItem.ClientID;
+                var clientCode = dataItem.ClientCode;
+                var clientName = dataItem.ClientName;
+
+                if ($.inArray(clientId, clientList) == -1) {
+                    clientList.push(clientId);
+                    $("#clientFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="client-code">${clientCode}</span><span class="client-name">${clientName}</span></div><div class="delete-filter delete-client" data-id="${clientId}" title="Remove ${clientCode}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Clients: [${clientList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            client.value("");
+        });
+
+        $(document).off("click", "#excludeIndicatorFilter_@userWidgetId .delete-excludeIndicator");
+        $(document).off("change", "#Indicator_@userWidgetId");
+        $(document).on("click", "#excludeIndicatorFilter_@userWidgetId .delete-excludeIndicator", function (e) {
+            var item = $.inArray($(this).data("id"), excludeIndicatorList);
+
+            if (item !== -1) {
+                excludeIndicatorList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ ExcludeIndicators: ['${excludeIndicatorList.join("','")}'] }`, function () { refresh = true; });
+                }
+            });
+        $(document).on("change", "#Indicator_@userWidgetId", function (e) {
+            var indicator = $(this).data("kendoComboBox");
+
+            if (indicator.selectedIndex >= 0) {
+                var dataItem = indicator.dataItem(indicator.selectedIndex);
+                var excludeIndicator = dataItem.Indicator;
+
+                if ($.inArray(indicator, excludeIndicatorList) == -1) {
+                    excludeIndicatorList.push(excludeIndicator);
+                    $("#excludeIndicatorFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="excludeIndicator">${excludeIndicator}</span></div><div class="delete-filter delete-excludeIndicator" data-id="${excludeIndicator}" title="Remove ${excludeIndicator}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ ExcludeIndicators: ['${excludeIndicatorList.join("','")}'] }`, function () { refresh = true; });
+                    }
+                }
+
+            indicator.value("");
+        }); 
+        
+        $(document).off("click", "#userGroupFilter_@userWidgetId .delete-userGroup");
+        $(document).off("change", "#UserGroup_@userWidgetId");
+        $(document).on("click", "#userGroupFilter_@userWidgetId .delete-userGroup", function (e) {
+            var item = $.inArray($(this).data("id"), userGroupList);
+
+            if (item !== -1) {
+                userGroupList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ UserGroups: [${userGroupList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#UserGroup_@userWidgetId", function (e) {
+            var userGroup = $(this).data("kendoComboBox");
+
+            if (userGroup.selectedIndex >= 0) {
+                var dataItem = userGroup.dataItem(userGroup.selectedIndex);
+
+                var groupId = dataItem.Id;
+                var groupName = dataItem.Name;
+
+                if ($.inArray(groupId, userGroupList) == -1) {
+                    userGroupList.push(groupId);
+                    $("#userGroupFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="userGroup-code">${groupName}</span></div><div class="delete-filter delete-userGroup" data-id="${groupId}" title="Remove ${groupName}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ UserGroups: [${userGroupList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            userGroup.value("");
+        });
+
+        $(document).off("click", "#userFilter_@userWidgetId .delete-user");
+        $(document).off("change", "#User_@userWidgetId");
+        $(document).on("click", "#userFilter_@userWidgetId .delete-user", function (e) {
+            var item = $.inArray($(this).data("id"), userList);
+
+            if (item !== -1) {
+                userList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Users: [${userList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#User_@userWidgetId", function (e) {
+            var user = $(this).data("kendoComboBox");
+
+            if (user.selectedIndex >= 0) {
+                var dataItem = user.dataItem(user.selectedIndex);
+
+                var userId = dataItem.Id;
+                var userName = dataItem.Name;
+
+                if ($.inArray(userId, userList) == -1) {
+                    userList.push(userId);
+                    $("#userFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="user-code">${userName}</span></div><div class="delete-filter delete-user" data-id="${userId}" title="Remove ${userName}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Users: ['${userList.join("','")}'] }`, function () { refresh = true; });
+                }
+            }
+
+            user.value("");
+        });
+
+    });
+
+    $("#@userWidgetId").kendoChart({
+        dataSource: {
+            data: @Html.Raw(Json.Serialize(Model)),
+            group: {
+                field: "Group"
+            },
+            sort: [{
+                field:  "Id",
+                dir: "asc"
+            }],
+        },            
+        series: [{
+            type: "column",
+            field: "StackLayer1",
+            categoryField: "Category",
+            overlay: { gradient: "none" },
+            tooltip: {
+                visible: true,
+                template: "#= dataItem.Group #: #= value == null ? 0 : value #"
+            },
+            labels: {background: "", visible: true, template: "# if(stackValue) { stackValues[category] = stackValue; } #"}                
+        }],
+        //categoryAxis: [{
+        //    labels: {
+        //        rotation: 90
+        //    }
+        //}],
+        legend: {
+            position: "bottom"
+        },
+        seriesColors: @Html.Raw(Json.Serialize(widget.SeriesColors)),
+        dataBound: function (e) {
+            var series = e.sender.options.series;
+            for (var i = 0; i < series.length; i++) {
+                series[i].stack = series[i].data[0].Color;
+            }
+            needsSort = true;
+            stackValues = {};
+        },
+        pdf: {
+                fileName: "@widget.Title.ToString()" + ".pdf"
+            },
+        render: function(e) {
+            triggerSorting(e);
+        }
+    }); 
+
+    //Sort columns based on month order - fiscal year
+    function triggerSorting(e) {
+        if (!needsSort) {
+            return;
+        }
+        needsSort = false;
+
+        var sortedMonth = @Html.Raw(Json.Serialize(monthOrder));          
+
+        var axis = e.sender.options.categoryAxis;
+        axis.categories = axis.categories.sort(function (a, b) {                
+            var monthA = sortedMonth.find(x => x.MonthName === a);
+            var monthB = sortedMonth.find(x => x.MonthName === b);
+                
+            if (monthA.MonthOrder < monthB.MonthOrder) {
+                return -1;
+            }
+            if (monthA.MonthOrder > monthB.MonthOrder) {
+                return 1;
+            }
+                
+            return 0;
+        });
+        e.sender.redraw();        
+    }
+</script>
+
+<div class="widget-settings" style="max-height: 425px;">
+    <div class="settings-body">
+        <ul class="list-group">
+            @if (authorizedSystems.Contains(SystemType.Patent) && authorizedSystems.Count() > 1)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>@Localizer["Patent"]</span>
+                    <span>
+                        <label class="toggle-switch">
+                            <input id="@userWidgetId-show-patent" type="checkbox" checked="@showPatent" data-setting="ShowPatent" class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </li>
+            }
+            @if (authorizedSystems.Contains(SystemType.Trademark) && authorizedSystems.Count() > 1)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>@Localizer["Trademark"]</span>
+                    <span>
+                        <label class="toggle-switch">
+                            <input id="@userWidgetId-show-patent" type="checkbox" checked="@showTrademark" data-setting="ShowTrademark" class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </li>
+            }
+            @if (authorizedSystems.Contains(SystemType.GeneralMatter) && authorizedSystems.Count() > 1)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>@Localizer["General Matter"]</span>
+                    <span>
+                        <label class="toggle-switch">
+                            <input id="@userWidgetId-show-patent" type="checkbox" checked="@showGenmatter" data-setting="ShowGenMatter" class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </li>
+            }
+            @if (authorizedSystems.Contains(SystemType.DMS) && authorizedSystems.Count() > 1)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>@Localizer["Invention Disclosure"]</span>
+                    <span>
+                        <label class="toggle-switch">
+                            <input id="@userWidgetId-show-patent" type="checkbox" checked="@showDMS" data-setting="ShowDMS" class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </li>
+            } 
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Include inactive cases"]</span>
+                <span>
+                    <label class="toggle-switch">
+                        <input id="@userWidgetId-show-inactive-cases" type="checkbox" checked="@showInactiveCases" data-state="@showInactiveCases.ToString().ToLower()" data-setting="ShowInactiveCases" class="toggle-option">
+                        <span class="slider round"></span>
+                    </label>
+                </span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Display Office Actions Only"]</span>
+                <span>
+                    <label class="toggle-switch">
+                        <input id="@userWidgetId-show-office-actions" type="checkbox" checked="@showOfficeActions" data-state="@showOfficeActions.ToString().ToLower()" data-setting="ShowOfficeActions" class="toggle-option">
+                        <span class="slider round"></span>
+                    </label>
+                </span>
+            </li>
+        </ul>        
+        <ul id="attorneyPositionFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Attorney Position"]</span>
+                <span>
+                    @(Html.Kendo().DropDownList()
+                      .Name("AttorneyPosition_"+@userWidgetId)
+                      .DataTextField("AttorneyName")
+                      .DataValueField("AttorneyID")
+                      .HtmlAttributes(new { style = "width: 100px" })
+                      .BindTo(fixedAttyPositions)
+                      .Events(events => events.Open("function() {this.element.getKendoDropDownList().list.find('li.k-item').first().hide();}"))
+                      )
+                </span>
+            </li>
+            @foreach (AttorneyListViewModel atty in attorneyPositions)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="atty-code">@atty.AttorneyCode</span>
+                    </div>
+                    <div class="delete-filter delete-attyPos" data-id="@atty.AttorneyID" title="Remove @atty.AttorneyCode"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+        <ul id="attorneyFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Attorney"]</span>
+                <span>@await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyID("AttorneyCode", Localizer["Attorney"], Localizer["Attorney Name"], "Attorney", "Shared", userWidgetId))</span>
+            </li>
+            @foreach (AttorneyListViewModel atty in attorneys)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="atty-code">@atty.AttorneyCode</span>
+                        <span class="atty-name">@atty.AttorneyName</span>
+                    </div>
+                    <div class="delete-filter delete-atty" data-id="@atty.AttorneyID" title="Remove @atty.AttorneyCode"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+        <ul id="clientFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@clientLabel</span>
+                <span>@await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientID("ClientCode", clientLabel, clientNameLabel, "Client", "Shared", userWidgetId))</span>
+            </li>
+            @foreach (ClientListViewModel client in clients)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="client-code">@client.ClientCode</span>
+                        <span class="client-name">@client.ClientName</span>
+                    </div>
+                    <div class="delete-filter delete-client" data-id="@client.ClientID" title="Remove @client.ClientCode"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+        <ul id="userGroupFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Group"]</span>
+                <span>
+                    @await Component.InvokeAsync("ComboBox", new { name = "UserGroup", controller = "Dashboard", action = "GetUserGroupList", screen = userWidgetId, textProperty = "Name", valueProperty = "Id" })
+                </span>
+            </li>
+            @foreach (GroupListViewModel grp in userGroups)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="userGroup-code">@grp.Name</span>
+                    </div>
+                    <div class="delete-filter delete-userGroup" data-id="@grp.Id" title="Remove @grp.Name"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+        <ul id="userFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["User"]</span>
+                <span>
+                    @await Component.InvokeAsync("ComboBox", new { name = "User", controller = "Dashboard", action = "GetUserList", screen = userWidgetId, textProperty = "Name", valueProperty = "Id" })
+                </span>
+            </li>
+            @foreach (PickListViewModel usr in users)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="user-code">@usr.Name</span>
+                    </div>
+                    <div class="delete-filter delete-user" data-id="@usr.Id" title="Remove @usr.Name"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+        <ul id="excludeIndicatorFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Exclude Indicator"]</span>
+                <span>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Indicator", controller = "Dashboard", action = "GetIndicatorList", screen = userWidgetId })
+                </span>
+            </li>
+            @foreach (string indicator in excludeIndicators)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="excludeIndicator">@indicator</span>
+                    </div>
+                    <div class="delete-filter delete-excludeIndicator" data-id="@indicator" title="Remove @indicator"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+    </div>
+    <div class="settings-footer mt-4">
+        <button type="button" class="settings-close btn btn-primary float-right"><i class="fa fa-times pr-2"></i>Close</button>
+    </div>
+</div>
+
+ <div id="@userWidgetId"></div> 

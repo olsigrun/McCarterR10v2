@@ -1,0 +1,22 @@
+﻿@model List<RTSSearchCPCDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchCPCGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(p => p.PCSymbol);
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

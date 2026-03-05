@@ -1,0 +1,573 @@
+﻿@model int
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    int id = Model;
+    bool addMode = id == 0;
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var controller = "CECountrySetup";     
+    var pageId = ViewData["PageId"];
+
+    var isCPIAdmin = User.IsSuper();
+}
+
+@(
+Html.Kendo().Grid<TmkCECountryCost>()
+                    .Name("tmkCECountryCostGrid")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(p => p.OrderOfEntry)
+                            .ClientTemplate($"<i class='fal fa-grip-lines sort-handler countryCost-item-handler' title='{Localizer["Sort"]}'></i>")
+                            .ClientHeaderTemplate("&nbsp;")
+                            .Visible(fullModify)
+                            .Width(2);
+                        columns.Bound(ma => ma.Stage)
+                            .Width(100)
+                            .Title(Localizer["Stage"]);    
+                        columns.Bound(ma => ma.CostType)
+                            .Width(100)
+                            .Title(Localizer["Cost Type"]);    
+                        columns.Bound(ma => ma.Description)
+                            .Width(650)
+                            .Title(Localizer["Cost Description"]);                              
+                        columns.Bound(ma => ma.DefaultValue)
+                            .Width(200);
+                        columns.Bound(d => d.Cost).Format("{0:N}").Width(100);
+                        columns.Bound(d => d.AltCost).Format("{0:N}").Width(110);
+                        columns.Bound(d => d.MultCost).Format("{0:N}").Width(110);
+                        columns.Bound(m => m.ActiveSwitch)                            
+                            .ClientTemplate("<i class='small fa fal #: ActiveSwitch ? 'fa-check' : ''#'></i>")
+                            .HtmlAttributes(new { @class = "text-center" })
+                            .HeaderHtmlAttributes(new { @class = "text-center" }).Width(50);                        
+                        columns.Command(command =>
+                            {
+                                command.Edit().UpdateText("Save").CancelText("Close");
+                                command.Destroy().IconClass("k-icon fal fa-trash-alt").Visible($"function(e) {{return (!e.CPICost || {isCPIAdmin.ToString().ToLower()});}}");
+                            }).Width(250);
+                    })
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .ToolBar(toolbar =>
+                    {
+                        if (detailPagePermission.CanAddRecord && !addMode)
+                        {
+                            toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add New Cost"]).HtmlAttributes(new { @class = "grid-action" });
+                        } 
+                    })
+                    .Editable(editable => editable
+                        .Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                        .Mode(GridEditMode.PopUp)
+                        .TemplateName("CountryCostEditTemplate").Window(w => w.Title(Localizer["Cost Description"])
+                        .Events(e => e.Close("function (e) {$('#tmkCECountryCostGrid').data('kendoGrid').dataSource.read();}")))
+                        .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(true)
+                    ) 
+                    .Pageable()  
+                    .ClientDetailTemplateId("costChildTemplate")
+                    .DataSource(dataSource => dataSource
+                        .Ajax()                        
+                        .PageSize(settings.SubFormPageSize)                        
+                        .Model(model =>
+                        {
+                            model.Id(opt => opt.CostId);
+                            model.Field(a => a.CECountryId).DefaultValue(id).Editable(false);
+                            model.Field(opt => opt.Description).Editable(fullModify);                            
+                            model.Field(opt => opt.OrderOfEntry).Editable(false);
+                        })
+                        .Read(read => read.Action("CountryCostRead", controller, new { parentId = id }))
+                        .Update(update => update.Action("CountryCostUpdate", controller, new { isUpdate = true, parentId = id }))
+                        .Create(create => create.Action("CountryCostUpdate", controller, new { isUpdate = false, parentId = id }))
+                        .Destroy(destroy => destroy.Action("CountryCostDelete", controller))
+                        .Events(events =>
+                        {
+                            events.Error("pageHelper.onGridError");
+                            events.RequestEnd("function(e) { if(e.type == 'update' || e.type == 'create' || e.type == 'destroy') {tmkCECountrySetupPage.updateRecordStamps(); pageHelper.showSuccess(e.response.success);}}");
+                        })
+                    )  
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+@(Html.Kendo().Sortable()
+    .For("#tmkCECountryCostGrid")
+    .Filter("table > tbody > tr:not(.k-grid-edit-row)")   
+    .Ignore(".costChildGrid *") @*TO IGNORE SORTABLE ON CHILD GRIDS*@
+    .Cursor("grabbing")
+    .Handler(".countryCost-item-handler")
+    .HintHandler("pageHelper.hint")
+    .PlaceholderHandler("pageHelper.placeholder")
+    .ContainerSelector("#tmkCECountryCostGrid tbody")
+    .Events(events => { 
+        events.Change($"function (e) {{ tmkCECountrySetupPage.onGridReorder(e, '{Url.Action("CountryCostReorder", "CECountrySetup")}') }}");
+    })
+) 
+
+<script id="costChildTemplate" type="text/kendo-tmpl">
+    @(Html.Kendo().Grid<TmkCECountryCostChild>()
+            .Name("tmkCECountryCostChildGrid_#=CostId#")
+            .Columns(columns =>
+            {   
+                columns.Bound(p => p.COrderOfEntry)
+                            .ClientTemplate($"<i class='fal fa-grip-lines sort-handler costChild-item-handler' title='{Localizer["Sort"]}'></i>")
+                            .ClientHeaderTemplate("&nbsp;")
+                            .Visible(fullModify)
+                            .Width(2);
+                columns.Bound(ma => ma.CDescription)
+                    .Width(650)
+                        .Title(Localizer["Cost Child Description"]);
+                columns.Bound(ma => ma.CDefaultValue)
+                    .Width(200);
+                columns.Bound(d => d.CCost).Format("{0:N}").Width(100);
+                columns.Bound(d => d.CAltCost).Format("{0:N}").Width(110);
+                columns.Bound(d => d.CMultCost).Format("{0:N}").Width(110);
+                columns.Bound(m => m.CActiveSwitch)                            
+                    .ClientTemplate("<i class='small fa fal \\#: CActiveSwitch ? 'fa-check' : ''\\#'></i>")
+                    .HtmlAttributes(new { @class = "text-center" })
+                    .HeaderHtmlAttributes(new { @class = "text-center" }).Width(50);
+                columns.Command(command =>
+                {
+                    command.Edit().UpdateText("Save").CancelText("Close");
+                        command.Destroy().IconClass("k-icon fal fa-trash-alt").Visible($"function(e) {{return (!e.CCPICost || {isCPIAdmin.ToString().ToLower()});}}");
+                }).Width(250);                       
+            })
+            .ToolBar(toolbar =>
+            {
+                if (detailPagePermission.CanAddRecord && !addMode)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add New Cost Child"]).HtmlAttributes(new { @class = "grid-action costChildGrid" });
+                } 
+            })
+            .Editable(editable => editable
+                .Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                .Mode(GridEditMode.PopUp)
+                    .TemplateName("CostChildEditTemplate").Window(w => w.Title(Localizer["Cost Child Description"]))
+                .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(true)
+            )
+            .Events(events =>
+            {
+                events.DataBound("costChildDataBound");
+                events.Edit("costChildEdit");
+                events.Save("costChildSave");
+            })
+            .DataSource(dataSource => dataSource
+                .Ajax()                        
+                .PageSize(settings.SubFormPageSize)                                        
+                .Model(model =>
+                {
+                    model.Id(opt => opt.CCId);                   
+                    model.Field(opt => opt.CDescription).Editable(fullModify);                            
+                    model.Field(opt => opt.COrderOfEntry).Editable(false);
+                })
+                .Read(read => read.Action("CostChildRead", controller, new { parentId = "#=CostId#" }))
+                .Update(update => update.Action("CostChildUpdate", controller, new { isUpdate = true, parentId = "#=CostId#" }))
+                .Create(create => create.Action("CostChildUpdate", controller, new { isUpdate = false, parentId = "#=CostId#" }))
+                .Destroy(destroy => destroy.Action("CostChildDelete", controller))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");  
+                    events.RequestEnd("costChildRequestEnd");
+                })
+            )
+            .HtmlAttributes(new { @class = "costChildGrid" })
+            .Pageable()
+            .ToClientTemplate()
+    )
+    @(Html.Kendo().Sortable()
+        .For("#tmkCECountryCostChildGrid_#=CostId#")
+        .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+        .Cursor("grabbing")
+        .Handler(".costChild-item-handler")
+        .HintHandler("pageHelper.hint")
+        .PlaceholderHandler("pageHelper.placeholder")
+        .ContainerSelector("#tmkCECountryCostChildGrid_#=CostId#")     
+        .Events(events => { 
+            events.Change($"function (e) {{ tmkCECountrySetupPage.onGridReorder(e, '{Url.Action("CostChildReorder", "CECountrySetup")}') }}");
+        })
+        .ToClientTemplate()
+    )
+</script>
+
+<script>    
+    var parentGridExpandedRows;
+
+    $(document).ready(function () {
+        var grid = $("#tmkCECountryCostGrid").data("kendoGrid");
+        grid.bind("edit", onGuideEdit);
+        grid.bind("save", onGuideSave);
+        grid.bind("dataBound", onGuideDataBound);  
+    });
+    
+    function onGuideEdit(e) {        
+	    var datePicker = document.getElementById('guideDatePicker');
+	    var dateRangePicker = document.getElementById('guideDateRangePicker');
+	    var boolBox = document.getElementById('guideBoolean');
+        var defaultCostBox = document.getElementById('guideDefaultCost');
+        var altCostBox = document.getElementById('guideAltCost');
+        var numBox = document.getElementById('guideNumeric');  
+        var multCostBox = document.getElementById('guideMultCost');
+
+        if (e.model.CostId == 0) {            
+            e.model.ActiveSwitch = true;
+            $('.costGuideEditor input[name="ActiveSwitch"]').prop('checked', true);
+        }
+        else {
+            $('.costGuideEditor input[name="DateCreated"]').val(kendo.toString(e.model.DateCreated, "dd-MMM-yyyy hh:mm tt"));
+            $('.costGuideEditor input[name="LastUpdate"]').val(kendo.toString(e.model.LastUpdate, "dd-MMM-yyyy hh:mm tt"));
+        }
+
+        if (e.model.CPICost && '@isCPIAdmin' != 'True') {
+            $('.costGuideEditor input, select, textarea').attr('disabled', 'disabled');
+                  
+            $("#DefaultValueDateRange").data("kendoDateRangePicker").enable(false);
+
+            $("#DataType").data("kendoDropDownList").enable(false);           
+            $("#NumericOpt").data("kendoDropDownList").enable(false);
+            $("#DefaultValueBool").data("kendoDropDownList").enable(false);
+
+            $("#DefaultValueNumeric").data("kendoNumericTextBox").enable(false);
+            $("#Cost").data("kendoNumericTextBox").enable(false);
+            $("#AltCost").data("kendoNumericTextBox").enable(false);
+            $("#MultCost").data("kendoNumericTextBox").enable(false);
+
+            $('.costGuideEditor input[name="ActiveSwitch"]').removeAttr('disabled');
+        }
+
+        datePicker.style.display = 'none';
+        dateRangePicker.style.display = 'none';	
+        numBox.style.display = 'none';
+        multCostBox.style.display = 'none';
+        boolBox.style.display = 'none';
+        defaultCostBox.style.display = 'none';
+        altCostBox.style.display = 'none'; 
+
+        if(e.model.DataType==@((int)TmkCECostDataType.String)) {
+            defaultCostBox.style.display = 'block'; 
+	    }
+	    else if(e.model.DataType==@((int)TmkCECostDataType.Date)) {
+		    datePicker.style.display = 'block'; 
+            defaultCostBox.style.display = 'block';
+            if (e.model.DefaultValue > "") {                
+                $(`#DefaultValueDate_@pageId`).data("kendoDatePicker").value(kendo.parseDate(e.model.DefaultValue, "dd-MMM-yyyy"));  
+            }             
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.DateRange)) {
+		    dateRangePicker.style.display = 'block';	
+            defaultCostBox.style.display = 'block';
+            altCostBox.style.display = 'block'; 
+            if (e.model.DefaultValue > "") {
+                var dateRange = e.model.DefaultValue.split(";");
+                var range = { start: kendo.parseDate(dateRange[0], "dd-MMM-yyyy"), end: kendo.parseDate(dateRange[1], "dd-MMM-yyyy") };
+                $("#DefaultValueDateRange").data("kendoDateRangePicker").range(range);                             
+            } 
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.Numeric)) {
+		    numBox.style.display = 'contents';
+            multCostBox.style.display = 'block'; 
+            defaultCostBox.style.display = 'block';
+            altCostBox.style.display = 'block'; 
+            $("#DefaultValueNumeric").data("kendoNumericTextBox").value(e.model.DefaultValue);
+            $("#NumericOpt").data("kendoDropDownList").value(e.model.Opts);            
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.Boolean)) {
+		    boolBox.style.display = 'block';
+            defaultCostBox.style.display = 'block';
+            altCostBox.style.display = 'block'; 
+            $("#DefaultValueBool").data("kendoDropDownList").value(e.model.DefaultValue);            
+	    }
+    }
+
+    function onGuideSave(e) {               
+	    var datePicker = $(`#DefaultValueDate_@pageId`).data("kendoDatePicker");  
+	    var dateRangePicker = $("#DefaultValueDateRange").data("kendoDateRangePicker");  	      
+	    var numBox = $("#DefaultValueNumeric").data("kendoNumericTextBox");          
+        var numBoxOpt = $("#NumericOpt").data("kendoDropDownList");    
+	    var boolBox = $("#DefaultValueBool").data("kendoDropDownList");  
+                
+        if (e.model.DataType == @((int)TmkCECostDataType.String) || e.model.DataType == @((int)TmkCECostDataType.Selection) || e.model.DataType == @((int)TmkCECostDataType.NumericRange) ) {
+            e.model.set("DefaultValue", "");
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.Date)) {
+		    e.model.set("DefaultValue", kendo.toString(datePicker.value(), "dd-MMM-yyyy"));
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.DateRange)) {
+            var temp = "";
+            if (dateRangePicker.range()) {
+                temp = kendo.toString(dateRangePicker.range().start, "dd-MMM-yyyy") + ";" + kendo.toString(dateRangePicker.range().end, "dd-MMM-yyyy");
+                temp = temp.replace("null", "");
+            }  
+            e.model.set("DefaultValue", temp);
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.Numeric)) {
+		    e.model.set("DefaultValue", numBox.value());
+            e.model.set("Opts", numBoxOpt.value());
+	    }
+        else if (e.model.DataType == @((int)TmkCECostDataType.Boolean)) {
+		    e.model.set("DefaultValue", boolBox.value());
+	    }
+
+        if ((e.model.DataType != @((int)TmkCECostDataType.String) && e.model.DataType != @((int)TmkCECostDataType.Selection) && e.model.DataType != @((int)TmkCECostDataType.NumericRange)) && (e.model.DefaultValue == "" || !e.model.DefaultValue)) {
+            e.preventDefault();
+            alert('@Localizer["Default value is required."]');
+        }
+
+        if (!e.model.Cost) {
+            e.model.Cost = 0;
+        } 
+    }
+
+    function onGuideDataBound(e) {
+        var grid = this;
+        var columns = e.sender.columns;
+        var columnIndex = grid.wrapper.find(".k-grid-header [data-field=" + "DefaultValue" + "]").index();
+        grid.tbody.find("tr[role='row']").each(function () {
+            var row = grid.dataItem(this);
+            //if (row.CPICost) {
+            //    $(this).find(".k-grid-edit").attr("hidden", true);
+            //    $(this).find(".k-grid-delete").attr("hidden", true);
+            //}
+
+            if (row.DataType == @((int)TmkCECostDataType.Numeric)) {
+                var cell = $(this).children().eq(columnIndex);
+                cell.html(row.Opts + " " + row.DefaultValue);
+            }            
+
+            //Disable hierachy grid
+            if (row.DataType != @((int)TmkCECostDataType.Selection) && row.DataType != @((int)TmkCECostDataType.Boolean) && row.DataType != @((int)TmkCECostDataType.NumericRange)) {
+                $('tr[data-uid="' + row.uid + '"] ').find(".k-hierarchy-cell a").remove();
+            }
+
+            //Persist expanded rows
+            if (parentGridExpandedRows) {                
+                if (row) {                   
+                    if ($.inArray(row.CostId, parentGridExpandedRows) >= 0) {                       
+                        grid.expandRow($('tr[data-uid=' + $(this).data('uid') + ']'));
+                    }
+                }    
+            }
+        });              
+    }
+
+    //COST CHILD GRID
+    function costChildRequestEnd(e) {
+        if(e.type == 'update' || e.type == 'create' || e.type == 'destroy') {
+            tmkCECountrySetupPage.updateRecordStamps(); 
+            this.read(); 
+            pageHelper.showSuccess(e.response.success); 
+            
+            var parentGrid = $('#tmkCECountryCostGrid').data('kendoGrid');
+            parentGrid.dataSource.read();            
+        }
+    }
+
+    function costChildEdit(e) {
+        var datePickerChild = document.getElementById('guideChildDatePicker');
+        var dateRangePickerChild = document.getElementById('guideChildDateRangePicker');
+        var numBoxChild = document.getElementById('guideChildNumeric');
+        var numBoxChild2 = document.getElementById('guideChildNumeric2');
+        var altNumBoxChild = document.getElementById('guideChildAltNumeric');
+        var altNumBoxChild2 = document.getElementById('guideChildAltNumeric2');
+        var multCostBoxChild = document.getElementById('guideChildMultCost');
+        var boolBoxChild = document.getElementById('guideChildBoolean');
+        var defaultCostBoxChild = document.getElementById('guideChildDefaultCost');
+        var altCostBoxChild = document.getElementById('guideChildAltCost');        
+
+        if (e.model.CCId == 0) {
+            e.model.CActiveSwitch = true;
+            $('.costChildGuideEditor input[name="CActiveSwitch"]').prop('checked', true);
+        }    
+        else {
+            $('.costChildGuideEditor input[name="DateCreated"]').val(kendo.toString(e.model.DateCreated, "dd-MMM-yyyy hh:mm tt"));
+            $('.costChildGuideEditor input[name="LastUpdate"]').val(kendo.toString(e.model.LastUpdate, "dd-MMM-yyyy hh:mm tt"));
+        }
+
+        if (e.model.CCPICost && '@isCPIAdmin' != 'True') {
+            $('.costChildGuideEditor input, select, textarea').attr('disabled', 'disabled');
+
+            $("#DefaultValueDateRangeChild").data("kendoDateRangePicker").enable(false);
+
+            $("#CDataType").data("kendoDropDownList").enable(false);
+            $("#CurrencyTypeChild").data("kendoMultiColumnComboBox").enable(false);
+            $("#NumericOptChild").data("kendoDropDownList").enable(false);
+            $("#NumericAltOptChild").data("kendoDropDownList").enable(false);
+            $("#DefaultValueBoolChild").data("kendoDropDownList").enable(false);
+
+            $("#DefaultValueNumericChild").data("kendoNumericTextBox").enable(false);
+            $("#AltValueNumericChild").data("kendoNumericTextBox").enable(false);
+            $("#CCost").data("kendoNumericTextBox").enable(false);
+            $("#CAltCost").data("kendoNumericTextBox").enable(false);
+            $("#CMultCost").data("kendoNumericTextBox").enable(false);
+
+            $('.costChildGuideEditor input[name="CActiveSwitch"]').removeAttr('disabled');
+        }
+
+        datePickerChild.style.display = 'none';
+        dateRangePickerChild.style.display = 'none';
+        numBoxChild.style.display = 'none';
+        numBoxChild2.style.display = 'none';
+        altNumBoxChild.style.display = 'none';
+        altNumBoxChild2.style.display = 'none';
+        multCostBoxChild.style.display = 'none';
+        boolBoxChild.style.display = 'none';
+        defaultCostBoxChild.style.display = 'none';
+        altCostBoxChild.style.display = 'none';
+
+        if (e.model.CurrencyType) {
+            console.log(e.model.CurrencyType);
+            $("#CurrencyTypeChild").data("kendoMultiColumnComboBox").value(e.model.CurrencyType);
+        }        
+
+        if (e.model.CDataType == @((int)TmkCECostDataType.String)) {
+            defaultCostBoxChild.style.display = 'block';
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.Date)) {
+            datePickerChild.style.display = 'block';
+            defaultCostBoxChild.style.display = 'block';
+            if (e.model.CDefaultValue > "") {
+                $(`#DefaultValueDateChild_@pageId`).data("kendoDatePicker").value(kendo.parseDate(e.model.CDefaultValue, "dd-MMM-yyyy"));
+            }
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.DateRange)) {
+            dateRangePickerChild.style.display = 'block';
+            defaultCostBoxChild.style.display = 'block';
+            altCostBoxChild.style.display = 'block';
+            if (e.model.CDefaultValue > "") {
+                var dateRange = e.model.CDefaultValue.split(";");
+                var range = { start: kendo.parseDate(dateRange[0], "dd-MMM-yyyy"), end: kendo.parseDate(dateRange[1], "dd-MMM-yyyy") };
+                $("#DefaultValueDateRangeChild").data("kendoDateRangePicker").range(range);
+            }
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.Numeric)) {
+            numBoxChild.style.display = 'block';
+            numBoxChild2.style.display = 'block';
+            multCostBoxChild.style.display = 'block';
+            defaultCostBoxChild.style.display = 'block';
+            altCostBoxChild.style.display = 'block';
+            $("#DefaultValueNumericChild").data("kendoNumericTextBox").value(e.model.CDefaultValue);
+            $("#NumericOptChild").data("kendoDropDownList").value(e.model.COpts);
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.Boolean)) {
+            boolBoxChild.style.display = 'block';
+            defaultCostBoxChild.style.display = 'block';
+            altCostBoxChild.style.display = 'block';
+            $("#DefaultValueBoolChild").data("kendoDropDownList").value(e.model.CDefaultValue);
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.NumericRange)) {
+            numBoxChild.style.display = 'block';
+            numBoxChild2.style.display = 'block';
+            altNumBoxChild.style.display = 'block';
+            altNumBoxChild2.style.display = 'block';
+            multCostBoxChild.style.display = 'block';
+            defaultCostBoxChild.style.display = 'block';
+            altCostBoxChild.style.display = 'block';
+            $("#DefaultValueNumericChild").data("kendoNumericTextBox").value(e.model.CDefaultValue);
+            $("#AltValueNumericChild").data("kendoNumericTextBox").value(e.model.CAltValue);
+            $("#NumericOptChild").data("kendoDropDownList").value(e.model.COpts);
+            $("#NumericAltOptChild").data("kendoDropDownList").value(e.model.CAltOpts);
+        }
+    }
+
+    function costChildSave(e) {
+        var datePickerChild = $(`#DefaultValueDateChild_@pageId`).data("kendoDatePicker");
+        var dateRangePickerChild = $("#DefaultValueDateRangeChild").data("kendoDateRangePicker");        
+        var boolBoxChild = $("#DefaultValueBoolChild").data("kendoDropDownList");
+        var numBoxChild = $("#DefaultValueNumericChild").data("kendoNumericTextBox");
+        var numBoxOptChild = $("#NumericOptChild").data("kendoDropDownList");
+        var altNumBoxChild = $("#AltValueNumericChild").data("kendoNumericTextBox");
+        var altNumBoxOptChild = $("#NumericAltOptChild").data("kendoDropDownList");
+        var currencyTypeChild = $("#CurrencyTypeChild").data("kendoMultiColumnComboBox");
+
+        e.model.CurrencyType = currencyTypeChild.value();
+
+        if (e.model.CDataType == @((int)TmkCECostDataType.String)) {
+            e.model.set("CDefaultValue", "");
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.Date)) {
+            e.model.set("CDefaultValue", kendo.toString(datePickerChild.value(), "dd-MMM-yyyy"));
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.DateRange)) {
+            var temp = "";
+            if (dateRangePickerChild.range()) {
+                temp = kendo.toString(dateRangePickerChild.range().start, "dd-MMM-yyyy") + ";" + kendo.toString(dateRangePickerChild.range().end, "dd-MMM-yyyy");
+                temp = temp.replace("null", "");
+            }
+            e.model.set("CDefaultValue", temp);
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.Numeric)) {
+            e.model.set("CDefaultValue", numBoxChild.value());
+            e.model.set("COpts", numBoxOptChild.value());
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.NumericRange)) {
+            e.model.set("CDefaultValue", numBoxChild.value());
+            e.model.set("COpts", numBoxOptChild.value());
+            e.model.set("CAltValue", altNumBoxChild.value());
+            e.model.set("CAltOpts", altNumBoxOptChild.value());
+        }
+        else if (e.model.CDataType == @((int)TmkCECostDataType.Boolean)) {
+            e.model.set("CDefaultValue", boolBoxChild.value());
+        }
+
+        if (e.model.CDataType != @((int)TmkCECostDataType.String) && (e.model.CDefaultValue == "" || !e.model.CDefaultValue)) {
+            e.preventDefault();
+            alert('@Localizer["Default value is required."]');
+        }
+
+        if (!e.model.CCost) {
+            e.model.CCost = 0;
+        }   
+        
+        //Keep parent row id (CostId) to persist expanded rows
+        var parentGrid = $("#tmkCECountryCostGrid").data("kendoGrid");
+        parentGridExpandedRows = $.map(parentGrid.tbody.children(':has(> .k-hierarchy-cell .k-i-collapse)'), function (row) {           
+            var rowData = parentGrid.dataItem($(row));           
+            return rowData.CostId;
+        });
+    }
+
+    function costChildDataBound(e) {
+        var grid = this;
+        var columns = e.sender.columns;
+        var columnIndex = grid.wrapper.find(".k-grid-header [data-field=" + "CDefaultValue" + "]").index();
+        grid.tbody.find("tr[role='row']").each(function () {
+            var row = grid.dataItem(this);
+            //if (row.CCPICost) {
+            //    $(this).find(".k-grid-edit").attr("hidden", true);
+            //    $(this).find(".k-grid-delete").attr("hidden", true);
+            //}
+
+            if (row.CDataType == @((int)TmkCECostDataType.Numeric)) {
+                var cell = $(this).children().eq(columnIndex);
+                cell.html(row.COpts + " " + row.CDefaultValue);
+            }
+            else if (row.CDataType == @((int)TmkCECostDataType.NumericRange)) {
+                var cell = $(this).children().eq(columnIndex);
+                if (row.CAltValue) {
+                    cell.html(row.COpts + " " + row.CDefaultValue + "; " + row.CAltOpts + " " + row.CAltValue);
+                }
+                else {
+                    cell.html(row.COpts + " " + row.CDefaultValue);
+                }
+                
+            }
+        });
+    }
+</script>
+
+<style>
+    .k-window, .k-edit-form-container, .modal-body #Description, #Cost, .k-button {
+        border-top-left-radius: .3rem;
+        border-top-right-radius: .3rem;
+        border-bottom-left-radius: .3rem;
+        border-bottom-right-radius: .3rem;
+    }
+
+    .k-edit-form-container .k-edit-buttons {
+        padding-top: 20px;
+    }
+
+    .k-window-titlebar {
+        padding-bottom: 0;
+    } 
+    
+    html #tmkCECountryCostGrid tr.k-detail-row:hover {
+        background: transparent !important;
+    }
+
+</style>

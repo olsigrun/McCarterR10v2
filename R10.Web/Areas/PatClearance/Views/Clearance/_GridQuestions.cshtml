@@ -1,0 +1,150 @@
+﻿@model PacQuestionGridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@inject IAuthorizationService AuthorizationService
+
+@{ 
+    var settings = await Settings.GetSetting();
+    // this tab uses main detail page permission
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    bool isUserModify = (await AuthorizationService.AuthorizeAsync(User, PatentClearanceAuthorizationPolicy.FullModify)).Succeeded;
+    //ONLY DEFAULT INVENTOR OR MODIFY USERS CAN EDIT QUESTIONS
+    bool canEditRecord = (detailPagePermission.CanEditRecord || isUserModify) && (!detailPagePermission.CanEditRemarksOnly);
+    var gridName = $"{Model.GroupName}Grid_{ViewData["PageId"]}"; 
+}
+
+<style>
+    #@(gridName).k-grid td {
+        padding: 0.7em;
+    }
+
+    textarea::placeholder {
+        margin-bottom: 0.1rem;
+        color: var(--text-label);
+        font-weight: 400;
+        white-space: normal;
+        font-size: .9rem;
+    }
+</style>
+
+
+<script id="textArea-template" type="text/x-kendo-template">
+    @if (canEditRecord)
+    {
+        <textarea class="form-control #=PacQuestionId#" rows="2" style="width:95%;" data-bind="value:Answer" placeholder="#=Placeholder#">#=Answer#</textarea>
+    }
+    else
+    {
+        <textarea class="form-control #=PacQuestionId#" rows="2" style="width:95%;" data-bind="value:Answer" readonly>#=Answer#</textarea>
+    }
+</script>
+
+<script id="date-template" type="text/x-kendo-template">
+    @if (canEditRecord)
+    {
+        <input data-role="datepicker" data-bind="value: Answer" data-format="dd-MMM-yyyy" data-date-input="true" value="#=kendo.toString(kendo.parseDate(Answer),'dd-MMM-yyyy')#">
+    }
+    else
+    {
+        <input type="text" class="form-control" style="width:auto;" readonly value="#= (Answer) ? kendo.toString(kendo.parseDate(Answer),'dd-MMM-yyyy') : ''#" />        
+    }
+</script>
+
+<script id="dropDown-template" type="text/x-kendo-template">
+    @if (canEditRecord)
+    {
+        <input data-bind="value: Answer" data-value-field="Value" data-text-field="Text" data-source="yesNoDS" data-role="dropdownlist" value="#=Answer#"/>
+    }
+    else
+    {
+        <input type="text" class="form-control" style="width:auto;" readonly value="#=Answer#" />
+    }
+</script>
+
+<script>    
+    var textTemplate = kendo.template($('#textArea-template').html());
+    var dateTemplate = kendo.template($('#date-template').html());
+    var boolTemplate = kendo.template($('#dropDown-template').html());
+
+    var yesNoDS = new kendo.data.DataSource({
+        data: [{ Value: "", Text: "" }, { Value: "Yes", Text: "Yes" }, { Value: "No", Text: "No" }]
+    });
+
+    function selectionTemplate(e) {        
+        if (e.QuestionId) {            
+            if ('@canEditRecord' ==  'True') {
+                return kendo.format("<input style='width:450px; height:auto;' data-bind='value: Answer' data-value-field='Value' data-text-field='Text' data-source='selectionDSTemp({1})' data-role='dropdownlist' value='{0}'/>", e.Answer, e.QuestionId); 
+            }
+            else {
+                return kendo.format("<input style='width:50%; height:auto;' type='text' class='form-control' readonly value='{0}'/>", e.Answer); 
+            }          
+        }
+    }  
+
+    function selectionDSTemp(e) {        
+        return new kendo.data.DataSource({            
+            transport: {
+                read: {
+                    url: "@Url.Action("GetQuestionSelectionList", "PacQuestion")",
+                    data: { questionId: e }
+                }
+            }
+        });
+    }
+
+</script>
+
+@(Html.Kendo().Grid<PacQuestionViewModel>()
+        .Name(gridName)
+        .Columns(columns =>
+        {
+            columns.Bound(c => c.PacQuestionId).Hidden();
+            columns.Bound(c => c.QuestionGuide)
+                .ClientTemplate("<label id='questionGuide' class='#=RequiredOnSubmission ? 'required' : ''#' style='white-space: normal;'>#=kendo.htmlEncode(QuestionGuide)#</label>")
+                .HeaderHtmlAttributes(new { @class = "d-none" })
+                .HtmlAttributes(new { style = "width: 50%;" });
+            columns.Bound(c => c.Answer)
+                .ClientTemplate("#= (Answer == null) ? '' : AnswerType.toLowerCase() == 'string' ? textTemplate(data) : AnswerType.toLowerCase() == 'bool' ? boolTemplate(data) : AnswerType.toLowerCase() == 'datetime' ? dateTemplate(data) : AnswerType.toLowerCase() == 'selection' ? selectionTemplate(data) : kendo.htmlEncode(Answer)#")
+                .HeaderHtmlAttributes(new { @class = "d-none" })
+                .HtmlAttributes(new { @class = "answer-box " + Model.GroupName });
+
+        })
+        .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+        .Pageable()
+        .ToolBar(toolbar =>
+        {
+            if (canEditRecord)
+            {
+                toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+            }
+
+        })
+        .Editable(editable => editable.Enabled(canEditRecord).Mode(GridEditMode.InCell))
+        .AutoBind(false)
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Batch(true)
+            .ServerOperation(false)
+            .PageSize(settings.SubFormPageSize)            
+            .Model(model =>
+            {
+                model.Id(q => q.PacQuestionId);
+                model.Field(q => q.QuestionGuide).Editable(false);
+            })
+            .Read(read => read.Action("GridRead", "PacQuestion", new { pacId = Model.PacId, groupId = Model.GroupId }))
+            .Update(update => update.Action("GridUpdate", "PacQuestion", new { pacId = Model.PacId }))
+            .Events(events =>
+            {
+                events.Error("page.gridErrorHandler");
+                //FORMAT DATE ANSWER
+                events.Change($"function (e) {{ if (e.field === 'Answer' && e.items[0].AnswerType.toLowerCase() == 'datetime') {{ const answer = e.items[0].Answer; e.items[0].Answer = kendo.toString(kendo.parseDate(answer, \"ddd MMM dd yyyy HH:mm:ss 'GMT'zzz\", 'en-US'),'yyyy-MM-ddTHH:mm:ss'); }} }}");
+            })
+        )
+         .Events(events =>
+         {
+             events.DataBound("function (e) { var grid = this; this.tbody.find('tr').each(function () { var item = grid.dataItem(this); kendo.bind(this, item); }) }");
+         })
+        .HtmlAttributes(new { @class = "kendo-Grid" })
+)

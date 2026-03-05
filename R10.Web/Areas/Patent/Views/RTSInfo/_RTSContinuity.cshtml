@@ -1,0 +1,55 @@
+﻿@model RTSContinuityViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div>
+    <span>@Localizer["Parent Continuity"]</span>
+    @(Html.Kendo().Grid(Model.ParentContinuities).Name("rtsSearchContinuityParentGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(c => c.Description);
+              columns.Bound(c => c.ParentNo);
+              columns.Bound(c => c.ParentStatus);
+              columns.Bound(c => c.FilingDate).Format("{0:dd-MMM-yyyy}");
+              columns.Bound(c => c.PatentNo);
+          })
+        //  .Pageable()
+          .Sortable(sort => sort.AllowUnsort(false))
+          .AutoBind(true)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .Batch(true)
+              .PageSize(10)
+              .ServerOperation(false)
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+
+              })
+          )
+          .HtmlAttributes(new {@class = "kendo-Grid" })
+          )
+</div>
+<br/>
+<div>
+    <span>@Localizer["Child Continuity"]</span>
+    @(Html.Kendo().Grid(Model.ChildContinuities).Name("rtsSearchContinuityChildGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(c => c.Description);
+                  })
+               //   .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .Batch(true)
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("page.gridErrorHandler");
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

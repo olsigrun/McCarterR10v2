@@ -1,0 +1,52 @@
+﻿@model PageViewModel
+@inject ISystemSettings<PatSetting> Settings;
+@inject IStringLocalizer<InventionResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var familyNumberOn = settings.IsFamilyNumberOn;
+    var isFamilyNumberOn = settings.IsFamilyNumberOn;
+
+    var toolbarTemplate = Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"],true,Localizer["Export Settings"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-server");
+    var exportToExcelUrl = Url.Action("ExportToExcel");
+    var exportToExcelSettingsUrl = Url.Action("GetExportSettings");
+}
+
+@(Html.Kendo().Grid<InventionSearchResultViewModel>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(i => i.CaseNumber).Title(caseNumberLabel)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", "Invention", new { id = "#: InvId#", fromSearch = true }), "CaseNumber"))
+                        .HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(i => i.FamilyNumber)
+                        .HtmlAttributes(new { @class = "text-nowrap" })
+                        .MinScreenWidth(1200).Visible(isFamilyNumberOn);
+                    columns.Bound(i => i.DisclosureStatus).MinScreenWidth(768);
+                    columns.Bound(i => i.InvTitle)
+                        .HtmlAttributes(new { style = "max-width: 400px;" });
+                    columns.Bound(i => i.ClientCode).Title(clientLabel).MinScreenWidth(992);
+                    //columns.Bound(i => i.CreatedBy).Hidden();
+                    //columns.Bound(i => i.UpdatedBy).Hidden();
+                    //columns.Bound(i => i.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    //columns.Bound(i => i.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .ColumnMenu()
+                .Excel(excel => excel.FileName("InventionList.xlsx").AllPages(true))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error(settings.IsSharePointIntegrationOn ? "inventionPage.searchResultGridSharePointError" : "inventionPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("inventionPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "Invention").Data("inventionPage.gridMainSearchFilters"))
+                    .Sort(sort => sort.Add(i => i.CaseNumber))
+                )
+                .HtmlAttributes(new { @class = $"kendo-Grid {(settings.ShowSearchButtonInMainScreens ? "no-refine-search" : "")}", data_export_excel_url = @exportToExcelUrl, data_export_excel_settings_url = @exportToExcelSettingsUrl })
+)

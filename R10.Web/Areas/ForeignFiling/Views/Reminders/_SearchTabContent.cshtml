@@ -1,0 +1,38 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{    
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="ffRemindersSearchMainTabContent" aria-labelledby="ffRemindersSearchMainTab" role="tabpanel">
+        <input type="hidden" name="Token" value="" />
+        <input type="hidden" name="InstructByDate" value="" />
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DueDateFrom">@Localizer["Due Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DueDateTo">@Localizer["Due Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Invention.Client.ClientCode">@clientsLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("Invention.Client.ClientCode", clientLabel, clientNameLabel, "PortfolioReview"))
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

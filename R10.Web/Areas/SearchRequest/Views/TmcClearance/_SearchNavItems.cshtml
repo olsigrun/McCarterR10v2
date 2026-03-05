@@ -1,0 +1,35 @@
+﻿@inject IStringLocalizer<TrademarkResource> Localizer
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@inject ITmcQuestionnaireService questionGroupService
+@{
+    List<TmcQuestionTabViewModel> questionTabs = new List<TmcQuestionTabViewModel>();
+    questionTabs = await questionGroupService.TmcQuestionGroups
+                                .OrderBy(g => g.OrderOfEntry)
+                                .Select(r => new TmcQuestionTabViewModel
+                                        {
+                                            GroupName = r.GroupName.Replace(" ", ""),
+                                            TabLabel = r.GroupName,
+                                            GroupId = r.GroupId
+                                        })
+                                .ToListAsync();
+}
+
+<li class="nav-item">
+    <a class="nav-link active" id="tmcClearanceSearchMainTab" data-toggle="tab" href="#tmcClearanceSearchMainTabContent" role="tab" aria-controls="tmcClearanceSearchMainTabContent" aria-selected="true" title="@Localizer["Case Info"]">@Localizer["Case Info"]</a>
+</li>
+
+@{
+    for (var tabNo = 0; tabNo < questionTabs.Count; tabNo++)
+    {
+        var groupName = questionTabs[tabNo].GroupName + "Search";
+        var tabLabel = questionTabs[tabNo].TabLabel;
+        <li class="nav-item">
+            <a class="nav-link" data-toggle="tab" id="@groupName" href="#@(groupName)Content" role="tab" aria-controls="@(groupName)Content" aria-selected="false" title="@Localizer[tabLabel]">@Localizer[tabLabel]</a>
+        </li>
+    }
+}
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmcClearanceSearchOtherInfoTab" href="#tmcClearanceSearchOtherInfoTabContent" role="tab" aria-controls="tmcClearanceSearchOtherInfoTabContent" aria-selected="false" title="@Localizer["Other Info"]">@Localizer["Other Info"]</a>
+</li>

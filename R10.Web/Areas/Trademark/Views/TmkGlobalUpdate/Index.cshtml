@@ -1,0 +1,301 @@
+﻿@inject IStringLocalizer<SharedResource> SharedLocalizer
+
+@{
+    ViewBag.Title = SharedLocalizer["Trademark Global Update"];
+    var label1 = "This screen will help you run batch update for the most commonly updated fields based on optional criteria.";
+    var label2 = "Please select the field to update. On the UPDATE FROM, select the data you want to change; on the UPDATE TO, specify the information that will replace the data.";
+    var label3 = "Enter any applicable criteria to narrow down the record selection.";
+    var label4 = "View the affected records and run the update on the 'Records Affected' tab.";
+    var screen = "tmkGlobalUpdate";
+    var dataTemplate = "<div class='d-flex'><div style='width:120px'><span class='k-list-item-text'>#: data.EntityCode #</span></div><div><span class='k-list-item-text'>#: data.EntityName #</span></div></div>";
+}
+
+<div class="container-fluid" style="font-size: .9rem">
+    <input type="hidden" id="prevDisabledElt" value="">
+    <div>
+        <h3 class="page-title">@ViewBag.Title</h3>
+    </div>
+    <div class="text-md-left">
+        <div class="border p-2 col-xl-12 col-lg-13 col-md-12 col-12">
+            <span><b>@SharedLocalizer[label1]</b></span>
+            <ul>
+                <li>@SharedLocalizer[label2]</li>
+                <li>@SharedLocalizer[label3]</li>
+                <li>@SharedLocalizer[label4]</li>
+            </ul>
+        </div>
+        <br />
+        <div id="dataContainer" class="container-fluid">
+            <div class="col-md-12">
+                <div class="form-row">
+                    <div class="form-group col-xl-2 col-lg-1 col-md-auto col-1">                        
+                    </div>
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-3 col-12">
+                        <label for="UpdateField">&nbsp;@SharedLocalizer["Data to Update"]</label>
+                        @await Component.InvokeAsync("ComboBox", new
+                        {
+                            name = "UpdateField",
+                            textProperty = "Text",
+                            valueProperty = "Value",
+                            controller = "TmkGlobalUpdate",
+                            area = "Trademark",
+                            action = "GetPicklistUpdateFields",
+                            screen = screen,
+                            limitToList = true,
+                            onChange = "tmkGlobalUpdate.updateFieldChange"
+                        })
+                    </div>
+                    <div class="form-group col-xl-1 col-lg-1 col-md-auto col-1"> 
+                    </div>
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-4 col-12 update-text-group">
+                        <label for="FromData">&nbsp;@SharedLocalizer["Update From"]</label>
+                        @await Component.InvokeAsync("ComboBoxCascade", new
+                        {
+                            name = "FromData",
+                            textProperty = "EntityCode",
+                            valueProperty = "EntityId",
+                            itemTemplate = dataTemplate,
+                            controller = "TmkGlobalUpdate",
+                            area = "Trademark",
+                            action = "GetPicklistFromData",
+                            data = "function() { return tmkGlobalUpdate.getUpdateFieldFromParam(); }",
+                            screen = screen,
+                            cascadeFrom = "UpdateField_tmkGlobalUpdate",
+                            onChange = "tmkGlobalUpdate.fromDataChange"
+                        })
+                    </div>
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-4 col-12 update-date-group d-none">
+                        <label for="FromData">&nbsp;@SharedLocalizer["Update From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromDateData") {Screen = screen, OnChange = "tmkGlobalUpdate.fromDataChange"})
+                    </div>
+                    <div class="col-xl-1 col-lg-1 col-md-auto col-1">
+                    </div>
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-4 col-12 update-text-group">
+                        <label for="ToData">&nbsp;@SharedLocalizer["Update To"]</label>
+                        @await Component.InvokeAsync("ComboBoxCascade", new
+                        {
+                            name = "ToData",
+                            textProperty = "EntityCode",
+                            valueProperty = "EntityId",
+                            itemTemplate = dataTemplate,
+                            controller = "TmkGlobalUpdate",
+                            area = "Trademark",
+                            action = "GetPicklistToData",
+                            data = "function() { return tmkGlobalUpdate.getUpdateFieldToParam(); }",
+                            screen = screen,
+                            cascadeFrom = "UpdateField_tmkGlobalUpdate",
+                            onChange = "tmkGlobalUpdate.fromDataChange"
+                        })
+                    </div>
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-4 col-12 update-date-group d-none">
+                        <label for="ToData">&nbsp;@SharedLocalizer["Update To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToDateData"){Screen = screen})
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-xl-2 col-lg-1 col-md-auto col-1">
+                    </div>
+                    <div class="d-flex">
+                        <div class="dedocket-group pl-2 pr-5 d-none">
+                            <input type="checkbox" id="DeDocketActions" />
+                            <label class="font-weight-bold">@SharedLocalizer["De-Docket All Outstanding Deadlines for affected cases"]</label>
+                            <div>
+                                <div>
+                                    <label class="font-weight-bold">@SharedLocalizer["Populate blank Taken date"]</label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="DeDocketTakenDateFrom" class="boolean" checked value="1" />
+                                    <label>@SharedLocalizer["Current Date"]</label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="DeDocketTakenDateFrom" class="boolean" value="2" />
+                                    <label>@SharedLocalizer["Due Date"]</label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="DeDocketTakenDateFrom" class="boolean" value="3" />
+                                    <label>@SharedLocalizer["Custom Date"]</label>
+                                </div>
+                            </div>
+                            <div>
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DeDocketTakenDate") {Value=DateTime.Now})
+                            </div>
+
+                        </div>
+                        <div class="status-date-group d-none">
+                            <input type="checkbox" id="UpdateStatusDate" />
+                            <label class="font-weight-bold">@SharedLocalizer["Update Status Date"]</label>
+                            <div class="form-group float-label">
+                                <label>@SharedLocalizer["New Status Date"]</label>
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("StatusDate") {Value=DateTime.Now})
+                            </div>
+                        </div>
+                        <div class="attorney-group d-none">
+                            <div>
+                                <div>
+                                    <label class="font-weight-bold">@SharedLocalizer["Please select attorney position"]</label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="SelectAttorneyPosition" class="boolean" checked value="1" />
+                                    <label>@SharedLocalizer["All attorney positions"]</label>
+                                </div>
+                                <div>
+                                    <input type="radio" name="SelectAttorneyPosition" class="boolean" value="2" />
+                                    <label>@SharedLocalizer["Select attorney position"]</label>
+                                    <div class="atty-group-position d-none">
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilter1">@SharedLocalizer["[1]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilter1" id="AttorneyFilter1" checked value="A1">
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilter2">@SharedLocalizer["[2]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilter2" id="AttorneyFilter2" checked value="A2">
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilter3">@SharedLocalizer["[3]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilter3" id="AttorneyFilter3" checked value="A3">
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilter4">@SharedLocalizer["[4]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilter4" id="AttorneyFilter4" checked value="A4">
+                                        </div>
+
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilter5">@SharedLocalizer["[5]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilter5" id="AttorneyFilter5" checked value="A5">
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilterR">@SharedLocalizer["[Responsible]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilterR" id="AttorneyFilterR" checked value="AR">
+                                        </div>
+                                        <div class="form-check form-check-inline">
+                                            <label class="form-check-label mr-1" for="AttorneyFilterD">@SharedLocalizer["[Due date]"]</label>
+                                            <input class="form-check-input" type="checkbox" name="AttorneyFilterD" id="AttorneyFilterD" checked value="AD">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-md-3">
+                    </div>
+                    <div class="form-group col-md">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>        
+    <br />
+    <ul class="nav nav-tabs tab-header nav-tabs-horizontal" id="update-tab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="Criteria-tab" data-toggle="tab" href="#tab-Criteria" role="tab" aria-controls="Criteria-tab" aria-selected="true">@SharedLocalizer["Update Criteria"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="Records-tab" data-toggle="tab" href="#tab-Records" role="tab" aria-controls="Records-tab" aria-selected="false">@SharedLocalizer["Records Affected"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="Log-tab" data-toggle="tab" href="#tab-Log" role="tab" aria-controls="Log-tab" aria-selected="false">@SharedLocalizer["Update History"]</a>
+        </li>
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane border border-top-0 px-4 h-100 show active" id="tab-Criteria" role="tabpanel">
+            <br />
+            @await Html.PartialAsync("_UpdateCriteria")
+        </div>
+        <div class="tab-pane border border-top-0 px-4 h-100" id="tab-Records" role="tabpanel">
+            <br />
+            @await Html.PartialAsync("_RecordsAffected")
+        </div>
+        <div class="tab-pane border border-top-0 px-4 h-100" id="tab-Log" role="tabpanel">
+            <br />
+            @await Html.PartialAsync("_UpdateLog")
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+    $(document).ready(function () {
+        tmkGlobalUpdate.controllerUrl = '@(ViewContext.HttpContext.Request.PathBase)/Trademark/';
+        tmkGlobalUpdate.bindEvents();
+        tmkGlobalUpdate.attorneyPositionChange();
+
+        const horizontalTabs = $(this).find('.nav-tabs-horizontal');
+
+        //initialize scrolling+sticky tabs
+        if (horizontalTabs.length > 0) {
+            horizontalTabs.scrollingTabs();
+            horizontalTabs.stickyTabs();
+        }
+
+        //TODO reuse floatLabels.js
+        $(this).find(".float-label").each(function () {
+            const container = $(this);
+
+            const input = container.find('input, textarea, select');
+            input.resetFloatLabel();
+
+            var activate = function (el) {
+                el.closest(".float-label").addClass("active").removeClass("inactive");
+
+                if (el.attr("data-placeholder") !== null)
+                    el.attr("placeholder", el.attr("data-placeholder"));
+
+                if (!el.is(":focus"))
+                    el.resetFloatLabel();
+            };
+
+            input.on("focus input change", function (e) {
+                activate($(this));
+            });
+
+
+            //workaround for clear button (x) on kendo combobox
+            //which fires combobox change but not input change
+            //and does not set focus on combobox
+            container.find("input[data-role='combobox']").each(function () {
+                const comboBox = $(this).data("kendoComboBox");
+                if (comboBox) {
+                    comboBox.bind("change", function () {
+                        //TODO: fix issue --> have to click "x" twice if combo has default value (detail screen)
+                        const el = this.input;
+                        if (this.text() === "" && !el.is(":focus")) {
+                            el.focus();
+                        }
+                        else
+                            activate(el);
+                    });
+                }
+            });
+
+            //workaround for clear button (x) on kendo multiselect
+            //which fires multiselect change but not input change
+            container.find("select[data-role='multiselect']").each(function () {
+                $(this).data("kendoMultiSelect").bind("change", function () {
+                    this.element.resetFloatLabel();
+                    console.log(this);
+                });
+            });
+
+            input.on("blur", function () {
+                $(this).resetFloatLabel();
+            });
+
+            if ($(input).attr("autofocus") !== undefined)
+                $(input).focus();
+        });
+
+        //END TODO
+    });
+        
+</script>
+
+<style>
+    .float-label.inactive:not(.disabled) > label {
+        font-size: .75rem;
+    }
+
+    label {
+        font-size: 0.75rem;
+    }
+</style>

@@ -1,0 +1,66 @@
+﻿@model List<PatWorkflowCreateActionViewModel>
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="modal fade" id="idsActionDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="SaveWorkflowAction">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Please Confirm"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+                        <p class="pt-2">@Localizer["Do you want to generate actions for this record?"]</p>
+                        <input type="hidden" id="AppId" name="AppId" value="@(ViewBag.AppId)" />
+
+                        <div class="row pb-2">
+                                <div class="col-md-3">
+                                    <label class="required">@Localizer["Generate?"]</label>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="required">@Localizer["Action Type"]</label>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="required">@Localizer["Base Date"]</label>
+                                </div>
+                        </div>
+                        @foreach (var item in Model)
+                        {
+                            <div class="row action-type-row pb-2">
+                                <div class="col-md-3">
+                                    <input type="checkbox" id="Generate" name="Generate" checked class="toggle-option">
+                                </div>
+                                <div class="col-md-6">
+                                    <span>@item.ActionType</span>
+                                    <input type="hidden" id="ActionTypeId" name="ActionTypeId" value="@(item.ActionTypeId)" />
+                                </div>
+                                <div class="col-md-3">
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("BaseDate") { Value = item.BaseDate,Id=$"BaseDate_{item.ActionTypeId}",ValidationMessage=Localizer["Base Date is required."].ToString()})
+                                </div>
+                            </div>
+                        }
+
+
+                    </div>
+                </div>
+                <div class="modal-footer" style="border-top:none">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Ok"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,115 @@
+﻿@model List<RTSPFSPatentWatchOutput>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var ownerNameLabel = settings.LabelOwnerName;
+    var counter = 0;
+}
+<table class="patent-watch-table">
+    <thead style="background-color: #8a9197;color: white;">
+        <tr>
+            <th class="patent-watch-th">
+                @Localizer["Country"]
+            </th>
+            <th class="patent-watch-th">
+                @Localizer["Title"]
+            </th>
+            <th class="patent-watch-th">
+                @Localizer["Latest Event"]
+            </th>
+            <th style="width:8%" class="patent-watch-th">
+                @Localizer["Application No."]
+            </th>
+            <th style="width:8%" class="patent-watch-th">
+                @Localizer["Publication No."]
+            </th>
+            <th style="width:8%" class="patent-watch-th">
+                @Localizer["Patent No."]
+            </th>
+            <th class="patent-watch-th">
+                @Localizer["Status"]
+            </th>
+        </tr>
+        <tr>
+            <th class="patent-watch-th"></th>
+            <th class="patent-watch-th">@Localizer[ownerNameLabel]</th>
+            <th class="patent-watch-th">@Localizer["Event Date"]</th>
+            <th class="patent-watch-th">@Localizer["Filing Date"]</th>
+            <th class="patent-watch-th">@Localizer["Publication Date"]</th>
+            <th class="patent-watch-th">@Localizer["Issue Date"]</th>
+            <th class="patent-watch-th">@Localizer["Remarks"]</th>
+        </tr>
+    </thead>
+    @foreach (var item in Model)
+    {
+        counter++;
+
+        <tr style="background-color: @(counter % 2==0 ? "rgba(116, 112, 114, 0.08)" : "white")">
+            <td class="patent-watch-td">
+                <span>@item.Country</span>
+            </td>
+            <td class="patent-watch-td">
+                <a href='@item.LinkUrl' target='_blank'>@item.Title</a>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.EventCode</span>
+                <span>@item.EventDesc</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.AppNo</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.PubNo</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.PatNo</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.CurrentStatus</span>
+            </td>
+        </tr>
+        <tr style="background-color: @(counter % 2==0 ? "rgba(116, 112, 114, 0.08)" : "white")">
+            <td class="patent-watch-td"></td>
+            <td class="patent-watch-td">@item.OwnerName</td>
+            <td class="patent-watch-td">
+                <span>@item.EventDate.FormatToDisplay()</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.FilDate.FormatToDisplay()</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.PubDate.FormatToDisplay()</span>
+            </td>
+            <td class="patent-watch-td">
+                <span>@item.IssDate.FormatToDisplay()</span>
+            </td>
+            <td class="patent-watch-td">
+                @item.Remarks
+            </td>
+        </tr>
+        <tr style="background-color: @(counter % 2==0 ? "rgba(116, 112, 114, 0.08)" : "white")">
+            <td class="patent-watch-td"></td>
+            <td class="patent-watch-td" colspan="6">@Localizer["Keywords"]:&nbsp;@item.Keywords</td>
+        </tr>
+    }
+</table>
+<style>
+    .patent-watch-table {
+        border: 1px solid rgba(116, 112, 114, 0.08);
+        border-collapse: collapse;
+        font-size: 15px;
+    }
+
+    .patent-watch-th {
+        border-left: 1px solid white;
+        border-collapse: collapse;
+        padding: 3px;
+    }
+
+    .patent-watch-td {
+        border: 1px solid rgba(116, 112, 114, 0.08);
+        border-collapse: collapse;
+        padding: 5px;
+    }
+</style>

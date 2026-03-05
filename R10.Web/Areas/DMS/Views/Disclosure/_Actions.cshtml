@@ -1,0 +1,86 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var dmsIdParam = $"{{dmsId: {Model.Id}}}";
+    var permission = Model.Permission;
+    var getFilter = "disclosurePage.GetActionFilter(" + Model.Id + ")";
+}
+
+
+<br />
+<div class="d-flex justify-content-center ">
+    <div class="radio m-6">
+        <label>Display: </label>
+        <input type="radio" name="ActionViewOption" id="OutstandingOnly" value="1" onclick="disclosurePage.refreshActionGrid(@Model.Id)" checked/>
+        <label for="OutstandingOnly">Outstanding Actions Only</label>
+        <input type="radio" name="ActionViewOption" id="All" value="0" onclick="disclosurePage.refreshActionGrid(@Model.Id)"/>
+        <label for="All">All Actions</label>
+    </div>
+    <br />
+</div>
+
+<div class="row form-group">
+    <div class="col-md-12 col-md-offset-5 mb-2" id="inventionAbstractContainer">
+        @(Html.Kendo().Grid<DMSDueDateDetail>
+                ()
+                .Name("disclosureActionGrid")
+                .Columns(columns =>
+                {
+                    columns.Bound(p => p.ActionDue).ClientTemplate("<a href='" + Url.Action("Detail", "DMSActionDue") + "/#= ActId #' " + ">#= ActionDue #</a>").Width(250);
+                    columns.Bound(d => d.DueDate).EditorTemplateName("Date").ClientTemplate("#= (DueDate == null) ? '' : kendo.toString(DueDate,'dd-MMM-yyyy')#").Width(130).Sortable(true).MinScreenWidth(546);
+                    columns.Bound(p => p.Indicator).ClientTemplate("#=Indicator#").EditorTemplateName("ComboBox").EditorViewData(new { action = "GetPicklistData", controller = "DMSIndicator", area = "DMS", property = "Indicator" }).Width(130).MinScreenWidth(646);
+                    columns.Bound(d => d.DateTaken).EditorTemplateName("Date").ClientTemplate("#= (DateTaken == null) ? '' : kendo.toString(DateTaken,'dd-MMM-yyyy')#").Width(130).Sortable(true).MinScreenWidth(796);
+                    columns.Bound(d => d.Remarks).Width(150).EditorTemplateName("TextArea").EditorViewData(new { property = "Remarks" }).MinScreenWidth(1100);
+                    columns.Command(command =>
+                    {
+                        if (permission.CanDeleteRecord)
+                            command.Custom("Delete").Click("function(e) {disclosurePage.kendoGridDeleteRecord(e,this)}").IconClass("k-icon fal fa-trash-alt");
+
+                    }).Width(10);
+                })
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .ToolBar(toolbar =>
+                {
+                    if (permission.CanAddRecord)
+                    {
+                        //toolbar.ClientTemplate("<a role='button' class='k-button k-button-icontext k-grid-Add' href='" + Url.Action("Add", "DMSActionDue", new {fromSearch = true}) + "'><span class='k-icon fas fa-plus'></span>Add</a>");
+                        toolbar.Custom().Name("Add").IconClass("k-icon fal fa-plus").Text("Add").HtmlAttributes(new { onclick = "disclosurePage.onAddAction()" });
+                    }
+                    if (permission.CanEditRecord && !permission.CanEditRemarksOnly)
+                    {
+                        toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                        toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                    }
+
+                })
+    .Editable(editable => editable.Enabled(permission.CanEditRecord && !permission.CanEditRemarksOnly)
+    .Mode(GridEditMode.InCell).
+    ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+
+    .Pageable(page => page.PageSizes(true).Refresh(true))
+    .Sortable()
+    .AutoBind(false)
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .Batch(true)
+    .PageSize(10)
+    .Model(model =>
+    {
+        model.Id(a => a.DDId);
+        model.Field(a => a.ActionDue).Editable(false);
+        model.Field(a => a.DueDate).Editable(false);
+        model.Field(a => a.Indicator).Editable(false);
+    })
+
+    .Read(read => read.Action("ActionsRead", "DMSAction").Data(@getFilter))
+    .Update(update => update.Action("ActionsUpdate", "DMSAction").Data(@dmsIdParam))
+    .Destroy(update => update.Action("ActionsDelete", "DMSAction"))
+    .Events(events =>
+    {
+        events.Error("page.gridErrorHandler");
+    })
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>
+</div>

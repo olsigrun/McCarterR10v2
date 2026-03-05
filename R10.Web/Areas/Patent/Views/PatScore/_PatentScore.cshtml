@@ -1,0 +1,422 @@
+﻿@model PatentScoreViewModel
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var seriesColors = settings.ColorScheme.Split("|");
+
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keywords"];
+    var showTechnologyChart = keywordLabel == "Technology";
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var readOnly = (bool)(ViewData["IsReadOnly"] ?? false);
+    var fullModify = !readOnly && (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.PatentScoreModify)).Succeeded;
+}
+<div class="modal fade" id="patScoreDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document" style="width: 1100px !important; max-width: 1100px !important;">
+        <div class="modal-content">
+            <form method="post" asp-action="PatentScoreUpdate">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Patent Score"]</h4>
+                    <span class="patScoreAction">
+                        <i class="fal fa-file-pdf pr-1 exporttopdf" title=@Localizer["Export to PDF"]></i>
+                    </span>
+                    <span class="patScoreAction">
+                        <i class="fal fa-file-powerpoint pr-1 exporttoppt" title=@Localizer["Export to PowerPoint"]></i>
+                    </span>
+                    <span class="patScoreAction">
+                        <i class="remove fal fa-times" data-dismiss="modal" title=@Localizer["Close"]></i>
+                    </span>
+                    
+                </div>
+                <div class="modal-body pt-3 patent-score-main">
+                    <div id="mainPatScoreDialog" class="container" style="width: 1100px !important; max-width: 1100px !important;">
+                        <input type="hidden" asp-for="AppId" />                        
+                        <div class="row">
+                            <div class="col-4"> 
+                                <div class="row">
+                                    <div class="col-md-6" style="padding-right:4px !important;">
+                                        <div class="form-group float-label">
+                                            <label for="CaseNumber">@caseNumberLabel</label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" readonly />
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3" style="padding:0 !important;">
+                                        <div class="form-group float-label">
+                                            <label asp-for="Country"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="Country" readonly />
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3" style="padding-left:4px !important;">
+                                        <div class="form-group float-label">
+                                            <label asp-for="SubCase"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="SubCase" readonly />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group float-label">
+                                            <div class="form-group float-label">
+                                                <label asp-for="AppTitle"></label>
+                                                <input type="text" class="form-control form-control-sm" asp-for="AppTitle" readonly />
+                                            </div>
+                                        </div>
+                                    </div>                                    
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6" style="padding-right:2px !important;">
+                                        <div class="form-group float-label">
+                                            <label asp-for="FilDate"></label>
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.FilDate.FormatToDisplay())" />
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6" style="padding-left:2px !important;">
+                                        <div class="form-group float-label d-flex">
+                                            <label asp-for="AppNumber"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="AppNumber" data-num-type="A" readonly />
+                                        </div>
+                                    </div>                                   
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6" style="padding-right:2px !important;">
+                                        <div class="form-group float-label">
+                                            <label asp-for="IssDate"></label>
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.IssDate.FormatToDisplay())" />
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6" style="padding-left:2px !important;">
+                                        <div class="form-group float-label d-flex">
+                                            <label asp-for="PatNumber"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="PatNumber" data-num-type="A" readonly />
+                                        </div>
+                                    </div>
+                                </div>                 
+                            </div>
+                            <div class="col-8">
+                                <div class="row widgetContainer">
+                                    <div class="col">
+                                        <div class="row">
+                                            <div class="col-4" style="padding-right:0 !important;">
+                                                <div style="font-size: 14px;">                                
+                                                    <span style="text-decoration: none; font-weight: 600;">                                    
+                                                        <span>@Localizer["No. of Forward Citations"]</span>
+                                                        <span class="forward-citation" title="@Localizer["Detail"]" style="cursor:pointer"><i class="pl-3 fal fa-search-plus mt-2"></i></span>
+                                                    </span>
+                                                </div>
+                                                <div style="font-size: 35px;">                                
+                                                    <span style="text-decoration: none; font-weight: 500; color: @seriesColors[0];">
+                                                        <span>@Model.ForwardCitationCount</span>
+                                                    </span>                                    
+                                                </div> 
+                                            </div>
+                                            <div class="col-4" style="padding-left:0 !important;padding-right:0 !important;">
+                                                 <div style="font-size: 14px;">                                
+                                                    <span style="text-decoration: none; font-weight: 600;">                                    
+                                                        <span>@Localizer["No. of Claims"]</span>
+                                                        <span><i class="pl-3 fal fa-square mt-2" style="visibility: hidden;"></i></span>
+                                                    </span>
+                                                </div>
+                                                <div style="font-size: 35px;">                                
+                                                    <span style="text-decoration: none; font-weight: 500; color: @seriesColors[0];">
+                                                        <span>@Model.ClaimCount</span>
+                                                    </span>                                    
+                                                </div>
+                                            </div>
+                                            <div class="col-4" style="padding-left:0 !important;">
+                                                <div style="font-size: 14px;">
+                                                    <span style="text-decoration: none; font-weight: 600;">
+                                                        <span>@Localizer["No. of Backward Citations"]</span>
+                                                        <span class="backward-citation" title="@Localizer["Detail"]" style="cursor:pointer"><i class="pl-3 fal fa-search-plus mt-2"></i></span>
+                                                    </span>
+                                                </div>
+                                                <div style="font-size: 35px;">
+                                                    <span style="text-decoration: none; font-weight: 500; color: @seriesColors[0];">
+                                                        <span>@Model.BackwardCitationCount</span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">                                           
+                                            <div class="col-4" style="padding-right:0 !important;">
+                                                <div style="font-size: 14px;">
+                                                    <span style="text-decoration: none; font-weight: 600;">
+                                                        <span>@Localizer["No. of Office Actions"]</span>
+                                                    </span>
+                                                </div>
+                                                <div style="font-size: 35px;">
+                                                    <span style="text-decoration: none; font-weight: 500; color: @seriesColors[0];">
+                                                        <span>@Model.OfficeActionCount</span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div class="col-4" style="padding-left:0 !important;padding-right:0 !important;">
+                                                <div style="font-size: 14px;">
+                                                    <span style="text-decoration: none; font-weight: 600;">
+                                                        <span>@Localizer["No. of Active Cases in the Family"]</span>
+                                                    </span>
+                                                </div>
+                                                <div style="font-size: 35px;">
+                                                    <span style="text-decoration: none; font-weight: 500; color: @seriesColors[0];">
+                                                        <span>@Model.SiblingCount</span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>    
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr/>
+                        <div class="row">
+                            <div class="col-4">
+                                <div class="row widgetContainer" style="margin-right:1px !important;">
+                                    <div class="patent-score-dialog d-flex">
+                                        <div class="align-self-center pr-0" style="width:80px !important;">
+                                            <h1 class="text-center average-score patent-score-average">@Model.AverageRating.ToString("N1")</h1>
+                                            <h6 class="text-center average-label">@Localizer["Average Rating"]</h6>
+                                        </div>
+                                        <div class="scores">
+                                            @foreach (var item in Model.PatScores)
+                                            {
+                                                <div class="d-flex">
+                                                    <h6 class="mr-auto pr-0 pt-2">@item.Category</h6>
+                                                    <div class="p-1">
+                                                        <div class="d-flex justify-content-between">
+                                                            <input type="text" name="rating" value="@item.Score" class="star-rating" data-score-id="@item.ScoreId" data-category-id="@item.CategoryId" data-min="0" data-max="5" data-step="1" @(fullModify ? "" : "readonly") />
+                                                            <span class="pl-2 toggle-remarks" style="cursor:pointer" data-category-id="@item.CategoryId"><i class="far @(string.IsNullOrEmpty(item.Remarks) ? "fa-comment-alt" : "fa-comment-alt-lines")" title="@Localizer["Show/Hide Remarks"]"></i></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="form-group float-label d-none" id="remarks-con-@item.CategoryId">
+                                                    <label for="remarks-@item.CategoryId">@Localizer["Rating Remarks"]</label>
+                                                    <textarea rows="4" class="form-control form-control-sm" id="remarks-@item.CategoryId" @(fullModify ? "" : "readonly")>@item.Remarks</textarea>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-8">
+                                <div class="row widgetContainer">
+                                    <div class="col-6">
+                                        <div class="emptyOverlay">
+                                            <div id="circle"><div id="no-data-text">@Localizer["No data available"]</div></div>
+                                        </div>
+                                        @(Html.Kendo().Chart<ChartDTO>()
+                                            .Name("patScorePrdSalePieChart")
+                                            .ChartArea(chartArea => chartArea
+                                            .Background("transparent")
+                                            .Width(300)
+                                            .Height(300)
+                                            )
+                                            .Title(title => title
+                                            .Text(@Localizer["Total Sales To Date"])
+                                            .Position(ChartTitlePosition.Top)
+                                            .Align(ChartTextAlignment.Left)
+                                            .Font("font-size: 14px !important; font-weight: 600 !important; text-decoration: none; fill: #3c3c3c")
+                                            )
+                                            .Legend(legend => legend
+                                            .Visible(true)
+                                            .Position(ChartLegendPosition.Bottom)
+                                            )
+                                            .Series(series => series
+                                            .Donut(m => m.Value, m => m.Category)
+                                            .StartAngle(-45)
+                                            //.ColorField("Color")
+                                            .ExplodeField("Explode")
+                                            .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+                                            .Labels(labels => labels
+                                            .Visible(true)
+                                            .Template("#= category#\n#= value#")
+                                            .Background("transparent")
+                                            .Position(ChartPieLabelsPosition.OutsideEnd)
+                                            .Align(ChartPieLabelsAlign.Column)
+                                            )
+                                            )
+                                            .DataSource(ds =>
+                                            {
+                                                ds.Read(read => read.Action("GetPrdSalePieChart", "PatScore", new { id = Model.AppId }));
+                                            })
+                                            .Events(events =>
+                                            {
+                                                events.DataBound("function(e) {var view = e.sender.dataSource.view(); $('.emptyOverlay').toggle(view.length === 0);}");
+                                            })
+                                            .SeriesColors(seriesColors)
+                                            .Tooltip(tooltip => tooltip
+                                            .Visible(true)
+                                            .Template("#= dataItem.Category #: #= dataItem.Value #")
+                                            )
+                                            )
+                                    </div>
+                                    @if (showTechnologyChart)
+                                    {
+                                        <div class="col-6">
+                                            @(Html.Kendo().Chart<ChartDTO>()
+                                                .Name("patScoreTopKeyword")
+                                                .Title(title => title
+                                                .Text(@Localizer["Key Technology"])
+                                                .Position(ChartTitlePosition.Top)
+                                                .Align(ChartTextAlignment.Left)
+                                                .Font("font-size: 14px !important; font-weight: 600 !important; text-decoration: none; fill: #3c3c3c")
+                                                )
+                                                .Legend(legend => legend
+                                                .Visible(false)
+                                                )
+                                                .ChartArea(chartArea => chartArea
+                                                .Background("transparent")
+                                                .Width(300)
+                                                .Height(300)
+                                                )
+                                                .Series(series => series
+                                                .Bar(model => model.Value, model => model.Category)
+                                                .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+                                                .Labels(labels => labels
+                                                .Visible(true)
+                                                .Template("#= value == null ? '' : value #")
+                                                .Background("transparent")
+                                                .Position(ChartBarLabelsPosition.OutsideEnd)
+                                                )
+                                                .Name("#: group.items[0].Group #")
+                                                )
+                                                .DataSource(ds =>
+                                                {
+                                                    ds.Read(read => read.Action("GetTopKeywordChart", "PatScore", new { id = Model.AppId }));
+                                                })
+                                                .SeriesColors(seriesColors)
+                                                .Tooltip(tooltip => tooltip
+                                                .Visible(true)
+                                                .Template("#= category #: #= value == null ? 0 : value #")
+                                                )
+                                                )
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <hr />
+                    <div class="modal-footer" style="border-top:none">   
+                        @if (fullModify)
+                        {
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                            <button type="submit" class="btn btn-primary"><i class="fa fa-save pr-2"></i>@Localizer["Save"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-times pr-2"></i>@Localizer["Close"]</button>
+                        }
+                    </div>
+                </div>                
+
+                <div class="citation-detail">                   
+                    <div class="citation-detail-grid"></div>
+                    <div class="modal-footer" style="border-top:none">
+                        <button type="button" class="btn btn-secondary citation-detail-cancel"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<style>
+    #patScorePrdSalePieChart > svg {
+        overflow: visible !important;
+    }
+    #circle {
+        height: 250px;
+        width: 250px;
+        font-size: 20px;
+        border-radius: 50%;
+        line-height: 200px;
+        margin: 0 auto;
+        cursor: default;
+        border: 1px solid #999;
+        position: relative;
+        top: 10%;
+        background-color: lightgrey;
+    }
+    .emptyOverlay {
+        width: 80%;
+        height: 80%;
+        position: absolute;
+        top: 0;
+        left: 0;     
+        text-align: center;
+        margin-top: 25px;
+    }
+
+    .patScoreAction i {
+        /*display: none;*/
+        float: right;
+        color: dimgray;
+        padding: 8px 10px;
+    }
+
+    .patScoreAction i:hover {
+        cursor: pointer;
+        color: black;
+        background-color: #e7e7e7;
+    }
+
+    .widgetContainer {
+        padding: 0px;
+        margin-right: 10px;
+        border: 1px solid var(--separator);
+        border-radius: 0.2rem;
+        margin-top: 5px;
+        margin-bottom: 5px;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        patCountryAppPage.mainPatentScoreInitialize(@Model.AppId);
+
+        $(".exporttopdf").click(function () {
+            //alert("button");
+            var draw = kendo.drawing;
+
+            draw.drawDOM($("#mainPatScoreDialog"))
+                .then(function (root) {
+                    // Chaining the promise via then
+                    return draw.exportPDF(root, {      
+                        paperSize: "auto",
+                        margin: "1cm",
+                        landscape: true
+                    });
+                })
+                .done(function (data) {
+                    // Here 'data' is the Base64-encoded PDF file
+                    kendo.saveAs({
+                        dataURI: data,
+                        fileName: "PatentScore.pdf"
+                    });
+                });
+        });
+
+        $(".exporttoppt").click(function () {
+            //alert("button");
+            var draw = kendo.drawing;
+
+            draw.drawDOM($("#mainPatScoreDialog"))                
+                .then(function (group) {
+                    // Render the result as a png file
+                    return kendo.drawing.exportImage(group, {
+                        //width: "1100px", 
+                        //height: "1100px"
+                    });
+                })
+                .done(function (data) {                    
+                    kendo.saveAs({
+                        dataURI: data,
+                        fileName: '@Localizer["Patent Score|map"]',
+                        proxyURL: "@Url.Action("ExportToPowerPoint", "PatScore")",
+                        forceProxy: true
+                    });
+                });
+        });
+    });
+</script>

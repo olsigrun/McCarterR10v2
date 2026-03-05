@@ -1,0 +1,136 @@
+﻿@model GridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    // this tab DOES NOT use main detail page permission
+    var settings = await Settings.GetSetting();
+
+    //var isUserDefaultInventor = (bool)ViewData["IsUserDefaultInventor"];
+
+    //var isUserReviewer = userInventorId > 0;    
+
+    bool isUserReviewer = (await AuthorizationService.AuthorizeAsync(User, PatentClearanceAuthorizationPolicy.Reviewer)).Succeeded;
+    bool isUserModify = (await AuthorizationService.AuthorizeAsync(User, PatentClearanceAuthorizationPolicy.FullModify)).Succeeded;
+
+    //var statusCanEdit = (isUserReviewer || isUserModify) && (bool)ViewData["StatusCanEdit"];    
+
+    bool addMode = Model.ParentId == 0;
+
+    var pageName = ViewBag.ActivePage;
+    var gridName = $"inventorsGrid_{ViewData["PageId"]}";
+    var sortClass = (isUserReviewer || isUserModify) ? "" : "d-none";
+
+    var inventorLinkUrl = Url.Action("DetailLink", "Inventor", new
+    {
+        Area = "PatClearance",
+        id = "actualValue"
+    });
+    var inventorTemplate = $"#=kendo.htmlEncode(InventorDetail.Inventor)# <i class='fal fa-search-plus btn-link inventorLink #=CanLookup ? '' :'d-none'#' data-url='{inventorLinkUrl}' title='{Localizer["Open Inventor Screen"]}'></i>";
+}
+<style>
+    #@(gridName).k-grid.dirty .k-grid-Delete {
+        display: none;
+    }
+</style>
+@(Html.Kendo().Grid<ClearanceInventorViewModel>()
+            .Name(gridName)
+            .Columns(columns =>
+            {
+                columns.Bound(p => p.PacInventorID).Hidden();
+                columns.Bound(p => p.OrderOfEntry)
+                    .ClientTemplate($"<i class='fal fa-grip-lines sort-handler inventor-item-handler {sortClass}' title='{Localizer["Sort"]}'></i>")
+                    .ClientHeaderTemplate("&nbsp;")
+                    .Width(50);
+                
+                columns.Bound(p => p.InventorDetail).Title("Requestor")                    
+                    .ClientTemplate(inventorTemplate)
+                    .EditorTemplateName("PatInventor")
+                    .EditorViewData(new { id = $"{gridName}_Inventor", Controller = Model.Controller, Area = "PatClearance" })
+                    .Editable("pacClearancePage.isInventorNameEditable")
+                    .HtmlAttributes(isUserReviewer || isUserModify ? new { @class = "editable-cell inventor-cell" } : null);                
+               
+                columns.Bound(p => p.Initial)
+                    .Width(140)
+                    .Editable("pacClearancePage.isInventorInitialEditable")
+                    .HtmlAttributes((isUserReviewer || isUserModify) ? new { @class = "editable-cell initials-cell" } : null);
+                columns.Bound(p => p.InitialDate).EditorTemplateName("Date").ClientTemplate("#= (InitialDate == null) ? '' : kendo.toString(InitialDate,'dd-MMM-yyyy')#")
+                    .Title("Date")
+                    .Width(140)
+                    .Editable("pacClearancePage.isInventorInitialEditable")
+                    .HtmlAttributes((isUserReviewer || isUserModify) ? new { @class = "editable-cell initials-cell text-nowrap" } : null);
+                
+
+                columns.Command(command =>
+                {
+                    if (isUserReviewer || isUserModify)
+                        command.Custom("Delete")
+                                //.Click("function(e) {" + pageName + ".deleteGridRow(e,this)}")
+                                .Click("function(e) {" + pageName + ".deleteInventorRow(e,this)}")
+                                .IconClass("k-icon fal fa-trash-alt")
+                                .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                .HtmlAttributes(new { @class = "grid-action" });
+
+                }).Width(10);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .ToolBar(toolbar =>
+            {
+                if ((isUserReviewer || isUserModify) && !addMode)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                }
+                if (isUserReviewer || isUserModify)
+                {
+                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                }
+
+            })
+            .Editable(editable => editable.Enabled(isUserReviewer || isUserModify)
+            .Mode(GridEditMode.InCell)
+            .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+
+            .Pageable()
+            //.AutoBind(false)
+            .Events(events => { events.Edit($"{pageName}.onEditInventor"); })
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Batch(true)
+                .PageSize(settings.SubFormPageSize)
+                .ServerOperation(false)
+                .Model(model =>
+                {
+                    model.Id(i => i.PacInventorID);
+                    model.Field(i => i.OrderOfEntry).Editable(false);
+                    model.Field(i => i.InventorDetail).DefaultValue(new PacInventorListViewModel { Inventor = "" });
+                    model.Field(i => i.CanModifyName).DefaultValue(true);
+                    model.Field(i => i.CanModifyInitials).DefaultValue(false);
+                })
+                .Read(read => read.Action("GridRead", Model.Controller, new { parentId = Model.ParentId}))
+                .Update(update => update.Action("GridUpdate", Model.Controller))
+                .Destroy(update => update.Action("GridDelete", Model.Controller))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                })
+            )
+
+            .Events(events =>
+            {
+                events.DataBound("pacClearancePage.inventorGridDataBound");
+            })
+            .HtmlAttributes(new { @class = "k-grid-border" })
+
+)
+
+@(Html.Kendo().Sortable()
+                        .For($"#{gridName}")
+                        .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+                        .Cursor("grabbing")
+                        .Handler(".inventor-item-handler")
+                        .HintHandler("pageHelper.hint")
+                        .PlaceholderHandler("pageHelper.placeholder")
+                        .ContainerSelector($"#{gridName} tbody")
+                        .Events(events => events.Change($"function (e) {{ {pageName}.onGridReorder(e, '{Url.Action("GridReorder", Model.Controller)}') }}"))
+)

@@ -1,0 +1,69 @@
+﻿using AutoMapper.QueryableExtensions;
+using Kendo.Mvc.UI;
+using Microsoft.EntityFrameworkCore;
+using R10.Core.Interfaces.RMS;
+using R10.Web.Areas.RMS.ViewModels;
+using R10.Web.Areas.Shared.ViewModels;
+using R10.Web.Extensions;
+using R10.Web.Helpers;
+using R10.Web.Interfaces.RMS;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace R10.Web.Areas.RMS.Services
+{
+    public class RMSActionCloseLogViewModelService : IRMSActionCloseLogViewModelService
+    {
+        private readonly IRMSActionCloseService _logService;
+
+        public RMSActionCloseLogViewModelService(IRMSActionCloseService logService)
+        {
+            _logService = logService;
+        }
+
+        public async Task<DataSourceResult> GetLogHeaders(DataSourceRequest request, List<QueryFilterViewModel> mainSearchFilters)
+        {
+            var logs = _logService.RMSActionCloseLogs;
+
+            if (mainSearchFilters.Any())
+                logs = QueryHelper.BuildCriteria(logs, mainSearchFilters);
+
+            var model = logs.ProjectTo<RMSActionCloseLogViewModel>();
+
+            if (request.Sorts != null && request.Sorts.Any())
+                model = model.ApplySorting(request.Sorts);
+            else
+                model = model.OrderByDescending(l => l.CloseDate);
+
+            var result = await model.ApplyPaging(request.Page, request.PageSize).ToListAsync();
+            return new DataSourceResult()
+            {
+                Data = result,
+                Total = await model.CountAsync()
+            };
+        }
+
+        public async Task<CPiDataSourceResult> GetLogDetails(DataSourceRequest request, int logId)
+        {
+            var details = _logService.RMSActionCloseLogDues.Where(l => l.LogId == logId);
+            var model = details.ProjectTo<RMSActionCloseLogDueViewModel>();
+
+            if (request.Sorts != null && request.Sorts.Any())
+                model = model.ApplySorting(request.Sorts);
+            else
+                model = model.OrderBy(l => l.CaseNumber).ThenBy(l => l.Country).ThenBy(l => l.SubCase);
+
+            var ids = await model.Select(l => l.LogDueId).ToArrayAsync();
+
+            var result = await model.ApplyPaging(request.Page, request.PageSize).ToListAsync();
+            return new CPiDataSourceResult()
+            {
+                Data = result,
+                Total = ids.Length,
+                Ids = ids
+            };
+        }
+    }
+}

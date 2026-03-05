@@ -1,0 +1,288 @@
+﻿@using  R10.Web.Areas.Trademark
+@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@model TmkBudgetReportViewModel
+@{
+    var title = Localizer["Budget Report"];
+    ViewData["Title"] = title;
+    ViewData["ActivePage"] = "ReportCriteriaPage";
+
+    var screen = "tmkBudgetReport";
+    ViewBag.PageId = "TmkBudgetReport";
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Trademark);
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.LabelCaseNumber;
+    var ownerLabel = settings.LabelOwner;
+    var ownerNameLabel = settings.LabelOwnerName;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+    var clientRefLabel = settings.LabelClientRef;
+    var agentLabel = settings.LabelAgent;
+    var agentNameLabel = settings.LabelAgentName;
+    var agentRefLabel = settings.LabelAgentRef;
+    var disclosureNumberRefLabel = settings.LabelDisclosureNumber;
+    var attorneyLabel = "Attorney";
+    var attorneyNameLabel = "Attorney Name";
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var partialViewModel = new ReportPartialLookUpViewModel { Controller = "TmkBudgetReportLookUp", Area = "Trademark" };
+    var reportPageOption = new ReportPageOption { CanPrint = true, CanEmail = true, CanSave = true, CanLoad = true, CanClear = true, Url = ViewBag.Url };
+}
+
+<style>
+    .input-validation-error {
+        border-color: red;
+    }
+</style>
+
+<div class="page-main">
+    <form method="post"
+          id="ReportCriteriaForm"
+          data-url="@ViewBag.Url"
+          data-email-report-url="@Url.Action("EmailTmkBudgetReport","Report", new { Area = "Trademark", subjectTitle = title})">
+        <div class="container-fluid page-header">
+            <div class="row">
+                <div class="row col-md-6 col-lg-7" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                    <h2>@title</h2>
+                    <div class="col-1"></div>
+                    <div>
+                        <div class="form-group vertical-center">
+                            <label for="ReportFormat">@Localizer["Report Format"]</label>
+                            @(Html.Kendo().DropDownList()
+                            .Name("ReportFormat")
+                            .HtmlAttributes(new { style = "width: 100px" })
+                            .BindTo(Html.GetEnumSelectList<ReportOutputType>())
+                            .Events(events => events.Open("function() {this.element.getKendoDropDownList().list.find('li.k-item').first().hide();}"))
+                            )
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-5" style="padding:0px 15px 0px 0px; margin:0px 0px 0px 0px">
+                    @await Component.InvokeAsync("ReportPageNavLinks", reportPageOption)
+                </div>
+            </div>
+        </div>
+
+
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="container-fluid page-content">
+            <div class="row col-sm-12">
+                <div class="form-group col-md-auto">
+                    <label asp-for="SortOrder"><strong>@Localizer["Report Type"]</strong></label><br />
+                    <input asp-for="SortOrder" type="radio" value="1" checked>
+                    <label>@Localizer["Budget Analysis"]</label><br />
+                    <input asp-for="SortOrder" type="radio" value="2">
+                    <label>@Localizer["Report for Month Ending"]</label><br />
+                    <input asp-for="SortOrder" type="radio" value="3">
+                    <label>@Localizer["Detailed Budget"]</label><br />
+                    <input asp-for="SortOrder" type="radio" value="4">
+                    <label>@Localizer["Actual Cost vs Budget Cost Performance"]</label><br />
+                </div>
+
+                <div class="form-group col-md-auto">
+                    <label class="form-check-label"><strong>@Localizer["Includes"]</strong></label><br />
+                    <input id = "PrintShowCriteria" asp-for="PrintShowCriteria" type="checkbox" onchange="PrintCriteriaChanged();" checked />
+                    <label>@Localizer["Selection Criteria"]</label><br />
+                    <input class="CriteriaDependence" asp-for="PrintShowCriteriaOnFirstPage" type="checkbox" />
+                    <label>@Localizer["Print Criteria On First Page"]</label><br />
+                </div>
+            </div>
+            <hr />
+            <div class="container-fluid">
+                <div class="form-row group">
+                    <div class="col-xl-4 col-lg-6 col-md-4">
+                    </div>
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-4 col-6">
+                        <label for="FromDate">@Localizer["From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromDate"))
+                    </div>
+
+                    <div class="form-group float-label col-xl-2 col-lg-3 col-md-4 col-6">
+                        <label for="ToDate">@Localizer["To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToDate"))
+                    </div>
+                </div>
+            </div>
+            <hr />
+
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-row group">
+                            @await Component.InvokeAsync("RMultiSelectClient", partialViewModel)
+                            <input asp-for="Clients" id="Clients" type="text" hidden value="" />
+                            <input asp-for="ClientNames" id="ClientNames" type="text" hidden value="" />
+                        </div>
+
+                        <div class="form-row group">
+                            @await Component.InvokeAsync("RMultiSelectAgent", partialViewModel)
+                            <input asp-for="Agents" id="Agents" type="text" hidden value="" />
+                            <input asp-for="AgentNames" id="AgentNames" type="text" hidden value="" />
+                        </div>
+
+                        <div class="form-row group">
+                            @await Component.InvokeAsync("RMultiSelectOwner", partialViewModel)
+                            <input asp-for="Owners" id="Owners" type="text" hidden value="" />
+                            <input asp-for="OwnerNames" id="OwnerNames" type="text" hidden value="" />
+                        </div>
+
+                        <div class="form-row group">
+                            @await Component.InvokeAsync("RMultiSelectAttorney", partialViewModel)
+                            <input asp-for="Attorneys" id="Attorneys" type="text" hidden value="" />
+                            <input asp-for="AttorneyNames" id="AttorneyNames" type="text" hidden value="" />
+                        </div>
+
+                        <div class="form-row group">
+                            @await Html.PartialAsync("_TrademarkNamePartialView", partialViewModel)
+                            <input type="text" asp-for="TrademarkNames" id="TrademarkNames" hidden />
+                        </div>
+                    </div>
+
+
+                    <div class="col-md-6">
+
+                        <div class="form-row group">
+                            <div class="form-group float-label col-xl-4 col-6">
+                                <label for="LowCaseNumber">@Localizer["From " + caseNumberLabel]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "CaseNumberFrom", textProperty = "CaseNumber", valueProperty = "CaseNumber", controller = partialViewModel.Controller, action = "GetCaseNumberList", area = partialViewModel.Area, screen = screen, enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "ReportCriteriaPage.caseNumberSearchValueMapper" })
+                            </div>
+
+                            <div class="form-group float-label col-xl-4 col-6">
+                                <label for="HighCaseNumber">@Localizer["To " + caseNumberLabel]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "CaseNumberTo", textProperty = "CaseNumber", valueProperty = "CaseNumber", controller = partialViewModel.Controller, action = "GetCaseNumberList", area = partialViewModel.Area, screen = screen, enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "ReportCriteriaPage.caseNumberSearchValueMapper" })
+                            </div>
+                        </div>
+
+                        <div class="form-row group">
+                            <div class="form-group float-label col-xl-2 col-lg-3 col-4">
+                                @await Component.InvokeAsync("FilterOperatorList", new { name = "CostTypesOp" })
+                            </div>
+                            <div class="form-group float-label col-xl-6 col-lg-7 col-8">
+                                <label>@Localizer["Cost Types"]</label>
+                                @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions
+                                           {
+                                               Name = "CostTypes_Options",
+                                               DataTextProperty = "CostType",
+                                               Controller = partialViewModel.Controller,
+                                               Area = partialViewModel.Area,
+                                               Action = "GetCostTypeList",
+                                           })
+                            </div>
+                            <input asp-for="CostTypes" id="CostTypes" type="text" hidden value="" />
+                        </div>
+
+                        <div class="form-row group">
+                            <div class="form-group float-label col-xl-2 col-lg-3 col-4">
+                                @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                            </div>
+                            @await Component.InvokeAsync("RMultiSelectCountry", partialViewModel)
+                            <input asp-for="Countries" id="Countries" type="text" hidden value="" />
+                            <input asp-for="CountryNames" id="CountryNames" type="text" hidden value="" />
+                        </div>
+
+                        <div class="form-row group">
+                            <div class="form-group float-label col-xl-4 col-lg-5 col-md-6">
+                                <label for="Area">@Localizer["Area"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "Area", controller = partialViewModel.Controller, action = "GetAreaList", area = partialViewModel.Area, screen = screen })
+                            </div>
+
+
+
+                            @if (isRespOfficeOn)
+                            {
+                                <div class="form-group float-label col-xl-4 col-lg-5 col-md-6 RespOfficeMultiSelectClass" hidden>
+                                    <label for="RespOffices">@Localizer["Resp. Offices"]</label>
+                                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions
+                                    {
+                                        Name = "RespOffices_Options",
+                                        DataTextProperty = "RespOffice",
+                                        Controller = partialViewModel.Controller,
+                                        Area = partialViewModel.Area,
+                                        Action = "GetRespOfficeList",
+                                    })
+                                    <input type="text" asp-for="RespOffices" id="RespOffices" hidden />
+                                </div>
+                                <div class="form-group float-label col-xl-4 col-lg-5 col-md-6 RespOfficeComboBoxClass">
+                                    <label for="RespOffice">@Localizer["Resp. Office"]</label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "RespOffice", controller = partialViewModel.Controller, action = "GetRespOfficeList", area = partialViewModel.Area, screen = screen })
+                                </div>
+                                @await Component.InvokeAsync("SingleMultiSwitcher", new { MultiClass = "RespOfficeMultiSelectClass", SingleClass = "RespOfficeComboBoxClass" })
+
+
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script type="text/javascript">
+
+    $(document).ready(function () {
+        const formName = "#ReportCriteriaForm";
+        ReportCriteriaPage.initialize(formName);
+        const form = $(formName);
+
+        const reportPageId = 'TmkBudgetReport';
+        $(document).off("change", "#ReportFormat");
+        $(document).on("change", "#ReportFormat", function (e) {
+            ReportCriteriaPage.ReportFormatChange();
+        });
+        form.find(".email-report").on("click", function (e) { ReportCriteriaPage.emailReport(form) });
+
+        form.find(".search-save").on("click", function () {
+            CombineFields();
+            pageHelper.getSearchCriteriaScreen(formName, reportPageId, true);
+        })
+        form.find(".search-load").on("click", function () {
+            pageHelper.getSearchCriteriaScreen(formName, reportPageId, false, function (response) {
+                form.clearSearch();
+                pageHelper.loadSearchCriteria(response, { refineSearchContainer: formName });
+                setTimeout(function () { ReportCriteriaPage.showMultiWhenNotEmpty(); }, 1000);
+                ReportCriteriaPage.ReportFormatChange();
+            });
+        })
+        if(@ViewBag.LoadDefault.ToString().ToLower()){
+            pageHelper.loadDefaultSearchCriteria(formName, reportPageId, { refineSearchContainer: formName });
+            setTimeout(function () { ReportCriteriaPage.showMultiWhenNotEmpty(); }, 1000);
+            ReportCriteriaPage.ReportFormatChange();
+        }
+    })
+
+    function printReport(form) {
+        cpiLoadingSpinner.show();
+
+        CombineFields()
+
+        ReportCriteriaPage.submitForm(form, "@title");
+    }
+
+    function CombineFields() {
+        ReportCriteriaPage.combineMultiSelect();
+    }
+
+    function PrintCriteriaChanged() {
+        var actionDependences = document.querySelectorAll('.CriteriaDependence');
+
+        if (document.getElementById("PrintShowCriteria").checked) {
+            actionDependences.forEach(element => {
+                element.removeAttribute("disabled");
+            });
+        }
+        else {
+            actionDependences.forEach(element => {
+                element.setAttribute("disabled", "disabled");
+                if(element.type === "checkbox"){
+                    element.checked = false;
+                }
+            });
+        }
+    }
+</script>

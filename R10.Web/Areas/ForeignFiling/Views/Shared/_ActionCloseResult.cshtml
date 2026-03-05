@@ -1,0 +1,110 @@
+﻿@model ActionCloseResultViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var genAppMessage = string.Format(Localizer["There are {0} country application(s) for review."], Model.GenAppCount);
+    var labelClient = settings.LabelClient;
+    var labelAgent = settings.LabelAgent;
+    var labelConfirmation = labelClient;
+}
+<div class="send-to-cpi-result">
+    <div class="p-3">
+        @if (!string.IsNullOrEmpty(Model.Message))
+        {
+            <div class="upload"><i class="far pr-2 @(Model.Success ? "fa-check-circle text-success" : "fa-times-circle text-danger")"></i>@Model.Message</div>
+        }
+
+        @if (Model.GenAppCount > 0)
+        {
+            <div class="status-update"><i class="far fa-check-circle pr-2 text-success"></i>@genAppMessage</div>
+        }
+
+        @if (Model.SendConfirmationLetter)
+        {
+            <div class="confirmation-letter">
+                @if (Model.ConfirmationLetterResult.Recipients.Any())
+                {
+                    <div class="success"><i class="far fa-check-circle pr-2 text-success"></i>@string.Format(Localizer["{0} " + labelConfirmation + " Confirmation email(s) sent."], Model.ConfirmationLetterResult.Recipients.Count)</div>
+                }
+                @if (Model.ConfirmationLetterResult.Errors.Any())
+                {
+                    <div class="errors">
+                        <i class="far fa-times-circle pr-2 text-danger"></i>@Localizer[$"Error sending {labelConfirmation} Confirmation emails."].Value
+                        <ul class="error-list">
+                            @foreach (var error in Model.ConfirmationLetterResult.Errors)
+                            {
+                                <li class="error">@error</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+        @if (Model.SendAgentResponsibilityLetter)
+        {
+            <div class="agent-responsibility-letter">
+                @if (Model.AgentResponsibilityLetterResult.Recipients.Any())
+                {
+                    <div class="success"><i class="far fa-check-circle pr-2 text-success"></i>@string.Format(Localizer["{0} " + labelAgent + " Responsibility emails(s) sent."], Model.AgentResponsibilityLetterResult.Recipients.Count)</div>
+                }
+                @if (Model.AgentResponsibilityLetterResult.Errors.Any())
+                {
+                    <div class="errors">
+                        <i class="far fa-times-circle pr-2 text-danger"></i>@Localizer[$"Error sending {labelAgent} Responsibility emails."].Value
+                        <ul class="error-list">
+                            @foreach (var error in Model.AgentResponsibilityLetterResult.Errors)
+                            {
+                                <li class="error">@error</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Model.ConfirmationLetterResult.Recipients.Any() || Model.AgentResponsibilityLetterResult.Recipients.Any())
+    {
+        var gridData = Model.ConfirmationLetterResult.Recipients
+            .Concat(Model.AgentResponsibilityLetterResult.Recipients)
+            .ToList();
+
+        gridData.ForEach(r =>
+        {
+            switch (r.EntityType)
+            {
+                case "CLIENT":
+                    r.EntityType = labelClient;
+                    break;
+
+                case "AGENT":
+                    r.EntityType = labelAgent;
+                    break;
+            }
+        });
+
+        var gridName = $"ffActionCloseConfirmationRecipientsGrid_{ViewData["PageId"]}";
+        @(Html.Kendo().Grid(gridData).Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.EntityType).Title(Localizer["Type"].Value);
+                    columns.Bound(d => d.EntityCode).Title(Localizer["Code"].Value);
+                    columns.Bound(d => d.ContactName).Title(Localizer["Recipient"].Value);
+                })
+                .Pageable(page => page.PageSizes(true).Refresh(false))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Editable(e => e.Enabled(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(5)
+                    .ServerOperation(false)
+                    .Sort(sort => sort.Add("EntityType"))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid k-grid-popup" })
+    )
+    }
+</div>
+

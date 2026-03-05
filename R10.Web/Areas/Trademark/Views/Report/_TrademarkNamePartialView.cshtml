@@ -1,0 +1,31 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@model ReportPartialLookUpViewModel
+
+@{
+    var settings = await Settings.GetSetting();
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+}
+
+<div class="form-group float-label col-xl-10 col-11 TrademarkNameMultiSelectClass" hidden>
+    <label>@Localizer["Trademark Names"]</label>
+    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions
+{
+   Name = "TrademarkNames_Options",
+   DataTextProperty = "TrademarkName",
+   Controller = Model.Controller,
+   Area = Model.Area,
+   Action = "GetTrademarkNameList",
+   EnablePaging = enableComboPaging,
+   PageSize = comboPagingSize,
+   ValueMapper = "ReportCriteriaPage.TrademarkNameSearchValueMapper",
+})
+</div>
+<div class="form-group float-label col-xl-10 col-11 TrademarkNameComboBoxClass">
+    <label>@Localizer["Trademark Name"]</label>
+    @await Component.InvokeAsync("ComboBox", new { name = "TrademarkName", controller = Model.Controller, action = "GetTrademarkNameList", area = Model.Area, enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "ReportCriteriaPage.TrademarkNameSearchValueMapper" })
+</div>
+@await Component.InvokeAsync("SingleMultiSwitcher", new { MultiClass = "TrademarkNameMultiSelectClass", SingleClass = "TrademarkNameComboBoxClass" })

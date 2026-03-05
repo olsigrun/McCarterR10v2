@@ -1,0 +1,31 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<GMMatterType>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.MatterType).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: MatterTypeID#", fromSearch = true }), "MatterType")).Width(200);
+                    columns.Bound(m => m.Description);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("MatterTypeList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "MatterType")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("gmMatterTypePage.searchResultGridError"))
+                .Events(events => events.RequestEnd("gmMatterTypePage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "MatterType")
+                .Data("gmMatterTypePage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.MatterType))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

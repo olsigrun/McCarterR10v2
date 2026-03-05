@@ -1,0 +1,136 @@
+﻿@model AssignmentViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{ 
+    var assignmentDateOptions = new DatePickerOptions("AssignmentDate");
+    assignmentDateOptions.ValidationMessage = Localizer["The Date Recorded field is required."].ToString();
+}
+<div class="modal fade" id="patInventorTransferDialog" data-backdrop="static" tabindex="-1"
+     role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="InventorTransferSave">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title pl-2">@Localizer["Transfer Application Inventor Ownership"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <input type="hidden" name="AppId" value="@ViewBag.AppId" />
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="option-name" for="IsAssignmentFromAll">@Localizer["All Inventors"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="IsAssignmentFromAll" type="checkbox" class="toggle-option" checked>
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </div>
+                            <div class="col-md-6">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div id="AssignmentFromSingle" class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="AssignmentFrom"></label>
+                                    <input type="text" class="form-control form-control-sm" name="AssignmentFrom" value="@Localizer["All Inventors"]" readonly />
+                                </div>                               
+                            </div>
+                            <div id="AssignmentFromMulti" class="col-md-6 d-none">
+                                <div class="form-group float-label">
+                                    <label asp-for="AssignmentFrom"></label>                                    
+                                    @(Html.Kendo().MultiSelect()
+                                        .Name("MultiAssignmentFrom")
+                                        .DataTextField("Inventor")
+                                        .DataValueField("InventorID")                                        
+                                        .AutoBind(false)
+                                        .DataSource(source =>
+                                        {
+                                            source.Read(read =>
+                                            {
+                                                read.Action("GetInventorByApp", "PatInventorApp", new { Area = "Patent" }).Data($"{{appId: {ViewBag.AppId}}}");
+                                            })
+                                            .ServerFiltering(true);
+                                        })
+                                        .Enable(false)
+                                        .HtmlAttributes(new { required = "required", data_val_required = Localizer["The Assignment From field is required."].ToString(), data_val = "true" })
+                                    )
+                                    <span asp-validation-for="MultiAssignmentFrom"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="AssignmentTo"></label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                        name = "AssignmentTo",
+                                   controller = "PatAssignment",
+                                   action = "GetPicklistData",
+                                   required = true,
+                                   validationMessage = Localizer[$"The Assignment To field is required."].ToString(),
+                               })
+                                    <span asp-validation-for="AssignmentTo"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="AssignmentStatus"></label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                        name = "AssignmentStatus",
+                                   controller = "AssignmentStatus",
+                                   action = "GetPicklistData",
+                                   required = true,
+                                   validationMessage = Localizer["The Assignment Status field is required."].ToString(),
+                               })
+                                    <span asp-validation-for="AssignmentStatus"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="AssignmentDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", assignmentDateOptions)
+                                    <span asp-validation-for="AssignmentDate"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="Reel"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="Reel"  />
+                                </div>
+
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="Frame"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="Frame" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md">
+                                <div class="form-group float-label">
+                                    <label asp-for="Remarks"></label>
+                                    <textarea class="form-control" rows="3" asp-for="Remarks"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

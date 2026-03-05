@@ -1,0 +1,101 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var invIdParam = $"{{invId: {Model.Id}}}";
+    var permission = Model.Permission;
+    var canAccessDMS = (await AuthService.AuthorizeAsync(User, DMSAuthorizationPolicy.CanAccessSystem)).Succeeded;
+
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+}
+
+@(Html.Kendo().Grid<InventionRelatedDisclosureViewModel>()
+            .Name("inventionRelatedDisclosuresGrid")
+            .Columns(columns =>
+            {
+
+                if (canAccessDMS)
+                    columns.Bound(p => p.DisclosureNumber)
+                        .Editable("inventionPage.isGridColumnEditable")
+                        .ClientTemplate("<a class='details-link' target='_blank' href='" + Url.Action("Detail", "Disclosure", new { Area = "DMS" }) + "/#= DMSId #' " + ">#= DisclosureNumber #</a>")
+                        .EditorTemplateName("ComboBox")
+                        .EditorViewData(new
+                        {                
+                            height = 250,
+                            action = "GetDisclosureList",
+                            controller = "InventionRelatedDisclosure",
+                            area = "Patent",
+                            property = "DisclosureNumber",
+                            dataValueField = "DisclosureNumber",
+                            dataTextField = "DisclosureNumber",
+                            onSelect = "inventionPage.onChange_RelatedDisclosure",
+                            serverFiltering = false
+                        }).Width(140)
+                        //.HtmlAttributes(new { @class = "editable-cell" })
+                        .HeaderHtmlAttributes(new { @class = "text-nowrap" });
+                else
+                    columns.Bound(p => p.DisclosureNumber);
+
+
+                columns.Bound(p => p.DisclosureStatus).Width(150).HtmlAttributes(new { @class = "status-field" });
+                columns.Bound(p => p.DisclosureDate)
+                        .ClientTemplate("#= (DisclosureDate == null) ? '' : kendo.toString(DisclosureDate,'dd-MMM-yyyy')#")
+                        .Width(150).Sortable(true)
+                        .HtmlAttributes(new { @class = "date-field" });
+
+                columns.Bound(p => p.ClientCode).Width(150).HtmlAttributes(new { @class = "client-field" }).Title(clientLabel);
+                columns.Bound(p => p.DiscTitle).HtmlAttributes(new { @class = "title-field" });
+                columns.Bound(p => p.Recommendation).Width(350).HtmlAttributes(new { @class = "recommendation-field" });
+                columns.Command(command =>
+                {
+                    if (permission.CanDeleteRecord)
+                        command.Custom("Delete").Text(Localizer["Delete"]).Click("function(e) {inventionPage.kendoGridDeleteRecord(e,this)}").IconClass("k-icon fal fa-trash-alt");
+
+                }).Width(10);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .ToolBar(toolbar =>
+            {
+                if (permission.CanAddRecord && canAccessDMS)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]);
+                }
+                if (permission.CanEditRecord && canAccessDMS && !permission.CanEditRemarksOnly)
+                {
+                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                }
+
+            })
+            .Editable(editable => editable.Enabled(permission.CanEditRecord && canAccessDMS && !permission.CanEditRemarksOnly)
+            .Mode(GridEditMode.InCell).
+            ConfirmDelete(Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+
+            .Pageable(page => page.Responsive(false))
+            .AutoBind(false)
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .Batch(true)
+            .PageSize(settings.SubFormPageSize)
+            .ServerOperation(false) //allow pending changes to persist when paging or sorting
+            .Model(model =>
+            {
+                model.Id(k => k.KeyId);
+                model.Field(r => r.DisclosureStatus).Editable(false);
+                model.Field(r => r.DisclosureDate).Editable(false);
+                model.Field(r => r.ClientCode).Editable(false);
+                model.Field(r => r.DiscTitle).Editable(false);
+            })
+            .Read(read => read.Action("RelatedDisclosureRead", "InventionRelatedDisclosure").Data(@invIdParam))
+            .Update(update => update.Action("RelatedDisclosuresUpdate", "InventionRelatedDisclosure").Data(@invIdParam))
+            .Destroy(update => update.Action("RelatedDisclosureDelete", "InventionRelatedDisclosure"))
+            .Events(events =>
+            {
+                events.Error("pageHelper.onGridError");
+            })
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+            )

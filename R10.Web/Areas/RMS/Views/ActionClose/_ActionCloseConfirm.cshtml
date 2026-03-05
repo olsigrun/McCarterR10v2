@@ -1,0 +1,45 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<RMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var hasConfirmationLetter = settings.HasConfirmation;
+    var hasAgentResponsibilityLetter = settings.HasAgentResp;
+    //var hasStatusUpdate = settings.HasStatusUpdate;
+
+    var isConfirmChecked = settings.IsConfirmChecked;
+    var isAgentRespChecked = settings.IsAgentRespChecked;
+    //var isStatusUpdateChecked = settings.IsStatusUpdateChecked;
+}
+<form id="CloseActions" method="post">
+    <input type="hidden" name="Token" value="" />
+    @if (hasConfirmationLetter || hasAgentResponsibilityLetter)
+    {
+        <ul class="list-group pb-4 options">
+            @if (hasConfirmationLetter)
+            {
+                <li class="d-flex justify-content-between">
+                    <label for="SendConfirmationLetter">@Localizer[$"Send {settings.LabelClient} Confirmation"]</label>
+                    <span><label class="toggle-switch"><input id="SendConfirmationLetter" name="SendConfirmationLetter" type="checkbox" class="toggle-option" @checked(isConfirmChecked ? "checked" : "")><span class="slider round"></span></label></span>
+                </li>
+            }
+            @if (hasAgentResponsibilityLetter)
+            {
+                <li class="d-flex justify-content-between">
+                    <label for="SendAgentResponsibilityLetter">@Localizer[$"Send {settings.LabelAgent} Responsibility"]</label>
+                    <span><label class="toggle-switch"><input id="SendAgentResponsibilityLetter" name="SendAgentResponsibilityLetter" type="checkbox" class="toggle-option" @checked(isAgentRespChecked ? "checked" : "")><span class="slider round"></span></label></span>
+                </li>
+            }
+            @*Option to show status update screen is in success confirmation popup*@
+            @*@if (hasStatusUpdate)
+                {
+                    <li class="d-flex justify-content-between">
+                        <label for="ShowStatusUpdate">@Localizer["Show Status Update"]</label>
+                        <span><label class="toggle-switch"><input id="ShowStatusUpdate" name="ShowStatusUpdate" type="checkbox" class="toggle-option" @checked(isStatusUpdateChecked ? "checked" : "")><span class="slider round"></span></label></span>
+                    </li>
+                }*@
+        </ul>
+    }
+    <div class="message">
+        @Localizer["Please click Close Actions to continue."]
+    </div>
+</form>

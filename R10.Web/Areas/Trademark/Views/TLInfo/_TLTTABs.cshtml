@@ -1,0 +1,31 @@
+﻿@model List<TLSearchTTABDTO>
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var proceedingLink = $"<a href='#=ProceedingLink#' target='_blank'>#=ProceedingNo#</a>";
+}
+<div>
+    @(Html.Kendo().Grid(Model).Name("tlSearchTTABGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(i => i.ProceedingNo).ClientTemplate(proceedingLink);
+                      columns.Bound(i => i.ProceedingFilDate).Format("{0:dd-MMM-yyyy}");
+                      columns.Bound(i => i.Status);
+                      columns.Bound(i => i.Defendant);
+                      columns.Bound(i => i.Plaintiff);
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

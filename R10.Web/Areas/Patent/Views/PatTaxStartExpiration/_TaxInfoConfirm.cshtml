@@ -1,0 +1,111 @@
+﻿@using Microsoft.AspNetCore.Html
+@model TaxInfoViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var taxStartResponseNeeded = Model.TaxStartInfo?.RequireUserResponse == PatCountryLawTaxInfoDTO.UserResponse.AcceptReject;
+    var taxExpirationResponseNeeded = Model.TaxExpirationInfo?.RequireUserResponse == PatCountryLawTaxInfoDTO.UserResponse.AcceptReject;
+}
+
+<div class="modal fade" id="patTaxInfoDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">@Localizer["Expiration Information"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="container-fluid" style="min-height: 200px">
+                    <form asp-action="UpdateTaxInfo">
+                        <input type="hidden" asp-for="AppId" />
+                        <input type="hidden" name="UpdateType" />
+                        <input type="hidden" name="TaxStartDate" value="@Model.TaxStartInfo?.ExpTaxDate" />
+                        <input type="hidden" name="ExpireDate" value="@Model.TaxExpirationInfo?.ExpTaxDate" />
+                    </form>
+                        @if (Model.TaxStartInfo != null && Model.TaxStartInfo.RequireUserResponse != PatCountryLawTaxInfoDTO.UserResponse.NotNeeded)
+                        {
+                            <div class="row" id="taxStartConfirm">
+                                <div class="col-md-8">
+                                    <p>@Html.Raw(Model.TaxStartInfo.Message)</p>
+                                </div>
+                                <div class="col-md-4 align-bottom">
+                                    @if (taxStartResponseNeeded)
+                                    {
+                                        <button type="button" class="btn btn-secondary cancel " @(Model.TaxExpirationInfo == null ? "data-dismiss=modal" : "")><i class="fa fa-undo-alt pr-2"></i>@Localizer["Reject"]</button>
+                                        <button type="button" class="btn btn-primary @(" save-start" + (Model.TaxExpirationInfo == null ? "-close" : ""))"><i class="fa fa-check pr-2"></i>@Localizer["Accept"]</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        @if (Model.TaxExpirationInfo?.RequireUserResponse != PatCountryLawTaxInfoDTO.UserResponse.NotNeeded)
+                        {
+                            <div class="row" id="taxExpirationConfirm">
+                                <div class="col-md-8">
+                                    <p>@Html.Raw(Model.TaxExpirationInfo?.Message)</p>
+                                </div>
+                                <div class="col-md-4">
+                                    @if (taxExpirationResponseNeeded)
+                                    {
+                                        <button type="button" class="btn btn-secondary cancel " @(Model.TaxStartInfo == null ? "data-dismiss=modal" : "")><i class="fa fa-undo-alt pr-2"></i>@Localizer["Reject"]</button>
+                                        <button type="button" class="btn btn-primary @(" save-exp" + (Model.TaxStartInfo == null ? "-close" : ""))"><i class="fa fa-check pr-2"></i>@Localizer["Accept"]</button>
+                                    }
+                                </div>
+                                @if (Model.TaxExpirationInfo?.ExpTaxDateCount > 1 && taxExpirationResponseNeeded)
+                                {
+                                    if (Model.TaxExpirationInfo.ExpirationDates.Count > 0)
+                                    {
+                                        var expirationDates = Model.TaxExpirationInfo.ExpirationDates.Select(d => new SelectListItem { Text = d.ToString("dd-MMM-yyyy"), Value = d.ToShortDateString() }).ToList();
+                                        <div class="col-md-4">
+                                            @*@(Html.Kendo().DropDownList()
+                            .Name("SelectExpirationDate")
+                            .DataTextField("Text")
+                            .DataValueField("Value")
+                            .BindTo(expirationDates)
+                            .HtmlAttributes(new { style = "width: 100%" })
+                            )*@
+                                            @{
+                                                var counter = 0;
+                                                foreach (var item in expirationDates)
+                                                {
+                                                    counter++;
+                                                    var id = $"SelectExpirationDate{counter}";
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="radio" name="SelectExpirationDate" id="@id" value="@item.Value" @(counter == 1 ? "checked" : "")>
+                                                        <label class="form-check-label mt-0" for="@id">@item.Text</label>
+                                                    </div>
+                                                }
+                                            }
+                                        </div>
+                                    }
+
+                                }
+                            </div>
+                        }
+                    
+                </div>
+            </div>
+            @if (Model.TaxStartInfo != null && Model.TaxExpirationInfo != null && taxStartResponseNeeded && taxExpirationResponseNeeded)
+            {
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary cancel-all" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Reject All"]</button>
+                    <button type="button" class="btn btn-primary save-all"><i class="fa fa-check pr-2"></i>@Localizer["Accept All"]</button>
+                </div>
+            }
+            else if (!(taxStartResponseNeeded || taxExpirationResponseNeeded))
+            {
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary cancel" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                </div>
+            }
+
+        </div>
+    </div>
+</div>
+
+
+
+
+
+

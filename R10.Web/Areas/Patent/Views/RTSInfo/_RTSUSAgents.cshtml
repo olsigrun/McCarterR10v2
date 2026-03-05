@@ -1,0 +1,39 @@
+﻿@model RTSSearchUSCorrespondenceDTO
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="form-group float-label">
+            <label asp-for="Correspondence"></label>
+            <input type="text" class="form-control form-control-sm" asp-for="Correspondence" readonly />
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="form-group float-label">
+            <label asp-for="Address"></label>
+            <input type="text" class="form-control form-control-sm" asp-for="Address" readonly />
+        </div>
+    </div>
+</div>
+<div>
+    @(Html.Kendo().Grid(Model.Agents).Name("rtsSearchUSAgentGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(a => a.RegNo);
+              columns.Bound(a => a.Agent);
+              columns.Bound(a => a.PhoneNo);
+          })
+        //  .Pageable()
+          .Sortable(sort => sort.AllowUnsort(false))
+          .AutoBind(true)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .PageSize(10)
+              .ServerOperation(false)
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+              })
+          )
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+          )
+</div>

@@ -1,0 +1,63 @@
+﻿@model DMSReviewerViewModel_old
+@inject IStringLocalizer<SharedResource> Localizer
+
+
+<div id="editRatingDialog" class="modal fade" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="editRatingDialogTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form id="editRatingForm" asp-area="DMS" asp-controller="DMSReview" method="post" asp-action="SaveRating">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editRatingDialogLabel">@Localizer["Edit Rating"]</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body container-fluid">
+                    <input type="hidden" name="ReviewerDMSID" asp-for="ReviewerDMSID" />
+                    <input type="hidden" name="DMSId" asp-for="DMSId" />
+                    <input type="hidden" name="tStamp" asp-for="tStamp" />
+
+                    <div id="errorSummary" class="alert alert-danger d-none alert-dismissible fade show" role="alert">
+                        <div class="content"></div>
+                        <button type="button" class="close alert-close" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label>@Localizer["Rating"]</label>
+                            @await Component.InvokeAsync("ComboBoxList", new { name = "RatingID", textProperty = "Description", valueProperty = "RatingID", descProperty = "Description", controller = "DMSReview", area = "DMS", action = "GetRatingsList", defaultValue = Model.RatingDescription })
+                        </div>
+                    </div>
+                    <div class="row form-group">
+                        <div class="col-md-12">
+                            <label>@Localizer["Comments"]</label>
+                            <textarea type="text" name="Remarks" class="form-control" rows="3" asp-for="Remarks"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="cancel" type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                        <button id="ok" type="submit" class="btn btn-primary float-right"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+
+    $(document).ready(function () {
+        var dialogContainer = $("#editRatingDialog");
+        var entryForm = dialogContainer.find("form")[0];
+
+        dialogContainer.modal("show");                
+        $(entryForm).cpiPopupEntryForm(
+            {
+                dialogContainer: dialogContainer,
+                afterSubmit: dmsReviewPage.refreshSearchResultGrid
+            }
+        );
+    });
+
+</script>

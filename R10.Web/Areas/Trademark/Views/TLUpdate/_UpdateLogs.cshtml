@@ -1,0 +1,81 @@
+﻿@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@{
+    var tmkId = ViewBag.TmkId;
+}
+
+<form asp-action="GetUndoScreen" id="tlUpdateHistoryInfo" class="publicDataInfo"
+      data-confirm-title="@Localizer["Please Confirm"]"
+      data-undo-batch-msg="@Localizer["Are you sure you want to undo this batch?"]"
+      data-undo-indiv-msg="@Localizer["Are you sure you want to undo this update?"]">
+    <input type="hidden" id="menuChoice" name="menuChoice" value="Biblio" />
+    <input type="hidden" name="TmkId" value="@tmkId" />
+    <nav class="nav" id="tl-history-nav">
+        <a class="tl-history-menu nav-link active" href="#" data-value="Biblio">@Localizer["Bibliographic Update History"]</a>
+        <a class="tl-history-menu nav-link" href="#" data-value="Action">
+            @Localizer["Action Update History"]
+        </a>
+        <a class="tl-history-menu nav-link" href="#" data-value="TmkName">
+            @Localizer["Trademark Name Update History"]
+        </a>
+        <a class="tl-history-menu nav-link" href="#" data-value="Goods">@Localizer["Goods Update History"]</a>
+    </nav>
+</form>
+<div id="tlUpdateHistoryContainer">
+    <div id="tlBiblioUpdateHistoryContainer">
+    </div>
+    <div id="tlActionUpdateHistoryContainer">
+    </div>
+    <div id="tlTmkNameUpdateHistoryContainer">
+    </div>
+    <div id="tlGoodsUpdateHistoryContainer">
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () { tmkPTOUpdateMainPage.updateHistoryHandleMenu(); });
+</script>
+<style>
+    #tl-history-nav {
+        background-color: var(--grid-header-background);
+    }
+
+        #tl-history-nav .nav-link {
+            margin-top: 2px;
+        }
+
+            #tl-history-nav .nav-link.active {
+                color: #5e5656;
+                background-color: var(--bg-main);
+                margin-top: 3px;
+                /*margin-left: 8px;*/
+            }
+
+                #tl-history-nav .nav-link.active:hover {
+                    color: #5e5656;
+                }
+
+    #tlUpdateHistoryContainer {
+        border: 1px solid var(--separator) !important;
+        border-top: none !important;
+    }
+    .tl-history-menu {
+        font-size: .9rem;
+    }
+        .tl-history-menu.active {
+            color: #5e5656;
+        }
+</style>
+
+@*<style>
+    .tl-history-menu {
+        font-size: .9rem;
+    }
+
+        .tl-history-menu.active {
+            color: #5e5656;
+        }
+</style>*@
+
+
+
+

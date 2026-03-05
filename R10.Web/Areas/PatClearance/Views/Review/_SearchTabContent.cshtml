@@ -1,0 +1,77 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.LabelCaseNumber;
+
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+   
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];    
+
+    var screen = Model.PageId;
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+}
+
+<div class="tab-content search page-content">
+
+    <div class="tab-pane show active" id="pacReviewMainInfoTabContent" role="tabpanel" aria-labelledby="pacReviewMainInfoTab">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@Localizer[caseNumberLabel]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", controller = "Review", area = "PatClearance" })
+                </div>
+            </div>
+        </div>        
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Client.ClientCode">@Localizer[clientLabel]</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("Client.ClientCode", clientLabel, clientNameLabel, controller:"Review", area:"PatClearance"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Client.ClientName">@Localizer[clientNameLabel]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Client.ClientName", textProperty = "ClientName", action = "GetClientList", controller = "Review", area = "PatClearance" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DateRequestedFrom">@Localizer["Date Requested From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateRequestedFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DateRequestedTo">@Localizer["Date Requested To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateRequestedTo"))
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @*<div class="tab-pane" id="pacReviewEntitiesTabContent" role="tabpanel" aria-labelledby="pacReviewEntitiesTab">        
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Attorney.AttorneyCode">@attorneyLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyCode("Attorney.AttorneyCode", attorneyLabel, attorneyNameLabel))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Attorney.AttorneyName">@attorneyNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney.AttorneyName", textProperty = "AttorneyName", action = "GetAttorneyList" })
+                </div>
+            </div>
+        </div> 
+    </div>*@
+
+</div>

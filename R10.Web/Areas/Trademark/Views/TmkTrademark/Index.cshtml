@@ -1,0 +1,26 @@
+﻿@using R10.Web.Models.PageViewModels
+@model R10.Web.Models.PageViewModels.PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["Trademark"];
+    ViewData["ActivePage"] = "tmkTrademarkPage"; //js filename
+}
+
+@*@section Scripts {
+    <script src="~/js/@(ViewBag.ActivePage).js" asp-append-version="true"></script>
+}*@
+
+@if (Model.Page == PageType.Search)
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+
+    @*<script>
+        $(document).ready(function () {
+            tmkTrademarkPage.caseNumberSearchValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "TmkTrademarkLookup")";
+        });
+    </script>*@
+}
+else
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+}

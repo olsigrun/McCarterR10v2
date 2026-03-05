@@ -1,0 +1,89 @@
+﻿@model List<TmkTrademarkCopySetting>
+@inject IStringLocalizer<TrademarkResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var ownerLabel = settings.LabelOwner;
+    var agentLabel = settings.LabelAgent;
+    var clientRefLabel = settings.LabelClientRef;
+    var oldCaseNumberLabel = settings.LabelOldCaseNumber;
+    var agentRefLabel = settings.LabelAgentRef;
+    var clientLabel = settings.LabelClient;
+}
+
+<div class="row">
+    @{
+        foreach (var setting in Model)
+        {
+            var id = setting.CopySettingId;
+            var fieldDesc = setting.FieldDesc;
+
+            if (fieldDesc == "Agent")
+            {
+                fieldDesc = agentLabel;
+            }
+            else if (fieldDesc == "Client")
+            {
+                fieldDesc = clientLabel;
+            }
+            else if (fieldDesc == "Owner")
+            {
+                fieldDesc = ownerLabel;
+            }
+            else if (fieldDesc == "Agent Reference")
+            {
+                fieldDesc = agentRefLabel;
+            }
+            else if (fieldDesc == "Client Reference")
+            {
+                fieldDesc = clientRefLabel;
+            }
+            else if (fieldDesc == "Old Case Number") {
+                fieldDesc = oldCaseNumberLabel;
+            }
+            else if (fieldDesc == "Attorney 1")
+            {
+                fieldDesc = settings.LabelAttorney1;
+            }
+            else if (fieldDesc == "Attorney 2")
+            {
+                fieldDesc = settings.LabelAttorney2;
+            }
+            else if (fieldDesc == "Attorney 3")
+            {
+                fieldDesc = settings.LabelAttorney3;
+            }
+            else if (fieldDesc == "Attorney 4")
+            {
+                fieldDesc = settings.LabelAttorney4;
+            }
+            else if (fieldDesc == "Attorney 5")
+            {
+                fieldDesc = settings.LabelAttorney5;
+            }
+
+            fieldDesc = Localizer[fieldDesc].ToString();
+
+            if (fieldDesc != "Trademark Name")
+            {
+                <div class="col-md-4">
+                    <input type="checkbox" class="k-checkbox" id="tmkCopy_@id" name="@id" @(setting.Copy ? "checked" : "")>
+                    <label class="k-checkbox-label" for="tmkCopy_@id">
+                        @fieldDesc
+                    </label>
+                </div>
+            }
+            else
+            {
+                <div class="col-md-4">
+                    <input type="checkbox" class="k-checkbox" id="tmkCopy_@id" name="@id" checked disabled>
+                    <label class="k-checkbox-label" for="tmkCopy_@id">
+                        @fieldDesc
+                    </label>
+                </div>
+            }
+
+
+        }
+    }
+</div>

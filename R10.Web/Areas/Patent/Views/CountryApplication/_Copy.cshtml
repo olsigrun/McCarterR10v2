@@ -1,0 +1,259 @@
+﻿@model CountryApplicationCopyViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    var isInventorAwardOn = settings.IsInventorAwardOn;
+    var isProductsOn = settings.IsProductsOn;
+    var isTmkOn = User.IsInSystem(SystemType.Trademark);
+    var ownerLabel = Localizer[settings.LabelOwner];
+   
+}
+
+<div class="modal fade" id="patCountryAppCopyDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="EditCopied">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Copy Country Application"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+
+                        <input type="hidden" asp-for="AppId" />
+                        <input type="hidden" asp-for="ParentAppId" />
+                        <div class="row">
+                            <div class="col-md-6 pl-0">
+                                <div class="form-group float-label">
+                                    <label for="CaseNumber" class="required">@caseNumberLabel</label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                                    {
+                                        name = "CaseNumber",
+                                        controller = "Invention",
+                                        enablePaging = enableComboPaging,
+                                        pagingSize = comboPagingSize,
+                                        defaultValue = Model.CaseNumber,
+                                        required = true,
+                                        valueMapper = "patCountryAppPage.caseNumberDetailValueMapper",
+                                        validationMessage = Localizer[$"The {caseNumberLabel} field is required."].ToString()
+                                    })
+                                    <span asp-validation-for="CaseNumber"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6 pr-0">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                                    {
+                                   name = "Country",
+                                        controller = "Country",
+                                        action = "GetCountryList",
+                                        headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Country"].ToString(), Localizer["Country Name"].ToString() }),
+                                   itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "Country", "CountryName" }),
+                                   defaultValue = Model.Country,
+                                   listWidth = 500,
+                                   validationMessage = Localizer["Country field is required."].ToString()
+                               })
+                                    <span asp-validation-for="Country"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 pl-0">
+                                <div class="form-group float-label">
+                                    <label asp-for="SubCase"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="SubCase" />
+                                </div>
+                            </div>
+                            <div class="col-md-6 pr-0">
+                                <div class="form-group float-label">
+                                    <label asp-for="CaseType"></label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                   name = "CaseType",
+                                   action = "GetCaseTypeByCountry",
+                                   controller = "CaseType",
+                                   headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Case Type"].ToString(), Localizer["Description"].ToString() }),
+                                   itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "CaseType", "Description" }),
+                                   defaultValue = Model.CaseType,
+                                   validationMessage = Localizer["The Case Type field is required."].ToString(),
+                                   onOpen = "function(e) {this.dataSource.read();}",
+                                   listWidth = 500,
+                                   data = "patCountryAppPage.getCountryFromCopyScreen"
+                               })
+                                    <span asp-validation-for="CaseType"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6"></div>
+                            <div class="col-md-6 d-flex">
+                                @*<p class="mb-0 mt-1 pr-2" style="font-size: .8rem">@Localizer["Relationship"]</p>*@
+                                <label asp-for="Relationship" class="pr-2"></label>
+                                <div class="form-check pr-3 pt-2">
+                                    <input class="form-check-input" type="radio" name="Relationship" id="relationship1" value="C" checked>
+                                    <label class="form-check-label mt-0" for="relationship1">
+                                        @Localizer["Child"]
+                                    </label>
+                                </div>
+                                <div class="form-check pt-2">
+                                    <input class="form-check-input" type="radio" name="Relationship" id="relationship2" value="S">
+                                    <label class="form-check-label mt-0" for="relationship2">
+                                        @Localizer["Sibling"]
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="data-to-copy">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Data to Copy:"]</h5>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 d-flex">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCaseInfo">
+                                        <label class="k-checkbox-label" asp-for="CopyCaseInfo"></label>
+                                    </div>
+                                    <span class="case-info-set" title="@Localizer["Settings"]" style="cursor:pointer"><i class="pl-3 fal fa-cog mt-2"></i></span>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyInventors">
+                                        <label class="k-checkbox-label" asp-for="CopyInventors"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyOwners">
+                                        <label class="k-checkbox-label">@ownerLabel</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyAssignments">
+                                        <label class="k-checkbox-label" asp-for="CopyAssignments"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCosts">
+                                        <label class="k-checkbox-label" asp-for="CopyCosts"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyImages">
+                                        <label class="k-checkbox-label" asp-for="CopyImages"></label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyLicenses">
+                                        <label class="k-checkbox-label" asp-for="CopyLicenses"></label>
+                                    </div>
+                                </div>
+                                @if (Model.CanCopyIDS) {
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyIDS">
+                                        <label class="k-checkbox-label" asp-for="CopyIDS"></label>
+                                    </div>
+                                </div>
+                                }
+
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyRelatedCases">
+                                        <label class="k-checkbox-label" asp-for="CopyRelatedCases"></label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                @if (isTmkOn)
+                                {
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="k-checkbox" asp-for="CopyRelatedTrademarks">
+                                            <label class="k-checkbox-label" asp-for="CopyRelatedTrademarks"></label>
+                                        </div>
+                                    </div>
+                                }
+                                @if (isInventorAwardOn)
+                                {
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="k-checkbox" asp-for="CopyInventorAward">
+                                            <label class="k-checkbox-label" asp-for="CopyInventorAward"></label>
+                                        </div>
+                                    </div>
+                                }
+                                @if (isProductsOn)
+                                {
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="k-checkbox" asp-for="CopyProducts">
+                                            <label class="k-checkbox-label" asp-for="CopyProducts"></label>
+                                        </div>
+                                    </div>
+                                }
+                                @if (settings.IsTerminalDisclaimerOn) { 
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="k-checkbox" asp-for="CopyTerminalDisclaimer">
+                                            <label class="k-checkbox-label" asp-for="CopyTerminalDisclaimer"></label>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                            </div>
+                        </div>
+                        <div class="case-info-settings">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Case Info fields to copy:"]</h5>
+                            </div>
+                            <div class="case-info-settings-fields"></div>
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary case-info-set-cancel"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<style>
+    .case-info-settings-fields {
+        font-size: .8rem;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        patCountryAppPage.showCopyScreen();
+        patCountryAppPage.mainCopyInitialize();
+    });
+</script>
+
+
+
+
+
+
+
+

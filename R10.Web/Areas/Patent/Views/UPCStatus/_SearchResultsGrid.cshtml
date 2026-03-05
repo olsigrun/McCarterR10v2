@@ -1,0 +1,31 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PatUPCStatus>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.UPCStatus).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: StatusId#", fromSearch = true }), "UPCStatus")).Width(200);
+                    columns.Bound(m => m.Description);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("UPCStatusList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "UPCStatus")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("patUPCStatusPage.searchResultGridError"))
+                .Events(events => events.RequestEnd("patUPCStatusPage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "UPCStatus")
+                .Data("patUPCStatusPage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.UPCStatus))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

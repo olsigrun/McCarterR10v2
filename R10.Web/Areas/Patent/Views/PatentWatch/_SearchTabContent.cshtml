@@ -1,0 +1,80 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{ 
+    var user = ViewContext.HttpContext.User.Identity.Name;
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="patentWatchSearchMainTabContent" aria-labelledby="patentWatchSearchMainTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="NumberType">@Localizer["Search By"]</label>
+                    <div style="width:95%">
+                        @(Html.Kendo().DropDownList()
+                            .Name("NumberType")
+                            .DataTextField("Text")
+                            .DataValueField("Value")
+                            .BindTo(new List<SelectListItem>() {
+                                                                new SelectListItem() {
+                                                                    Text = Localizer["Application Number"],
+                                                                    Value = "AppNo"
+                                                                },
+                                                                new SelectListItem() {
+                                                                    Text = Localizer["Patent Number"],
+                                                                    Value = "PatNo"
+                                                                },
+                                                                new SelectListItem() {
+                                                                    Text = Localizer["Publication Number"],
+                                                                    Value = "PubNo"
+                                                                },
+                            })
+                            .HtmlAttributes(new { style = "width: 100%" })
+                    )
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 mb-3">
+                <div class="form-group mt-3">
+                    <p class="mb-0 search-text-label">@Localizer["(Please enter the country code and significant numbers separated by semi-colon"]<br /> <span>(Ex. US15620534;JP6608500)</span></p>
+                    <textarea rows="6" class="form-control form-control-sm data-val-ignore" name="Numbers" id="Numbers"
+                              data-val="true" data-val-required="@Localizer["Search text field is required."]"></textarea>
+                    <span class="field-validation-valid" data-valmsg-for="Numbers" data-valmsg-replace="true"></span>
+                    @*<span class="field-validation-error  d-none" id="field-validation-numbers-exceed"><span>@Localizer["Numbers to search should not exceed 150"].</span></span>*@
+                </div>
+                <div class="form-check form-check-inline d-flex justify-content-end">
+                    <input class="form-check-input" id="pw-Watch" type="checkbox" name="Watch" value="W">
+                    <label class="form-check-label mt-0" for="pw-Watch" style="font-weight:bold">@Localizer["Watch for updates?"]</label>
+                </div>
+            </div>
+            <div class="col-12 users-to-notify d-none">
+                <div class="form-group float-label">
+                    <label for="Users">@Localizer["Users to notify (separated by semi-colon)"]</label>
+                    <textarea class="form-control form-control-sm data-val-ignore" name="Users" id="Users" rows="3"
+                              data-val="true" data-val-required="@Localizer["Users text field is required."]">@user</textarea>
+                    <span class="field-validation-valid" data-valmsg-for="Users" data-valmsg-replace="true"></span>
+                </div>
+            </div>
+            <div class="col-12 keywords d-none">
+                <div class="form-group float-label">
+                    <label for="Keywords">@Localizer["Keywords (separated by semi-colon)"]</label>
+                    <textarea class="form-control form-control-sm data-val-ignore" name="Keywords" id="Keywords" rows="3"></textarea>
+                </div>
+            </div>
+
+            <div class="col-12 remarks d-none">
+                <div class="form-group float-label">
+                    <label for="Remarks">@Localizer["Remarks"]</label>
+                    <textarea class="form-control form-control-sm data-val-ignore" name="Remarks" id="Remarks" rows="3"></textarea>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+<style>
+    .search-text-label {
+        font-size: .7rem;
+        line-height: .8rem;
+        font-weight: bold;
+    }
+</style>

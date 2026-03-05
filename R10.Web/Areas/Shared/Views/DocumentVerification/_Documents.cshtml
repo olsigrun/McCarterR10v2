@@ -1,0 +1,302 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var additionalData = "function() {return documentVerificationPage.getCriteria(documentVerificationPage.refineSearchContainer);}";
+
+    var canModifyPatDoc = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanUploadDocuments)).Succeeded;
+    var canModifyTmkDoc = (await AuthorizationService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanUploadDocuments)).Succeeded;
+    var canModifyGMDoc = (await AuthorizationService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.CanUploadDocuments)).Succeeded;
+    var canUploadDoc = canModifyPatDoc || canModifyTmkDoc || canModifyGMDoc;
+
+    var canAddPatAct = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.FullModify)).Succeeded;
+    var canAddTmkAct = (await AuthorizationService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.FullModify)).Succeeded;
+    var canAddGMAct = (await AuthorizationService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.FullModify)).Succeeded;
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+}
+<div class="page-header cpiButtonsDetail">
+    <nav class="nav nav-left pt-2">
+        <a class="nav-link print-record" href="#" role="button"><i class="fal fa-print pr-1"></i><span>@Localizer["Print"]</span></a>
+        <a class="nav-link excel-export" href="#" role="button"><i class="fal fa-file-excel pr-1"></i><span>@Localizer["Export to Excel"]</span></a>
+    </nav>
+    <form id="dvExportToExcel" action="@Url.Action("ExportToExcel")" method="post">
+        <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+    </form>
+</div>
+
+<div id="documentVerificationContainer"
+     data-label-delete-msg="@Localizer["Are you sure you want to delete this record?"]"
+     data-label-delete-header="@Localizer["Confirm Delete"]">
+    <div class="sidebar-link"></div>
+    <table>
+        <thead id="dvHeaderContainer">
+            <tr class="firstHeader">
+                <th style="width:7%">
+                    <a id="Doc_UploadedDate" href="#">@Localizer["Uploaded Date"]</a>
+                </th>
+                <th style="width:14%">
+                    <a id="Doc_DocName" href="#">@Localizer["Document"]</a>
+                </th>
+                <th style="width:14%">
+                    <a id="Doc_ActionType" href="#">@Localizer["Action Type"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="Doc_CaseNumber" href="#">@caseNumberLabel</a>
+                </th>
+                <th style="width:4%">
+                    <a id="Doc_Country" href="#">@Localizer["Country"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="Doc_CaseType" href="#">@Localizer["Case Type"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="Doc_AppNumber" href="#">@Localizer["Application No."]</a>
+                </th>
+                <th style="width:7%">
+                    <a id="Doc_Responsible" href="#">@Localizer["Responsible"]</a>
+                </th>
+                <th style="width:4%">
+                    <a id="Doc_System" href="#">@Localizer["System"]</a>
+                </th>
+                <th style="width:2%">
+                </th>
+            </tr>
+            <tr class="secondHeader">
+                <th style="width:7%"></th>
+                <th style="width:14%"></th>
+                <th style="width:14%"></th>
+                <th style="width:5%"></th>
+                <th style="width:4%">
+                    <a id="Doc_SubCase" href="#">@Localizer["Sub Case"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="Doc_Status" href="#">@Localizer["Status"]</a>
+                </th>
+                <th style="width:5%">
+                    <a id="Doc_FilDate" href="#">@Localizer["Filing Date"]</a>
+                </th>
+                <th style="width:7%">
+                    <a id="Doc_Attorneys" href="#">@Localizer["Attorneys"]</a>
+                </th>
+                <th style="width:4%"></th>
+                <th style="width:2%"></th>
+            </tr>
+        </thead>
+        @(Html.Kendo().ListView<DocumentVerificationDTO>()
+            .Name("documentVerificationSearchResults-Grid")
+            .TagName("tbody")
+            .ContentElement("")
+            .ClientTemplateId("dvTemplate")
+            .AutoBind(false)
+            .Events(e => e.DataBound("documentVerificationPage.dataBound"))
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .Read(read => read.Action("DocVerification_Read", "DocumentVerification")
+            .Data(additionalData))
+            .Sort(sort => sort.Add(c => c.UploadedDate))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            )
+            .Pageable(pageable => pageable
+            .Refresh(true)
+            .ButtonCount(5)
+            .PageSizes(settings.SearchResultsPageSizeOptions)
+            )
+            .HtmlAttributes(new { @class = "kendo-listView" })
+            )
+    </table>
+    <script type="text/x-kendo-tmpl" id="dvTemplate">
+        <tr class="main item">
+            <td style="width:7%">
+                <span>#= kendo.toString(UploadedDate,'dd-MMM-yyyy hh:mm:ss tt')#</span>
+            </td>
+            <td style="width:14%">
+                #if((System==="P" && "@canModifyPatDoc.ToString().ToLower()"==="true") || (System==="T" && "@canModifyTmkDoc.ToString().ToLower()"==="true") || (System==="G" && "@canModifyGMDoc.ToString().ToLower()"==="true")) {
+                    if ("@isSharePointIntegrationOn.ToString().ToLower()"==="true") {#
+                        <a href="javascript:documentVerificationPage.editSPDocument('#:DriveItemId#', 'documentVerificationSearchResults-Grid')"><i class="fal fa-pencil-alt pr-1"></i>#=DocName#</a>
+                    
+                    #} else {#
+                        <a href="javascript:documentVerificationPage.editDocument('#:System#', #:ParentId#, #:DocId#)"><i class="fal fa-pencil-alt pr-1"></i>#=DocName#</a>
+                    #}#                    
+                #}
+                else {#
+                    <span>#=DocName#</span>
+                #}#
+
+                #if ("@isSharePointIntegrationOn.ToString().ToLower()"==="true") {#
+                    <a href="javascript:documentVerificationPage.viewSPDocument('#:DocLibrary#', '#:DriveItemId#')"><i class="fal fa-file pr-1"></i></a>
+                #} else {#
+                    <a href="javascript:documentVerificationPage.viewDocument('#:System#', '#:DocFileName#', #:ParentId#)"><i class="fal fa-file pr-1"></i></a>
+                #}#
+            </td>
+            <td style="width:14%">
+                #if(ActionType > '') {
+                    if((System==="P" && "@canAddPatAct.ToString().ToLower()"==="true") || (System==="T" && "@canAddTmkAct.ToString().ToLower()"==="true") || (System==="G" && "@canAddGMAct.ToString().ToLower()"==="true")) {#                        
+                        <a href="javascript:documentVerificationPage.openAddAction('#:System#', #:ParentId#, #:ActionTypeID#)"><i class="fal fa-plus pr-1"></i>#=ActionType#</a>
+                    #}
+                    else {#
+                        <span>#=ActionType#</span>
+                    #}
+                }#
+            </td>
+            <td style="width:5%">
+                <span>#=CaseNumber#</span>
+            </td>
+            <td style="width:4%">
+                <span>#=(Country == null) ? '' : Country#</span>
+            </td>
+            <td style="width:5%">
+                <span>#=(CaseType == null) ? '' : CaseType#</span>
+            </td>
+            <td style="width:5%">
+                <span>#=(AppNumber == null) ? '' : AppNumber#</span>
+            </td>
+            <td style="width:7%">
+                <span>#=(Responsible == null) ? '' : Responsible#</span>
+            </td>
+            <td style="width:4%">
+                #if(System === 'P')
+                {#
+                <span>#=getDVLabel('patentLabel')#</span>
+                #}
+                else if(System === 'T') {#
+                <span>
+                    #=getDVLabel('trademarkLabel')#
+                </span>
+                #}
+                else if (System === 'G')
+                {#
+                <span>
+                    #=getDVLabel('genMatterLabel')#
+                </span>
+                #}
+                #
+            </td>
+            <td style="width:2%">
+            </td>
+        </tr>
+        <tr class="item">
+            <td colspan="4">
+                <span class="pl-5 sub-field">
+                #var title = (Title == null) ? '' : Title;#
+                #if(title != '')
+                {#
+                #var label = (System == 'P' || System == 'D') ?  getDVLabel('titleLabel') : (System == 'T' || System == 'M' ? getDVLabel('trademarkLabel') : getDVLabel('matterTitleLabel'));#
+                <span class="pr-2">#=label#:</span>
+                #}#
+                </span>
+                <span>#=(Title == null) ? '':Title#</span>
+            </td>
+            <td style="width:4%">
+                <span>#=(SubCase == null) ? '' : SubCase#</span>
+            </td>
+            <td style="width:5%">
+                <span>#=(Status == null) ? '' : Status#</span>
+            </td>
+            <td style="width:5%">
+                <span>#=(FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#</span>
+            </td>
+            <td style="width:7%">
+                <span>#=(Attorneys == null) ? '' : Attorneys#</span>
+            </td>
+            <td colspan="2" style="text-align:right;">               
+                #if(((System==="P" && "@canModifyPatDoc.ToString().ToLower()"==="true") || (System==="T" && "@canModifyTmkDoc.ToString().ToLower()"==="true") || (System==="G" && "@canModifyGMDoc.ToString().ToLower()"==="true") && VerifyId > 0)) {#                    
+                    <a href="javascript:documentVerificationPage.deleteLinkedAction(#:VerifyId#)"><i class="fal fa-trash-alt pr-1"></i>@Html.Raw(Localizer["Delete"])</a>
+                #}#
+            </td>
+        </tr>
+    </script>
+    <div class="cpiContainerPopup"></div>
+</div>
+
+<style>
+    #documentVerificationContainer table {
+        width: 100%;
+        table-layout: fixed;
+        font-size: .8rem;
+    }
+
+    .page-content {
+        padding: 0px;
+    }
+
+    .kendo-listView {
+        border-style: none;
+    }
+
+    p {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    #dvHeaderContainer {
+        vertical-align: bottom;
+    }
+
+        #dvHeaderContainer .secondHeader td, #dvHeaderContainer .secondHeader th {
+            border-bottom: 1px solid #ddd;
+            padding: .1em .1em .1em .3em;
+        }
+
+        #dvHeaderContainer td, #dvHeaderContainer th, .item td {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: .3em;
+            border-spacing: 1px;
+            font-weight: 400;
+            text-align: left;
+            outline: 0;
+        }
+
+        #dvHeaderContainer a, #dvHeaderContainer a:hover {
+            color: var(--link-label);
+            font-weight: 400;
+            font-size: .9rem;
+            text-decoration: none;
+        }
+
+        #dvHeaderContainer .secondHeader th {
+            color: var(--text-header);
+            background-color: var(--bg-main);
+            border-bottom: 1px solid var(--separator) !important;
+        }
+
+        #dvHeaderContainer .firstHeader th {
+            color: var(--text-header);
+            background-color: var(--bg-main);
+            border-bottom: none !important;
+        }
+
+    .page-content {
+        padding: 0px;
+    }
+
+    .kendo-listView {
+        border-style: none;
+    }
+
+    p {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    #documentVerificationSearchResults-Grid tr.main:not(:first-child) {
+        border-top: 1px solid var(--separator);
+    }
+
+    .titleHeader {
+        color: var(--text-header);
+    }
+
+    #altItem th {
+        background-color: var(--grid-alt-row);
+    }
+
+    #item th {
+        background-color: var(--bg-main);
+    }
+</style>

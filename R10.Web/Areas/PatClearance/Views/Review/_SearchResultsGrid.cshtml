@@ -1,0 +1,119 @@
+﻿@model PageViewModel
+@using Newtonsoft.Json
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.LabelCaseNumber;
+
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+
+    var detailsUrl = Url.Action("DetailLink", "Clearance", new { id = "#: PacId#", area = "PatClearance" });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: PacId#'>#: CaseNumber#</a>", detailsUrl);
+
+    var gridId = $"{Model.PageId}-Grid";  
+
+    var isPatentOn = User.IsInSystem(SystemType.Patent);
+
+    var exportToExcelLabel = Localizer["Export to Excel"];
+    var toolbarTemplate = "";
+    if (ViewBag.IsSidebarPageLayout == true)
+    {
+        toolbarTemplate = Model.ToolbarTemplate(string.Empty, string.Empty, exportToExcelLabel, Localizer["Clear Filters"]);
+    }
+    else
+    {
+        toolbarTemplate = Model.ToolbarTemplate(string.Empty, string.Empty, exportToExcelLabel);
+    }
+}
+<form method="post" 
+      data-label-remarks="@Localizer["Remarks"]"
+      data-label-add-remarks="@Localizer["Add remarks"]" 
+      data-label-edit-remarks="@Localizer["Edit remarks"]"
+      data-label-view-status-history="@Localizer["View status history"]" 
+      data-save-remarks-url="@Url.Action("SaveRemarks", "Review", new { area = "PatClearance" })" 
+      data-get-status-history-url="@Url.Action("GetStatusHistory", "Review", new { area = "PatClearance" })"
+      data-edit-status-url="@Url.Action("EditStatus", "Review", new { area = "PatClearance" })" 
+      data-save-status-url="@Url.Action("SaveStatus", "Review", new { area = "PatClearance" })" 
+      data-status-change-email-url="@Url.Action("EmailStatusChange", "Review", new { area = "PatClearance" })"
+      data-label-update-recommendation="@Localizer["Update status"]"
+      data-patent-search-url="@Url.Action("Index", "PatentSearch", new  {Area = "Patent", SearchStr = "actualValue"})"
+      > 
+
+    @(Html.Kendo().Grid<PacReviewSearchResultViewModel>
+        ()
+        .Name(gridId)
+        .Columns(columns =>
+        {
+            columns.Bound(d => d.CaseNumber)
+                        .Title(Localizer[caseNumberLabel ?? ""])
+                        .ClientTemplate(detailsLinkTemplate)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });
+
+            columns.Bound(d => d.DateRequested).Format("{0:dd-MMM-yyyy}")
+                        .HeaderHtmlAttributes(new { @class = "d-none d-xl-table-cell" })
+                        .HtmlAttributes(new { @class = "d-none d-xl-table-cell" });
+
+            columns.Bound(d => d.ClientCode)
+                        .Title(Localizer["Division/Segment"])
+                        .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" })
+                        .HtmlAttributes(new { @class = "d-none d-lg-table-cell" });
+
+            columns.Bound(d => d.ClearanceStatus)
+                        .HtmlAttributes(new { @class = "grid-status editable-cell d-none d-sm-table-cell" })
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+
+            if (isPatentOn)
+            {
+                columns.Bound("")
+                .ClientTemplate("<i class='grid-actions grid-keywords far fa-search' style='#:Keywords > '' ? '' : 'display:none;'#'></i>")
+                .Width(50);
+            }
+            columns.Bound("")
+                        .ClientTemplate("<i class='grid-actions grid-remarks far fa-comment-alt-lines' style='#:Remarks ? '' : 'display:none;'#'></i><i class='grid-actions grid-menu far fa-ellipsis-h-alt'></i>")
+                        .Width(50);
+        })
+        .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+        .AutoBind(false)
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+        .Sortable(s => s.AllowUnsort(false))
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+            .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PageRead", "Review", new { area = "PatClearance" })
+            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters"))
+            .Sort(sort => sort.Add(d => d.DateRequested).Descending())
+        )
+        .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+        .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+    @(Html.Kendo().ContextMenu()
+                    .Name($"{gridId}-Menu")
+                    .Target($"#{gridId}")
+                    .Filter(".grid-menu")
+                    .ShowOn("click")
+                    .Events(e => e.Open($"{ViewBag.ActivePage}.contextMenuOnOpen").Select($"{ViewBag.ActivePage}.contextMenuOnSelect"))
+                    .Items(items =>
+                    {
+                        items.Add().Text("");
+                    })
+                    .HtmlAttributes(new { @class = "context-menu" })
+    )
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+<style>
+    .review-mobile-details .client {
+        font-size: .75rem;
+        margin-bottom: -5px;
+    }
+</style>

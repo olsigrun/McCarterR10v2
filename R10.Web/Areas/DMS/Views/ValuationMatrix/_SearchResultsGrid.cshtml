@@ -1,0 +1,37 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<DMSValuationMatrix>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(c => c.Category)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: ValId#", fromSearch = true }), "Category"));
+                    columns.Bound(c => c.RatingSystem);
+                    columns.Bound(c => c.CreatedBy).Hidden();
+                    columns.Bound(c => c.UpdatedBy).Hidden();
+                    columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("ValuationMatrixList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "ValuationMatrix")))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("dmsValuationMatrixPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("dmsValuationMatrixPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "ValuationMatrix")
+                    .Data("dmsValuationMatrixPage.gridMainSearchFilters")
+                    )
+                .Sort(sort => sort.Add(c => c.Category))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

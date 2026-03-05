@@ -1,0 +1,43 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<RMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var isPopUp = ViewData["PopUp"] == null ? true : (bool)ViewData["PopUp"];
+    var controllerName = ViewContext.RouteData.Values["controller"].ToString();
+    var showReason = ViewData["ShowReason"] == null ? true : (bool)ViewData["ShowReason"];
+    var gridName = $"instructionHistoryGrid_{ViewData["PageId"]}";
+    var showDetails = controllerName.ToUpper() == "ANNUITIESDUE";
+}
+
+    @(Html.Kendo().Grid<RMSInstrxChangeLogViewModel>().Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.ClientInstruction);
+                    columns.Bound(d => d.ClientInstructionDate).ClientTemplate("#= (ClientInstructionDate == null) ? '' : kendo.toString(ClientInstructionDate,'dd-MMM-yyyy hh:mm tt')#");
+                    columns.Bound(d => d.ClientInstructionSourceDescription).MinScreenWidth(768).Visible(showDetails);
+                    columns.Bound(d => d.ReasonForChange).MinScreenWidth(992).Visible(showReason);
+                    columns.Bound(d => d.SentToCPiDate)
+                            .ClientTemplate("#= (SentToCPiDate == null) ? '' : kendo.toString(SentToCPiDate,'dd-MMM-yyyy hh:mm tt')#")
+                            .MinScreenWidth(576)
+                            .Visible(showDetails);
+                    columns.Bound(d => d.CreatedBy).MinScreenWidth(992);
+                })
+                .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Editable(e => e.Enabled(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model => { model.Id(d => d.LogID); })
+                    .Read(create => create.Action("GetInstructionHistoryData", "PortfolioReview", new { id = Model }))
+                    .Sort(sort => sort.Add("ClientInstructionDate").Descending())
+                    .Events(events =>
+                    {
+                        events.Error("pageHelper.onGridError");
+                    })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid annuities-grid " + (isPopUp ? "k-grid-popup" : "") })
+    )

@@ -1,0 +1,59 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+
+    <div class="tab-content search page-content">
+        <div class="tab-pane show active" id="patentWatchSearchMainTabContent" aria-labelledby="patentWatchSearchMainTab" role="tabpanel">
+
+            <div class="form-row">
+                <div class="col-12">
+                    <div class="form-group float-label">
+                        <label>@Localizer["Country"]</label>
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.Country(
+                            name: "Country",
+                            countryLabel: Localizer["Country"],
+                            countryNameLabel: Localizer["Country Name"],
+                            controller: "Country",
+                            validationMessage: Localizer["Country field is required."].ToString(),
+                            defaultValue: "US"
+                            ))
+                    </div>
+                    <span class="field-validation-valid" data-valmsg-for="Country" data-valmsg-replace="true"></span>
+
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-12 d-flex justify-content-end my-1 pr-2">
+                    <a class="pw-add-term add-search-term">
+                        <i class="far fa-plus" title="@Localizer["Add"]" style="cursor:pointer"></i>
+                        <span class="pl-1">@Localizer["Add Search Criteria"]</span>
+                    </a>
+                </div>
+                <div class="col-12">
+                    <p class="pw-search-note">@Localizer["Note: Please enter at least 5 characters for each criteria"]</p>
+                </div>
+            </div>
+            <div class="form-row row-search-terms">
+                @await Html.PartialAsync("_SearchTermEntry", 1)
+            </div>
+
+        </div>
+    </div>
+
+<style>
+    .pw-add-term {
+        /*color: var(--link-label);*/
+        color: #094AB2 !important;
+        cursor: pointer;
+        font-size: .9rem;
+    }
+
+    .pw-search-note {
+        font-size: .7rem;
+    }
+    .pw-invalid-search {
+        border-color: var(--bg-danger);
+    }
+    .col-search-term-grp {
+        cursor:pointer;
+    }
+</style>

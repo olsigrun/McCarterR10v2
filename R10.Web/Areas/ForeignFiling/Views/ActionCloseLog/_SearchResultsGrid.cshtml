@@ -1,0 +1,120 @@
+﻿@model InstructionPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+    var mainDetailsUrl = Url.Action("DetailLink", "CountryApplication", new { area = "Patent", id = "#: AppId#", fromSearch = false, singleRecord = true });
+    var dueDetailsUrl = Url.Action("DetailLink", "ActionDue", new { area = "Patent", id = "#: ActId#", fromSearch = false, singleRecord = true });
+    var clientLabel = settings.LabelClient;
+    var agentLabel = settings.LabelAgent;
+
+    var sendConfirmationLetterLink = Model.CanSendInstruction && settings.HasConfirmation ?
+            $"<a class='k-button send-letter no-results-hide' " +
+            $"data-entity-type='CLIENT' " +
+            $"data-title='{Localizer[$"Send {clientLabel} Confirmation"].Value}' " +
+            $"data-download-name='{Localizer[$"{clientLabel} Confirmation"].Value}' " +
+            $"data-message='{Localizer[$"{clientLabel} Confirmation will be resent. Please click Send to continue."].Value}' " +
+            $"data-preview-message='{Localizer[$"Do you want to preview {clientLabel} Confirmation Report? Email will not be sent."].Value}' " +
+            $"href='\\#'><i class='fal fa-envelope pr-2'></i>{Localizer[$"Send {clientLabel} Confirmation"].Value}</a>" : "";
+
+    var sendAgentLetterLink = Model.CanSendInstruction && settings.HasAgentResp ?
+                    $"<a class='k-button send-letter no-results-hide' " +
+                    $"data-entity-type='AGENT' " +
+                    $"data-title='{Localizer[$"Send {agentLabel} Responsibility"].Value}' " +
+                    $"data-download-name='{Localizer[$"{agentLabel} Responsibility"].Value}' " +
+                    $"data-message='{Localizer[$"{agentLabel} Responsibility will be resent. Please click Send to continue."].Value}' " +
+                    $"data-preview-message='{Localizer[$"Do you want to preview {agentLabel} Confirmation Report? Email will not be sent."].Value}' " +
+                    $"href='\\#'><i class='fal fa-envelope pr-2'></i>{Localizer[$"Send {agentLabel} Responsibility"].Value}</a>" : "";
+
+    var previewLetterToggle = Model.CanSendInstruction && (settings.HasConfirmation || settings.HasAgentResp) ?
+                    $"<label for='PreviewLetter' class='mr-3'>{Localizer["Preview Report"].Value}</label>" +
+                    $"<span><label class='toggle-switch'><input id='PreviewLetter' name='PreviewLetter' type='checkbox' class='toggle-option' checked><span class='slider round'></span></label></span>" : "";
+    
+    var canAccessPatent = (await AuthorizationService.AuthorizeAsync(User, ForeignFilingAuthorizationPolicy.CanAccessPatent)).Succeeded;
+    var canAccessShared = (await AuthorizationService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+    var clientDetailsUrl = Url.Action("DetailLink", "Client", new { area = "shared", code = "#: ClientCode#" });
+    var agentDetailsUrl = Url.Action("DetailLink", "Agent", new { area = "shared", code = "#: AgentCode#" });
+}
+
+<form method="post"
+      data-token-url="@Url.TokenEndpointLink()"
+      data-username="@User.Identity.Name"
+      data-send-letter-url="@Url.Action("SendLetter")"
+      data-preview-letter-url="@Url.Action("GetReport")"
+      data-label-send="Send"
+      data-label-cancel="Cancel"
+      data-show-countries-url="@Url.Action("ShowCountries", "ActionClose")"      
+      data-show-history-url="@Url.Action("GetInstructionHistory", "Instructions")">
+    <input type="hidden" id="LogId" />
+    @(Html.Kendo().Grid<FFActionCloseLogDueViewModel>()
+        .Name($"{Model.PageId}-Grid")
+        .Columns(columns =>
+        {
+            columns.Bound(m => m.CaseNumber).Title(Localizer[settings.LabelCaseNumber])
+                        .ClientTemplate(canAccessPatent ? $"<a href='{mainDetailsUrl}' class='details-link' data-id='#: AppId#'>#: CaseNumber#</a>" : "#: CaseNumber#")
+                        .HtmlAttributes(new { @class = "text-nowrap" });
+            columns.Bound(m => m.Country).MinScreenWidth(576);
+            columns.Bound(m => m.SubCase).MinScreenWidth(992);
+            columns.Bound(m => m.ActionDue).MinScreenWidth(768);
+            columns.Bound(m => m.DueDate)
+                        .ClientTemplate(canAccessPatent ? $"<a href='{dueDetailsUrl}' class='details-link' data-id='#: ActId#'><span class='due-date #:DueDate < new Date() ? 'past-due' : ''#'>#: kendo.format('{{0:dd-MMM-yyyy}}', DueDate)#</span></a>" : "#: kendo.format('{0:dd-MMM-yyyy}', DueDate)#");
+            columns.Bound(m => m.ClientCode).Title(Localizer[clientLabel])
+                        .ClientTemplate(canAccessShared ?
+                            "#if (ClientCode) {#" +
+                            $"<a href='{clientDetailsUrl}' class='details-link'>#: ClientCode#</a>" +
+                            "#} else {#" +
+                            $"<span class='text-muted'></span>" +
+                            "#}#" : "#: ClientCode#")
+                        .HtmlAttributes(new { @class = "text-nowrap" }).MinScreenWidth(992);
+            columns.Bound(m => m.ClientReceiptLetterSentDate)
+                        .Title(Localizer[$"{clientLabel} Confirmation Sent"])
+                        .Format("{0:dd-MMM-yyyy}").MinScreenWidth(1200);
+            columns.Bound(m => m.AgentCode).Title(Localizer[agentLabel])
+                        .ClientTemplate(canAccessShared ?
+                            "#if (AgentCode) {#" +
+                            $"<a href='{agentDetailsUrl}' class='details-link'>#: AgentCode#</a>" +
+                            "#} else {#" +
+                            $"<span class='text-muted'></span>" +
+                            "#}#" : "#: AgentCode#")
+                        .HtmlAttributes(new { @class = "text-nowrap" }).MinScreenWidth(992);
+            columns.Bound(m => m.ClientInstructionSentToAgent)
+                        .Title(Localizer[$"{agentLabel} Responsibility Sent"])
+                        .Format("{0:dd-MMM-yyyy}").MinScreenWidth(1200);
+            columns.Bound(m => m.ClientInstruction);
+            columns.Template(
+                        "<div class='pr-2 text-right d-none d-md-block'>" +
+                        "#if (Countries) {#" +
+                        $"<i class='pl-2 view-countries action far fa-globe' title='{Localizer["View Countries"]}'></i>" +
+                        "#}#" +                    
+                        $"<i class='pl-2 view-history action far fa-history' title='{Localizer["View History"]}'></i>" +
+                        "</div>")
+                        .HtmlAttributes(new { @class = "text-right text-nowrap", style = "padding-left: 0; padding-right: 0;" })
+                        .HeaderHtmlAttributes(new { style = "padding-left: 0; padding-right: 0;" });
+            columns.Bound(m => m.Countries)
+                        .HtmlAttributes(new { @class = "d-none" })
+                        .HeaderHtmlAttributes(new { @class = "d-none" });
+
+        })
+        .ToolBar(tools => tools.ClientTemplate($"<nav class='nav nav-left sidebar-link'>{sendConfirmationLetterLink}{sendAgentLetterLink}{Model.ExportToExcelButton(Localizer["Export to Excel"])}</nav>" +
+        $"<div class='form-row log-header no-results-hide'>" +
+        $"<div class='col col-6'><div class='close-date' title='{Localizer["Close Date"].Value}'><i class='far fa-calendar-day'></i><span></span></div><div class='updated-by' title='{Localizer["User Id"].Value}'><i class='far fa-user'></i><span></span></div></div>" +
+        $"<div class='col col-6 d-flex justify-content-end'><div>{previewLetterToggle}</div></div>" +
+        $"</div>"))
+        .AutoBind(false)
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+        .Sortable(sort => sort.AllowUnsort(false))
+        .Excel(excel => excel.FileName("ActionCloseLogDetailsList.xlsx").AllPages(true))
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+            .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("GetLogDetails", "ActionCloseLog")
+                .Data($"{ViewBag.ActivePage}.getLogId"))
+            .Sort(sort => sort.Add(d => d.CaseNumber))
+          )
+        .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+        .HtmlAttributes(new { @class = "kendo-Grid no-refine-search" })
+    )
+</form>

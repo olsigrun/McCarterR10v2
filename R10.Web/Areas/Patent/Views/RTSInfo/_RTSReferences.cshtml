@@ -1,0 +1,47 @@
+﻿@model RTSReferencesViewModel
+<div class="row">
+    <div class="col-md-6">
+        @(Html.Kendo().Grid(Model.DocsCited).Name("rtsSearchDocCitedGrid")
+              .Columns(columns =>
+              {
+                  columns.Bound(d => d.DocCited).ClientTemplate("<a target='_blank' # if (DocUrl) { # href='#: DocUrl#' # } #>#: DocCited#</a>");
+              })
+              .Pageable()
+              .Sortable(sort => sort.AllowUnsort(false))
+              .AutoBind(true)
+              .DataSource(dataSource => dataSource
+                  .Ajax()
+                  .PageSize(10)
+                  .ServerOperation(false)
+                  .Events(events =>
+                  {
+                      events.Error("pageHelper.onGridError");
+                  })
+              )
+              .HtmlAttributes(new { @class = "mb-2 kendo-Grid" })
+              )
+    </div>
+
+    <div class="col-md-6">
+        @(Html.Kendo().Grid(Model.DocsRefBy).Name("rtsSearchDocRefByGrid")
+                      .Columns(columns =>
+                      {
+                          columns.Bound(d => d.DocRefBy).ClientTemplate("<a target='_blank' # if (DocUrl) { # href='#: DocUrl#' # } #>#: DocRefBy#</a>");
+                          columns.Bound(d => d.DocTitle);
+                      })
+                      .Pageable()
+                      .Sortable(sort => sort.AllowUnsort(false))
+                      .AutoBind(true)
+                      .DataSource(dataSource => dataSource
+                          .Ajax()
+                          .PageSize(10)
+                          .ServerOperation(false)
+                          .Events(events =>
+                          {
+                              events.Error("page.gridErrorHandler");
+                          })
+                      )
+                      .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+</div>

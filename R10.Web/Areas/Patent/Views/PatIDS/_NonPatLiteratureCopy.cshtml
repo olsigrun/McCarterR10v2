@@ -1,0 +1,134 @@
+﻿@model IDSCopySearchViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var screen = "patIDSNonPatCopy";
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var appId = ViewBag.AppId;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+}
+
+<div class="modal fade" id="patIDSCopyDialog" data-backdrop="static"  role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["Select Copy Source"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body py-0">
+                <div class="container-fluid">
+                    <form>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <input type="hidden" id="AppId" value="@appId" />
+                                <div class="form-group float-label">
+                                    <label>@caseNumberLabel</label>
+                                    @(Html.Kendo().ComboBox().Name("CaseNumber").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"CaseNumber_{screen};"}).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyNonPatCaseNumberList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    @(Html.Kendo().ComboBox().Name("Country").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"Country_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyNonPatCountryList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="SubCase"></label>
+                                    @(Html.Kendo().ComboBox().Name("SubCase").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"SubCase_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                          .DataSource(source => { source.Read(read => { read.Action("GetCopyNonPatSubCaseList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Keyword"></label>
+                                    @(Html.Kendo().ComboBox().Name("Keyword").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"Keyword_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyNonPatKeywordList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Inventor"></label>
+                                    @(Html.Kendo().ComboBox().Name("Inventor").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"Inventor_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                          .DataSource(source => { source.Read(read => { read.Action("GetCopyNonPatInventorList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="ArtUnit"></label>
+                                    @(Html.Kendo().ComboBox().Name("ArtUnit").DataTextField("Text").DataValueField("Text").HtmlAttributes(new { style = "width:100%;", id = $"ArtUnit_{screen};" }).Filter(FilterType.StartsWith).AutoBind(false)
+                                                  .DataSource(source => { source.Read(read => { read.Action("GetCopyRefArtUnitList", "PatIDS", new { Area = "Patent", excludeAppId = appId }); }); }).Events(e => e.Change("patCountryAppPage.getIDSCopySources")))
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group float-label">
+                                    <label asp-for="SearchText"></label>
+                                    <input asp-for="SearchText" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="row">
+                        <div class="col-md-12">
+                            @(Html.Kendo().Grid<IDSCopyNonPatSourceViewModel>()
+                                                                  .Name("idsCopyGrid")
+                                                                  .Columns(columns =>
+                                                                  {
+                                    columns.Bound(r => r.CaseNumber).Title(Localizer[caseNumberLabel]).Width(200).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.Country).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.SubCase).Filterable(ftb => ftb.Multi(true).Search(true));
+                                    columns.Bound(r => r.NonPatLiteratureInfo).Filterable(ftb => ftb.Multi(true).Search(true));
+                                                                      columns.Select().Width(50);
+
+                                                                  })
+                                                                  .Pageable(p=> p.Responsive(false))
+                                .Filterable(ftb => ftb.Enabled(true))
+                                                                  .Sortable(sort => sort.AllowUnsort(false))
+                                                                  .PersistSelection()
+                                                                  .DataSource(dataSource => dataSource
+                                                                      .Ajax()
+                                                                      .Model(model => model.Id(r => r.NonPatLiteratureId))
+                                                                      .PageSize(20)
+                                                                      .Read(read => read.Action("CopyNonPatLiteratureRead", "PatIDS")
+                                                                      .Data("patCountryAppPage.getIDSCopyParam"))
+                                .ServerOperation(false)
+
+                                                                  )
+                                  .HtmlAttributes(new { @class = "kendo-Grid" })
+                            )
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                <button type="button" class="btn btn-primary" id="copy" data-url="@Url.Action("CopyNonPatLiteratures", "PatIDS")"><i class="fa fa-copy pr-2"></i>@Localizer["Copy"]</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+<script>
+    $("#patIDSCopyDialog").find("#SearchText").on('keypress', function (e) {
+        if (e.which == 13) {
+            $("#idsCopyGrid").data("kendoGrid").dataSource.read();
+        }
+    }); 
+</script>
+
+
+
+
+

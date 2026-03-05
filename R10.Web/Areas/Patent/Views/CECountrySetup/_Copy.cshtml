@@ -1,0 +1,119 @@
+﻿@model PatCECountrySetupCopyViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@{
+    var settings = await Settings.GetSetting();   
+}
+
+<div class="modal fade" id="patCECountrySetupCopyDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="EditCopied">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Copy Country Cost Setup"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+
+                        <input type="hidden" asp-for="CopyCECountryId" />
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                                    {
+                                        name = "Country",
+                                        controller = "Country",
+                                        action = "GetCountryList",
+                                        headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Country"].ToString(), Localizer["Country Name"].ToString() }),
+                                       itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "Country", "CountryName" }),
+                                       defaultValue = Model.Country,
+                                       onChange = "function(e) {pageHelper.onComboBoxChangeDisplayName(e,'CountryName');}",
+                                       listWidth = 500,
+                                       validationMessage = Localizer["Country field is required."].ToString()
+                                    })
+                                    <span asp-validation-for="Country"></span>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="CaseType"></label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                   name = "CaseType",
+                                   action = "GetCaseTypeByCountry",
+                                   controller = "CaseType",
+                                   headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Case Type"].ToString(), Localizer["Description"].ToString() }),
+                                   itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "CaseType", "Description" }),
+                                   defaultValue = Model.CaseType,
+                                   validationMessage = Localizer["The Case Type field is required."].ToString(),
+                                   onOpen = "function(e) {this.dataSource.read();}",
+                                   listWidth = 500,
+                                   data = "patCECountrySetupPage.getCountryFromCopyScreen"
+                               })
+                                    <span asp-validation-for="CaseType"></span>
+                                </div>
+                            </div>
+
+                             <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="EntityStatus"></label>                                    
+                                    @await Component.InvokeAsync("ComboBox", new { name = "EntityStatus", action = "GetEntityStatusList", controller = "CECountrySetup", defaultValue = Model.EntityStatus, defaultText = Model.EntityStatus, textProperty = "Text", valueProperty = "Value", limitToList = true })
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="CurrencyType"></label>
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CurrencyWithLink("CurrencyType", Localizer["Currency Type"], Localizer["Description"], Model.CurrencyType))
+                                </div>
+                            </div>
+                        </div>
+                                               
+                        <div class="data-to-copy">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Data to Copy:"]</h5>
+                            </div>
+                            <div class="row">                                
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCosts">
+                                        <label class="k-checkbox-label" asp-for="CopyCosts"></label>
+                                    </div>
+                                </div>
+                            </div>                           
+                            
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                            </div>
+                        </div>
+                        
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<style>
+    .case-info-settings-fields {
+        font-size: .8rem;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        patCECountrySetupPage.showCopyScreen();
+    });
+</script>
+
+
+
+
+
+
+
+

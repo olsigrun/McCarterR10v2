@@ -1,0 +1,151 @@
+﻿@model InventionInventorRemunerationInventorInfoViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var invIdParam = $"{{parentId: {Model.InvId}}}";
+
+    bool isBuyingRightsOn = settings.IsInventorRemunerationBuyingRightsOn;
+    bool isInitialPaymentOn = settings.IsInventorRemunerationInitialPaymentOn;
+    string payOption = settings.InventorRemunerationPayOption.ToLower();
+
+    string emailLabel = Localizer["Email"];
+    string letterLabel = Localizer["Letter"];
+
+    var inventorLinkUrl = Url.Action("DetailLink", "Inventor", new
+    {
+        Area = "Patent",
+        //id = "#=InventorID#"
+    });
+    var inventorTemplate = $"<span class='pr-3'>#=kendo.htmlEncode(Inventor)#</span>";
+
+    if ((await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessAuxiliary)).Succeeded)
+    {
+        //inventorTemplate = $"{inventorTemplate}<a href='{inventorLinkUrl}'><i class='fal fa-search-plus btn-link inventorLink' title='{Localizer["Open Inventor Screen"]}'></i></a>";        //inventorTemplate = $"{inventorTemplate}<a href='{inventorLinkUrl}'><i class='fal fa-search-plus btn-link inventorLink' title='{Localizer["Open Inventor Screen"]}'></i></a>";
+        inventorTemplate = $"{inventorTemplate}<i class='fal fa-search-plus btn-link inventorLink' data-url='{inventorLinkUrl}' title='{Localizer["Open Inventor Screen"]}'></i>";
+    }
+
+    var remarkscolspan = 6;
+    if (!isBuyingRightsOn)
+        remarkscolspan += 2;
+    if (!isInitialPaymentOn)
+        remarkscolspan += 1;
+    if (!payOption.Equals("both"))
+        remarkscolspan += 1;
+    if (!payOption.Equals("both") && !payOption.Equals("lump sum"))
+        remarkscolspan += 2;
+}
+
+<tr role="row"
+    data-id="@Model.InventorInvID"
+    data-invid="@Model.InvId"
+    data-remunerationId="@Model.RemunerationId"
+    data-inventorid="@Model.InventorID"
+    data-stamp="@Model.tStamp"
+    onclick="patInventionRemunerationPage.inventorsInfoListChange(this)">
+    <td colspan="3" style="width:30%">
+        <input class="d-none" asp-for="InventorInvID"/>
+        <span class='pr-3'>
+            @Model.Inventor
+        </span>
+    </td>
+    <td colspan="2" style="width:20%">
+        <span>
+            @Model.Position
+        </span>
+    </td>
+    <td style="width:10%">
+        <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="Percentage" style="width:100%;height: 28px" />
+    </td>
+    <td style="width:5%">
+        <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="PositionA" style="width:100%;height: 28px" />
+    </td>
+    <td style="width:5%">
+        <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="PositionB" style="width:100%;height: 28px" />
+    </td>
+    <td style="width:5%">
+        <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="PositionC" style="width:100%;height: 28px" />
+    </td>
+    <td style="width:10%">
+        <input class="d-none" asp-for="InventorPosition" />
+        <span>
+            @Model.InventorPosition
+        </span>
+    </td>
+    <td style="width:7%">
+        <div class="d-flex">
+            <div>
+                <a class="k-grid-Email grid-action k-button k-button-md k-button-rectangle k-rounded-md k-button-solid k-button-solid-base" title="@emailLabel" style="border: none; background: none;" onclick="new function() {patInventionRemunerationPage.emailInventorAwardListRow(@Model.InventorInvID)}">
+                    <span class="k-icon fal fa-envelope k-button-icon"></span>
+                </a>
+            </div>
+        </div>
+    </td>
+    <td style="width:8%">
+        <div class="d-flex">
+            <div>
+                <a class="k-grid-Letter grid-action k-button k-button-md k-button-rectangle k-rounded-md k-button-solid k-button-solid-base" title="@letterLabel" style="border: none; background: none;" onclick="new function() {patInventionRemunerationPage.showLetterInventorAwardListRow(@Model.InventorInvID)}">
+                    <span class="k-icon fal fa-file-word k-button-icon"></span>
+                </a>
+            </div>
+        </div>
+    </td>
+</tr>
+
+<tr role="row" class="item-view"
+    data-id="@Model.InventorInvID"
+    data-invid="@Model.InvId"
+    data-remunerationId="@Model.RemunerationId"
+    data-inventorid="@Model.InventorID"
+    data-stamp="@Model.tStamp"
+    onclick="patInventionRemunerationPage.inventorsInfoListChange(this)">
+    @if (isBuyingRightsOn)
+    {
+        <td>
+            <span>
+                <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="BuyingRightsAmount" style="width:100%;height: 28px" />
+            </span>
+        </td>
+        <td>
+            
+            <span>
+                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("BuyingRightsDate") { Value = Model.BuyingRightsDate})
+            </span>
+        </td>
+    }
+    @if (isInitialPaymentOn)
+    {
+        <td>
+            <span>
+                <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="InitialPayment" style="width:100%;height: 28px" />
+            </span>
+        </td>
+    }
+    @if (payOption.Equals("both"))
+    {
+        <td style="text-align:center">
+            <label><span>&nbsp;</span></label>
+            @(Html.Kendo().CheckBoxFor(m => m.PaidByLumpSum).Label(" "))
+        </td>
+    }
+    @if (payOption.Equals("both") || payOption.Equals("lump sum"))
+    {
+        <td>
+            <span>
+                <input type="number" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="LumpSumAmount" style="width:100%;height: 28px" />
+            </span>
+        </td>
+        <td>
+            <span>
+                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LumpSumPaidDate") { Value = Model.LumpSumPaidDate})
+            </span>
+        </td>
+    }
+
+    <td colspan="@remarkscolspan">
+        <span>
+            <textarea rows="2" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="RemunerationRemarks" style="width:98%"></textarea>
+        </span>
+    </td>
+</tr>

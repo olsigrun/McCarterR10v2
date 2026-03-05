@@ -1,0 +1,105 @@
+﻿@using R9.Web.Extensions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var additionalData = "dmsReviewPage.getCriteria()";
+
+    var detailsUrl = Url.Action("Detail", "Disclosure", new { id = "#: DMSId#", fromSearch = false });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+
+    //var editRatingLinkTemplate = "<a href='javascript:void(0)' onclick='disclosurePage.editRating(this);' class='details-link' data-id='#: DMSId#'><i class='fal fa-edit pr-2'></i></a> #: RatingDescription#";
+    //var editRecommendationLinkTemplate = "<a href='javascript:void(0)' onclick='disclosurePage.editRecommendation(this);' class='details-link' data-id='#: DMSId#'><i class='fal fa-edit pr-2'></i></a> #=(Recommendation == null) ? '': Recommendation#";
+    
+    var reviewersRatingUrl = @Url.Content("~/dms/dmsreview/showreviewersrating/");
+    var statusHistoryUrl = @Url.Content("~/dms/dmsreview/showstatushistory/");
+    var recommendationHistoryUrl = @Url.Content("~/dms/dmsreview/showrecommendationhistory/");
+        
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var isDmsReviewer = User.IsInRole("DMSReviewer");
+
+}
+
+<div id="gridActions" class="row">
+    <div class="col">
+        <nav class="nav grid-action justify-content-end">
+            <a id="reviewersRating" class="nav-link mt-1" href="#" title="Ratings" role="button" data-url="@reviewersRatingUrl"><i class="fal fa-star pr-2"></i><span>Ratings</span></a>
+            <a id="statusHistory" class="nav-link mt-1" href="#" title="Status History" role="button" data-url="@statusHistoryUrl"><i class="fal fa-history pr-2"></i><span>Status History</span></a>
+            <a id="recommendationHistory" class="nav-link mt-1" href="#" title="Recommendation History" role="button" data-url="@recommendationHistoryUrl"><i class="fal fa-history pr-2"></i><span>Recommendation History</span></a>
+        </nav>
+    </div>
+</div>
+
+<div class="mt-2  border-top">
+    @(Html.Kendo().Grid<DisclosureReviewViewModel_orig>()
+                        .Name("searchResultGrid")
+                        .Columns(columns =>
+                        {
+                            columns.Bound(d => d.DisclosureNumber).Title(disclosureNumberLabel).ClientTemplate(detailsLinkTemplate).Width(120);
+                            columns.Bound(d => d.DisclosureStatus).Width(140);
+                            columns.Bound(d => d.Client).Title(clientLabel).Width(130);
+                            columns.Bound(d => d.Inventors).Width(240);
+                            columns.Bound(d => d.DiscTitle);
+                            columns.Bound(p => p.SubmittedDate).EditorTemplateName("Date").ClientTemplate("#= (SubmittedDate == null) ? '' : kendo.toString(SubmittedDate,'dd-MMM-yyyy')#").Title("Submitted Date").Width(140).Sortable(true);
+
+                            if (isDmsReviewer)
+                            {
+                                columns.Bound(d => d.RatingDescription).Title("Rating").Width(140);
+                                //columns.Bound(d => d.RatingDescription).ClientTemplate(editRatingLinkTemplate).Title("Rating").Width(140);
+                            }
+                            else
+                            {
+                                columns.Bound(d => d.AverageRatingDescription).Title("Average Rating").Width(140);
+                            }
+                            columns.Bound(d => d.Recommendation).Width(130);
+                            //columns.Bound(d => d.Recommendation).ClientTemplate(editRecommendationLinkTemplate).Width(140);
+                            if (isDmsReviewer)
+                            {
+                                columns.Command(command =>
+                                {
+                                    command.Custom("Remarks").Text(" ").Click("function(e) {dmsReviewPage.editRating(e,this)}").IconClass("fal fa-star");
+                                    command.Custom("Rating").Text(" ").Click("function(e) {dmsReviewPage.editRemarks(e,this)}").IconClass("fal fa-comment");
+                                    command.Custom("Recommendation").Text(" ").Click("function(e) {dmsReviewPage.editRecommendation(e,this)}").IconClass("fal fa-thumbs-up");
+                                }).Width(10);
+                            }
+                        })
+                        .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                        .Events(events => events.Change("onChange"))
+                        .Pageable()
+                        .AutoBind(false)
+                        .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .PageSize(10)
+                        .Model(model =>
+                        {
+                            model.Id(d => d.DMSId);
+                            //model.Field(p => p.DisclosureNumber).Editable(false);
+                            //model.Field(p => p.DisclosureStatus).Editable(false);
+                            //model.Field(p => p.Inventors).Editable(false);
+                            //model.Field(p => p.DiscTitle).Editable(false);
+                            //model.Field(p => p.AverageRatingDescription).Editable(false);
+                        })
+                            .Read(read => read.Action("ReviewRead", "DMSReview").Data(additionalData))
+                            .Update(update => update.Action("Edit", "DMSReview"))
+                        )
+                        .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>
+
+<script>
+       
+    function onChange(arg)
+    {
+        $("#gridActions").show();
+    }
+
+</script>
+
+<style>
+
+    .k-grid tbody .k-button {
+        min-width: 0;
+    }
+
+</style>

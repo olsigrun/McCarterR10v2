@@ -1,0 +1,174 @@
+﻿@model PageViewModel
+@using Newtonsoft.Json
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{    
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+
+    var includeInstructed = settings.IsInstrxIncludeInstructedChecked;
+    if (ViewData["IncludeInstructed"] != null)
+    {
+        includeInstructed = (bool)ViewData["IncludeInstructed"];
+    }
+
+    var client = (string)ViewData["Invention.Client.ClientCode"];
+    var clients = new string[] { };
+
+    if (!string.IsNullOrEmpty(client))
+    {
+        try
+        {
+            clients = JsonConvert.DeserializeObject<string[]>(client).ToArray();
+        }
+        catch
+        {
+            clients = new string[] { client };
+        }
+    }
+
+    var country = (string)ViewData["Country"];
+    var countries = new string[] { };
+
+    if (!string.IsNullOrEmpty(country))
+    {
+        try
+        {
+            countries = JsonConvert.DeserializeObject<string[]>(country).ToArray();
+        }
+        catch
+        {
+            countries = new string[] { country };
+        }
+    }
+
+    var caseNumber = (string)ViewData["CaseNumber"];
+    var instructionType = (string)ViewData["InstructionType"];
+    var instructionDescription = (string)ViewData["InstructionDescription"];
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="instructionsSearchMainTabContent" aria-labelledby="instructionsSearchMainTab" role="tabpanel">
+        <input type="hidden" name="IncludeHiddenInstructionTypes" value="1" />
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CountryApplication.CaseNumber">@caseNumberLabel</label>
+                    @*@await Component.InvokeAsync("ComboBox", new { name = "CountryApplication.CaseNumber", textProperty = "CaseNumber", requiredRelation = "AMSDue", controller = "Main", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = $"{ViewBag.ActivePage}.caseNumberSearchValueMapper", defaultText = caseNumber, defaultValue = caseNumber })*@
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplication.CaseNumber", textProperty = "CaseNumber", defaultText = caseNumber, defaultValue = caseNumber, action = "GetPatPicklistData" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="CountryApplication.Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("CountryApplication.Country", countryLabel, countryNameLabel, defaultValue: countries))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Invention.Client.ClientCode">@clientsLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("Invention.Client.ClientCode", clientLabel, clientNameLabel, defaultValue: clients))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CountryApplication.AppNumber">@Localizer["Application No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplication.AppNumber", textProperty = "AppNumber", action = "GetPatPicklistData" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CountryApplication.PatNumber">@Localizer["Patent No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplication.PatNumber", textProperty = "PatNumber", action = "GetPatPicklistData" })
+                </div>
+            </div>
+            @*Instructable includes ACTIVE cases only*@
+            @*<div class="col">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="IncludeInactive">@Localizer["Include Inactive"]</label>
+                    <label class="toggle-switch">
+                        <input id="IncludeInactive" name="IncludeInactive" type="checkbox" class="toggle-option">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>*@
+        </div>
+    </div>
+    <div id="instructionsSearchInstructionsTabContent" class="tab-pane" aria-labelledby="instructionsSearchInstructionsTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ActionDue">@Localizer["Action Due"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionDue", textProperty = "ActionDue", action = "GetActionDueList" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DueDateFrom">@Localizer["Due Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFrom") { Value = string.IsNullOrEmpty((string)ViewData["DueDateFrom"]) ? null : (DateTime?)DateTime.Parse((string)ViewData["DueDateFrom"]) })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DueDateTo">@Localizer["Due Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateTo") { Value = string.IsNullOrEmpty((string)ViewData["DueDateTo"]) ? null : (DateTime?)DateTime.Parse((string)ViewData["DueDateTo"]) })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="FFDue.ClientInstructionType">@Localizer["Instruction"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "FFDue.ClientInstructionType", textProperty = "ClientDescription", valueProperty = "InstructionType", action = "GetInstructionTypeList", limitToList = true, defaultValue = instructionType, defaultText = instructionDescription })
+                </div>
+            </div>
+        </div>
+        @*Instructable includes NOT SentToAssoc cases only*@
+        @*<div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group">
+                    <label for="SentToAssoc">@Localizer["Show Instructions"]</label>
+                    <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                        <label class="btn btn-outline active">
+                            <input type="radio" name="SentToAssoc" class="form-control" value="false" data-role="option" checked> @Localizer["Not Sent To Agent"]
+                        </label>
+                        <label class="btn btn-outline">
+                            <input type="radio" name="SentToAssoc" class="form-control" value="true" data-role="option"> @Localizer["Sent"]
+                        </label>
+                        <label class="btn btn-outline">
+                            <input type="radio" name="SentToAssoc" class="form-control" value="" data-role="option"> @Localizer["All"]
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>*@
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="IncludeInstructed">@Localizer["Include Instructed"]</label>
+                    <label class="toggle-switch">
+                        <input id="IncludeInstructed" name="IncludeInstructed" type="checkbox" class="toggle-option" @(includeInstructed ? "checked" : "")>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

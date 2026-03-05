@@ -1,0 +1,34 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<PatentResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PatEPODocumentMap>()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(m => m.MapName).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: MapId#", fromSearch = true }), "MapName")).Width("45%");                
+        columns.Bound(m => m.FileName).Width("45%");
+        columns.Bound(m => m.OrderOfEntry).HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width("10%");
+        columns.Bound(m => m.Enabled).ClientTemplate("<i class='small fa fal #: Enabled ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);
+        columns.Bound(m => m.StopProcessing).ClientTemplate("<i class='small fa fal #: StopProcessing ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);
+    })
+    .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("EPODocumentMapList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "EPODocumentMap")))
+    .DataSource(dataSource => dataSource
+    .Ajax().Events(events => events.Error("epoDocumentMapPage.searchResultGridError"))
+    .Events(events => events.RequestEnd("epoDocumentMapPage.searchResultGridRequestEnd"))
+    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+    .Read(read => read.Action("PageRead", "EPODocumentMap")
+    .Data("epoDocumentMapPage.gridMainSearchFilters")
+    )
+    .Sort(sort => sort.Add(m => m.MapName))
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+)

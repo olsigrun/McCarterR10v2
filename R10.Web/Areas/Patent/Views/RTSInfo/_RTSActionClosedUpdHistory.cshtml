@@ -1,0 +1,44 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="row">
+    <div class="col-3 mx-auto">
+        <div class="form-group float-label">
+            <label>@Localizer["Update Batch"]</label>
+            <div class="text-center">
+                @await Component.InvokeAsync("ComboBox", new
+                {
+                    name = "JobId", textProperty = "ChangeDate", valueProperty = "JobId", action = "GetActionClosedUpdHistoryBatches", controller = "RTSInfo", area = "Patent",
+                    screen = "rtsActionClosedUpdHistory", data = $"{{plAppId: {@ViewBag.PLAppId}}}", onChange = "patCountryAppPage.rtsActionClosedBatchesChange"
+                })
+            </div>
+        </div>
+            
+        </div>
+    </div>
+<div>
+    @(Html.Kendo().Grid<RTSSearchActionClosedUpdHistoryDTO>
+    ().Name("rtsActionClosedUpdHistoryGrid")
+    .Columns(columns =>
+    {
+    columns.Bound(a => a.ChangeDate).ClientHeaderTemplate(Localizer["Closed On"]).Format("{0:dd-MMM-yyyy hh:mm:ss tt}");
+    columns.Bound(a => a.PMSActionType);
+    columns.Bound(a => a.PMSActionDue);
+    columns.Bound(a => a.PMSIndicator);
+    columns.Bound(a => a.DateTaken).Format("{0:dd-MMM-yyyy}");
+
+    })
+  //  .Pageable()
+    .Sortable(sort => sort.AllowUnsort(false))
+    .AutoBind(true)
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .Read(create => create.Action("GetActionClosedUpdHistoryData", "RTSInfo", new { Area = "Patent", plAppId = ViewBag.PLAppId }).Data("patCountryAppPage.rtsActionClosedUpdHistoryFilter"))
+    .Events(events =>
+    {
+    events.Error("pageHelper.onGridError");
+
+    })
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

@@ -1,0 +1,39 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<MatterResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<GMWorkflowSearchViewModel>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(c => c.Workflow)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: WrkId#", fromSearch = true }), "Workflow"));
+                    columns.Bound(c => c.Description);
+                    columns.Bound(c => c.Trigger);
+                    columns.Bound(c => c.TriggerValue);
+                    columns.Bound(c => c.CreatedBy).Hidden();
+                    columns.Bound(c => c.UpdatedBy).Hidden();
+                    columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("WorkflowList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Workflow")))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("gmWorkflowPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("gmWorkflowPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "Workflow")
+                    .Data("gmWorkflowPage.gridMainSearchFilters")
+                    )
+                .Sort(sort => sort.Add(c => c.Workflow))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

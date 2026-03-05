@@ -1,0 +1,64 @@
+﻿@inject IStringLocalizer<TrademarkResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var customFieldsLabel = settings.TmkCustomFieldsTabLabel;
+    var isProductsOn = settings.IsProductsOn && (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanAccessProducts)).Succeeded;
+    var isFullReadUser = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.FullRead)).Succeeded;
+}
+<li class="nav-item">
+    <a class="nav-link active" id="tmkTrademarkSearchMainTab" data-toggle="tab" href="#tmkTrademarkSearchMainTabContent" role="tab" aria-controls="tmkTrademarkSearchMainTabContent" aria-selected="true" title="@Localizer["Case Info"]">@Localizer["Case Info"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchEntitiesTab" href="#tmkTrademarkSearchEntitiesTabContent" role="tab" aria-controls="tmkTrademarkSearchEntitiesTabContent" aria-selected="false" title="@Localizer["Entities"]">@Localizer["Entities"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchCaseInfoTab" href="#tmkTrademarkSearchCaseInfoTabContent" role="tab" aria-controls="tmkTrademarkSearchCaseInfoTabContent" aria-selected="false" title="@Localizer["Bibliographic Info"]">@Localizer["Bibliographic Info"]</a>
+</li>
+
+<li class="nav-item">
+    <a class="nav-link" id="tmkTrademarkSearchGoodsTab" data-toggle="tab" href="#tmkTrademarkSearchGoodsTabContent" role="tab" aria-controls="tmkTrademarkSearchGoodsTabContent" aria-selected="false" title="@Localizer["Goods"]">@Localizer["Goods"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" id="tmkTrademarkSearchAssignmentsTab" data-toggle="tab" href="#tmkTrademarkSearchAssignmentsTabContent" role="tab" aria-controls="tmkTrademarkSearchAssignmentsTabContent" aria-selected="false" title="@Localizer["Assignments"]">@Localizer["Assignments"]</a>
+</li>
+
+<li class="nav-item">
+    <a class="nav-link" id="tmkTrademarkSearchActionsTab" data-toggle="tab" href="#tmkTrademarkSearchActionsTabContent" role="tab" aria-controls="tmkTrademarkSearchActionsTabContent" aria-selected="false" title="@Localizer["Actions"]">@Localizer["Actions"]</a>
+</li>
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchLicenseesTab" href="#tmkTrademarkSearchLicenseesTabContent" role="tab" aria-controls="tmkTrademarkSearchLicenseesTabContent" aria-selected="false" title="@Localizer["Licenses"]">@Localizer["Licenses"]</a>
+</li>
+
+@if (isFullReadUser)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchCostsTab" href="#tmkTrademarkSearchCostsTabContent" role="tab" aria-controls="tmkTrademarkSearchCostsTabContent" aria-selected="false" title="@Localizer["Costs"]">@Localizer["Costs"]</a>
+    </li>
+}
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchConflictsTab" href="#tmkTrademarkSearchConflictsTabContent" role="tab" aria-controls="tmkTrademarkSearchConflictsTabContent" aria-selected="false" title="@Localizer["Conflicts"]">@Localizer["Conflicts"]</a>
+</li>
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmkTrademarkDocumentsInfoTab" href="#tmkTrademarkDocumentsInfoTabContent" role="tab" aria-controls="tmkTrademarkDocumentsInfoTabContent" aria-selected="false">@Localizer["Documents"]</a>
+</li>
+
+@if (isProductsOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="tmkTrademarkProductsInfoTab" href="#tmkTrademarkProductsInfoTabContent" role="tab" aria-controls="tmkTrademarkProductsInfoTabContent" aria-selected="false">@Localizer["Products"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchOtherInfoTab" href="#tmkTrademarkSearchOtherInfoTabContent" role="tab" aria-controls="tmkTrademarkSearchOtherInfoTabContent" aria-selected="false" title="@Localizer["Other Info"]">@Localizer["Other Info"]</a>
+</li>
+@if (settings.IsShowCustomFieldOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="tmkTrademarkSearchCustomFieldsTab" href="#tmkTrademarkSearchCustomFieldsTabContent" role="tab" aria-controls="tmkTrademarkSearchCustomFieldsTabContent" aria-selected="false">@Localizer[customFieldsLabel]</a>
+    </li>
+}

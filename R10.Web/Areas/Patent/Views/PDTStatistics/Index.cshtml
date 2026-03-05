@@ -1,0 +1,26 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["Public Data Statistics"];
+    ViewData["ActivePage"] = "pdtStatistics";
+}
+<div>
+    <ul class="nav nav-tabs nav-tabs-horizontal" id="pdtStatistics-tab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="analysis-tab" data-toggle="tab" role="tab" aria-controls="analysis" aria-selected="true" href="#analysis">@Localizer["Portfolio Analysis"] </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="statistics-tab" data-toggle="tab" role="tab" aria-controls="statistics" aria-selected="false" href="#statistics">@Localizer["Portfolio Statistics"] </a>
+        </li>        
+    </ul>
+</div>
+<div class="tab-content" id="pdtStatistics-main">
+    <div class="tab-pane show active px-0" id="analysis" role="tabpanel" aria-labelledby="analysis">
+        @await Html.PartialAsync("_PortfolioAnalysis")
+    </div>
+    <div class="tab-pane px-0" id="statistics" role="tabpanel" aria-labelledby="statistics">
+        @await Html.PartialPageAsync(Model.Page, Model)
+    </div>    
+</div>
+<div class="cpiContainerPopup"></div>
+

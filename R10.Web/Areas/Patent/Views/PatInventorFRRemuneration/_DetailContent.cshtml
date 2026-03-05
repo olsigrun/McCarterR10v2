@@ -1,0 +1,225 @@
+﻿@model InventionInventorFRRemunerationViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<InventionResource> Localizer
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.FRRemunerationId;
+    var pageId = ViewData["PageId"];
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var ownerLabel = Localizer[settings.LabelOwner];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keywords"];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Patent);
+    var isMultipleOwners = settings.IsMultipleOwnerOn;
+    var isClientMatterOn = settings.IsClientMatterOn;
+    var isGMOn = User.IsSystemEnabled(SystemType.GeneralMatter);
+    var isDMSOn = User.IsSystemEnabled(SystemType.DMS);
+    var isInventorRemunerationOn = settings.IsInventorFRRemunerationOn;
+    string payOption = settings.InventorRemunerationPayOption.ToLower();
+
+    var addMode = id == 0;
+    var addFromSearch = ViewBag.FromSearch != null && (bool)ViewBag.FromSearch;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var childViewModel = new ChildViewModel { Id = id, Code = Model.CaseNumber, Permission = detailPagePermission };
+    var isFamilyNumberOn = settings.IsFamilyNumberOn;
+    var isShowCustomFieldOn = settings.IsShowCustomFieldOn;
+    var canAccessSharedAuxiliary = (await AuthService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+
+    var productSalesUpdated = (!string.IsNullOrEmpty(Model.ProductSalesUpdatedYears)).ToString().ToLower();
+    var productSalesUpdatedMessage = productSalesUpdated=="true"?(Model.ProductSalesUpdatedYears ?? "")+ " " +Localizer["year(s) product sale(s) had been modified in product."]:"";
+}
+
+
+
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" :"Save")" delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."]>
+    <input type="hidden" asp-for="InvId" />
+    <input type="hidden" asp-for="FRRemunerationId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="@Model.CaseNumber" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            
+                <div class="col-12 col-sm-9 col-md-6 col-lg-5 col-xl-4">
+                    <div class="form-group float-label">
+                        <label class="required" for="CaseNumber">@caseNumberLabel</label>
+                        <div class="d-flex">
+                            <input class="form-control form-control-sm" asp-for="CaseNumber" asp-is-readonly="true" />
+                            <a href="@Url.Action("Detail", "Invention", new { id = Model.InvId, tab="inventionInventorRemunerationTab" })"><i cpi-button-link></i></a>
+                        </div>
+                        <span asp-validation-for="CaseNumber"></span>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-9 col-md-6 col-lg-5 col-xl-4">
+                    <div class="form-group float-label">
+                        <label class="required" for="ClientName">@clientLabel</label>
+                        <div class="d-flex">
+                            <input class="form-control form-control-sm" asp-for="ClientName" asp-is-readonly="true" />
+                        </div>
+                        <span asp-validation-for="ClientName"></span>
+                    </div>
+                </div>
+            
+        </div>
+        <div class="form-row">
+                <div class="col-12">
+                    <div class="form-group float-label">
+                        <label class="required" for="Title">@Localizer["Title"]</label>
+                        <div class="d-flex">
+                            <input class="form-control form-control-sm" asp-for="Title" asp-is-readonly="true" />
+                        </div>
+                        <span asp-validation-for="Title"></span>
+                    </div>
+                </div>
+        </div>
+        <input type="hidden" asp-for="MatrixData" />
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="remunerationsTab" data-toggle="tab" role="tab" aria-controls="remunerationsTabContent" aria-selected="true" href="#remunerationsTabContent">@Localizer["Remuneration"]</a>
+    </li>
+        <li class="nav-item">
+            <a class="nav-link" id="valuationMatrixesTab" data-toggle="tab" role="tab" aria-controls="valuationMatrixesTabContent" aria-selected="false" href="#valuationMatrixesTabContent">@Localizer["Valuation Matrix"]</a>
+        </li>
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane page-content show active" id="remunerationsTabContent" role="tabpanel" aria-labelledby="remunerationsTab">
+            <div class="form-row">
+                <div class="row col-12" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                            <div class="col-12">
+                                <h4>@Localizer["Inventors"]</h4>
+                            </div>
+                            <div class="col-12">
+                                @await Html.PartialAsync("_InventorFRRemunerationInventorInfo", childViewModel)
+                            </div>
+                </div>
+                @if(payOption.Equals("both") || payOption.Equals("yearly")){
+                    <div class="row col-12" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                    @*<div class="col-8">*@
+                       @*     <div class="col-12">
+                                <h4>@Localizer["Product/Sales"]</h4>
+                            </div>
+                            <div class="col-12">
+                                @await Html.PartialAsync("_InventorFRRemunerationProductSaleInfo", childViewModel)
+                            </div>*@
+                    @*</div>
+                    <div class="col-4">*@
+                        @*<div class="col-12">
+                            <h4>@Localizer["Distribution"]</h4>
+                        </div>
+                        <div class="col-12">
+                            @await Html.PartialAsync("_InventorFRRemunerationDistributionInfo", childViewModel)
+                        </div>*@
+                    @*</div>*@
+                </div>
+                <div class="row col-12" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                    @*<div class="col-8">*@
+                            @*<div class="col-12">
+                                <h4>@Localizer["Product/Sales"]</h4>
+                            </div>
+                            <div class="col-12">
+                                @await Html.PartialAsync("_InventorFRRemunerationProductSaleInfo", childViewModel)
+                            </div>*@
+                    @*</div>
+                    <div class="col-4">*@
+                        @*<div class="col-12">
+                            <h4>@Localizer["Distribution"]</h4>
+                        </div>
+                        <div class="col-12">
+                            @await Html.PartialAsync("_InventorFRRemunerationDistributionInfo", childViewModel)
+                        </div>*@
+                    @*</div>*@
+                </div>
+                }
+                @*<div class="row col-12" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                    <div class="col-9">
+                        <div class="col-12" style="overflow:auto">
+                            <div>
+                                <h4>@Localizer["Inventors"]</h4>
+                            </div>
+                            @await Html.PartialAsync("_InventorFRRemunerationInventorInfo", childViewModel)
+                        </div>
+                        <div class="col-12">
+                            <div>
+                                <h4>@Localizer["Product/Sales"]</h4>
+                            </div>
+                            @await Html.PartialAsync("_InventorFRRemunerationProductSaleInfo", childViewModel)
+                        </div>
+                    </div>
+                    <div class="col-3">
+                        <div class="col-12">
+                            <h4>@Localizer["Distribution"]</h4>
+                        </div>
+                        @await Html.PartialAsync("_InventorFRRemunerationDistributionInfo", childViewModel)
+                    </div>
+                </div>*@
+            </div>
+        </div>
+
+        <div class="tab-pane page-content cpiMainEntry" id="valuationMatrixesTabContent" role="tabpanel" aria-labelledby="valuationMatrixesTab">
+            <div class="form-row">               
+                    @await Html.PartialAsync("_ValuationMatrix", (InventorFRRemunerationValuationMatrixViewModel) ViewBag.FormulaFactors)
+            </div>
+        </div>
+
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+
+        patInventionFRRemunerationPage.editableGrids = [
+            {
+                name: 'inventionInventorFRRemunerationInventorsInfoGrid', isDirty: false, filter: { parentId: @id}
+            }
+            ,
+            {
+                name: 'inventionInventorFRRemunerationProductSalesInfoGrid', isDirty: false, filter: { parentId: @id}
+            }
+            ,
+            {
+                name: 'inventionInventorFRRemunerationDistributionInfoGrid', isDirty: false, filter: { parentId: @id}
+            }
+        ];
+        const grid = $(`#inventionInventorFRRemunerationInventorsInfoGrid`);
+                    grid.data("kendoGrid").dataSource.read();
+                    const grid2 = $(`#inventionInventorFRRemunerationProductSalesInfoGrid`).data("kendoGrid");
+                    grid2.dataSource.read();
+            grid.on("click", ".inventorLink", (e) => {
+                e.stopPropagation();
+
+                let url = $(e.target).data("url");
+                const row = $(e.target).closest("tr");
+                const dataItem = grid.data("kendoGrid").dataItem(row);
+                const linkUrl = url.replace("actualValue", dataItem.InventorID);
+                pageHelper.openLink(linkUrl, false);
+            });
+        if (@productSalesUpdated) {
+            cpiStatusMessage.error("@productSalesUpdatedMessage");
+        }
+        
+    });
+</script>

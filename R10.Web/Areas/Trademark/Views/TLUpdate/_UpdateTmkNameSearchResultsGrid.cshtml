@@ -1,0 +1,52 @@
+﻿@model TLUpdatePageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsLinkUrl = Url.Action("Detail", "TmkTrademark", new { id = "#: TMSTmkId#" });
+    var detailsLinkTemplate = $"<a href='{detailsLinkUrl}' target='_blank' class='details-link'>#: TMSCaseNumber#</a>";
+    var formId = $"{Model.PageId}-RefineSearch";
+    var grid = $"{Model.PageId}-Grid";
+    var toolbarPlaceHolder = $"<nav class='nav nav-right'></nav>";
+}
+
+@(Html.Kendo().Grid<TLTrademarkNameUpdate>()
+                .Name(grid)
+                .Columns(columns =>
+                {
+                    columns.Bound(t => t.TMSCaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate)
+                           .HtmlAttributes(new { @class = "text-nowrap" }).Width(300);
+                    columns.Bound(t => t.TMSCountry).Width(100);
+                    columns.Bound(t => t.TMSSubCase).Width(150);
+                    columns.Bound(t => t.Exclude).Width(100).ClientTemplate("<input type='checkbox' data-id='#=TLTmkId#' name='Exclude' #=Exclude ? checked='checked' : '' #>");
+                    //columns.Bound(t => t.Exclude).Width(100).ClientTemplate("<i class='fa fal #: Exclude ? 'fa-check' : ''#'></i>").EditorTemplateName("CheckBox");
+                    columns.Bound(t => t.TMSTrademarkName).ClientHeaderTemplate($"<div class='pb-1'>{Localizer["TMS Trademark Name"]}</div><div>{Localizer["PTO Trademark Name"]}</div>")
+                     .ClientTemplate("<div>#=kendo.htmlEncode(TMSTrademarkName)#</div><div><span class='pr-3'>#=kendo.htmlEncode(PTOTrademarkName)#</span><input type='checkbox' data-id='#=TLTmkId#' name='Update' #=UpdateTrademarkName ? checked='checked' : '' #></div>").Sortable(false);
+                    columns.Bound(t => t.tStamp).HtmlAttributes(new {@class="stamp"}).Hidden();
+                    columns.Command(command =>
+                    {
+                        if (Model.PagePermission.CanEditRecord)
+                            command.Custom("Update").Text(" ").Click("function(e) {tmkPTOUpdateMainPage.updateTrademarkNameIndiv(e,this);}").IconClass("k-icon fal fa-save").HtmlAttributes(new {title= Localizer["Update this record"] });
+                    }).ClientHeaderTemplate(Localizer["Per Record<br>Update"]).Width(10);
+                })
+                .AutoBind(false)
+                .ToolBar(tools => tools.ClientTemplate(toolbarPlaceHolder))
+                .Pageable(page => page.PageSizes(true).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("tmkPTOUpdateTrademarkNamePage.searchResultGridError"))
+                .Events(events => events.RequestEnd("tmkPTOUpdateTrademarkNamePage.searchResultGridRequestEnd"))
+                .PageSize(Model.GridPageSize)
+                .Read(read => read.Action("TrademarkNameUpdateRead", "TLUpdate")
+                .Data("tmkPTOUpdateTrademarkNamePage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(t => t.TMSCaseNumber))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+
+<script>
+        tmkPTOUpdateMainPage.initializeTrademarkNameUpdate('@grid');
+</script>

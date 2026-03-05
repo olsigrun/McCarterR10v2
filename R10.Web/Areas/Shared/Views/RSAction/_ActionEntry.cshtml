@@ -1,0 +1,200 @@
+﻿@using R10.Core.Entities.ReportScheduler
+@model RSAction
+@inject ISystemSettings<TmkSetting> Settings
+@inject ITmkCountryLawService CountryLawService
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var addMode = Model.ActionId == 0;
+
+    var screen = "ActionEntry";
+    var OnlyAllowEnabled = ViewBag.ReportId == 7 || ViewBag.ReportId == 8;
+}
+
+<div class="modal fade" id="rSActionEntryDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="ActionSave" id="RSActionEntryForm"
+                  data-save-message="@Localizer["Record has been saved successfully."]"
+                  data-sort-order-url="@Url.Action("GetSortOrderList", "RSAction", new { Area="Shared"})"
+                  >
+                <div class="modal-header">
+                    @if (addMode)
+                    {
+                        <h4 class="modal-title">@Localizer["Add Schedule Action"]</h4>
+                    }
+                    else
+                    {
+                        <h4 class="modal-title">@Localizer["Edit Schedule Action"]</h4>
+                    }
+
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="TaskId" />
+                        <input type="hidden" asp-for="ActionId" />
+
+                        @if (!addMode)
+                        {
+                            <input type="hidden" name="tStamp" value="@Convert.ToBase64String(Model.tStamp)" />
+                        }
+
+                        <div class="row">
+                            <div class="col-md-6 @(OnlyAllowEnabled ? "d-none" : null)">
+                                <div class="form-group float-label">
+                                    <label class="required" asp-for="ActionTypeId"></label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "ActionTypeId", controller = "RSAction", action = "GetActionTypeList", area = "Shared", textProperty = "Name", valueProperty = "ActionTypeId", defaultValue = Model.ActionTypeId != 0 ? Model.ActionTypeId.ToString() : "1", defaultText = Model.ActionTypeId <= 1 ? "Email" : (Model.ActionTypeId == 2 ? "FTP Upload" : ""), screen = screen })
+                                    <span asp-validation-for="ActionTypeId"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class=" custom-control custom-checkbox">
+                                    <input asp-for="IsEnabled" />
+                                    <label>
+                                        @Localizer["Enabled"]
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row @(OnlyAllowEnabled ? "d-none" : null)">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label class="required" asp-for="OutputFormat"></label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "OutputFormat", property = "FileFormat", controller = "RSAction", action = "GetFileFormatList", area = "Shared", textProperty = "FileFormat", valueProperty = "FileFormat", defaultValue=Model.OutputFormat, defaultText=Model.OutputFormat })
+                                    <span asp-validation-for="OutputFormat"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label class="required" asp-for="SortOrder"></label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "SortOrder", controller = "RSAction", action = "GetSortOrderList", area = "Shared", defaultValue = Model.SortOrder, defaultText = Model.SortOrder, screen = screen })
+
+                                    <span asp-validation-for="SortOrder"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row @(OnlyAllowEnabled ? "d-none" : null)">
+                            <div id="emailOptions" class="col-sm-12">
+                                <div id="attorneyOptOptions" class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="EmailTo"></label>
+                                        <input type="text" class="form-control form-control-sm" maxlength="500" asp-for="EmailTo" />
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="EmailCopyTo"></label>
+                                        <input type="text" class="form-control form-control-sm" maxlength="500" asp-for="EmailCopyTo" />
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="EmailSubject"></label>
+                                        <input type="text" class="form-control form-control-sm" maxlength="200" asp-for="EmailSubject" />
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="EmailBody"></label>
+                                        <textarea type="text" rows="5" class="form-control form-control-sm" maxlength="500" asp-for="EmailBody">EmailBody</textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row @(OnlyAllowEnabled ? "d-none" : null)">
+                            <div id="ftpOptions" class="col-sm-12">
+                                <div class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="FTPAddress"></label>
+                                        <input type="text" class="form-control form-control-sm" maxlength="100" asp-for="FTPAddress" />
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="FTPUserID"></label>
+                                        <input type="text" class="form-control form-control-sm" maxlength="50" asp-for="FTPUserID" />
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="FTPPassword"></label>
+                                        <input type="text" class="form-control form-control-sm" maxlength="50" asp-for="FTPPassword" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @if (!addMode)
+                {
+                    <div class="content-stamp">
+                        <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+                    </div>
+                }
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+
+    $(document).ready(function () {
+        var action = document.getElementById("ActionTypeId_ActionEntry");
+        action.setAttribute("onchange", "ActionChange();");
+        ActionChange();
+
+        var sort = document.getElementById("SortOrder_ActionEntry");
+        sort.setAttribute("onchange", "SortChange();");
+        SetSortOrderDataSource();
+        SortChange();
+    });
+
+    function ActionChange() {
+        var actionChanged = document.getElementById("ActionTypeId_ActionEntry");
+        var emailOptions = document.getElementById("emailOptions");
+        var ftpOptions = document.getElementById("ftpOptions");
+
+        if (actionChanged.value == 1) {//email
+            emailOptions.removeAttribute("hidden");
+            ftpOptions.setAttribute("hidden", "hidden");
+        } else {//ftp
+            emailOptions.setAttribute("hidden", "hidden");
+            ftpOptions.removeAttribute("hidden");
+        }
+    }
+
+    function SortChange() {
+        var sortChanged = document.getElementById("SortOrder_ActionEntry");
+        var attorneyOptOptions = document.getElementById("attorneyOptOptions");
+        if (sortChanged.value == "Attorney") {//attorney
+            attorneyOptOptions.setAttribute("hidden", "hidden");
+        } else {
+            attorneyOptOptions.removeAttribute("hidden");
+        }
+    }
+
+    function SetSortOrderDataSource() {
+        var taskId = @Model.TaskId;
+        var sortOrderDataSourceUrl = $("#RSActionEntryForm").data("sort-order-url");
+        var dataSource = new kendo.data.DataSource({
+            transport: {
+                read: {
+                    url: sortOrderDataSourceUrl + "?taskId=" + taskId,
+                }
+            }
+        });
+        $("#SortOrder_ActionEntry").data("kendoComboBox").setDataSource(dataSource);
+    }
+</script>

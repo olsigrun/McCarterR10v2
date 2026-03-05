@@ -1,0 +1,42 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var showPatClearance = User.IsInSystem(SystemType.PatClearance);
+}
+
+@(Html.Kendo().Grid<DMSDisclosureStatus>()
+            .Name($"{Model.PageId}-Grid")
+            .Columns(columns =>
+            {
+                columns.Bound(m => m.DisclosureStatus).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: DisclosureStatusId#", fromSearch = true }), "DisclosureStatus")).Width(200);                           
+                columns.Bound(m => m.Description);
+                columns.Bound(m => m.GroupName).Width(200);
+                columns.Bound(m => m.WorkflowOrder).HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" });
+                columns.Bound(m => m.IsDefault).ClientTemplate("<i class='small fa fal #: IsDefault ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);
+                columns.Bound(m => m.CanSubmit).ClientTemplate("<i class='small fa fal #: CanSubmit ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);                
+                columns.Bound(m => m.CanReview).ClientTemplate("<i class='small fa fal #: CanReview ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);    
+                columns.Bound(m => m.CanPreview).ClientTemplate("<i class='small fa fal #: CanPreview ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);
+                columns.Bound(m => m.LockRecord).ClientTemplate("<i class='small fa fal #: LockRecord ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(90);
+                if(showPatClearance) {
+                    columns.Bound(m => m.CanCopyToClearance).ClientTemplate("<i class='small fa fal #: CanCopyToClearance ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(150);
+                }                
+            })
+            .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+            .AutoBind(false)
+            .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .Excel(excel => excel.FileName("DisclosureStatusList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "DisclosureStatus")))
+            .DataSource(dataSource => dataSource
+            .Ajax().Events(events => events.Error("dmsDisclosureStatusPage.searchResultGridError"))
+            .Events(events => events.RequestEnd("dmsDisclosureStatusPage.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PageRead", "DisclosureStatus")
+            .Data("dmsDisclosureStatusPage.gridMainSearchFilters")
+            )
+            .Sort(sort => sort.Add(m => m.DisclosureStatus))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

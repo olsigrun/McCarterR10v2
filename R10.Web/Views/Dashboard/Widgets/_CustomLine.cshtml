@@ -1,0 +1,53 @@
+﻿@model IEnumerable<ChartDTO>
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@inject IProductService ProductService
+@inject IClientService ClientService
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    WidgetViewModel widget = (WidgetViewModel)(ViewData["WidgetViewModel"] ?? new WidgetViewModel());
+    var viewNameSplit = widget.ViewName.ToString().Split("/");
+    var viewName = viewNameSplit[viewNameSplit.Length - 1];
+    var userWidgetId = widget.Id.ToString() + viewName;
+    var rotationDegree = Model.Count() > 5 ? 90 : 0;
+}
+
+@(Html.Kendo().Chart(Model)
+            .Name(userWidgetId)
+            .Legend(legend => legend
+                .Visible(true)
+                .Position(ChartLegendPosition.Top)
+            )
+            .Title("")
+            .ChartArea(chartArea => chartArea
+                .Background("transparent")
+            )
+            .Series(series => series
+                .Line(model => model.Value, model => model.Category)
+                .Style(ChartSeriesStyle.Smooth)
+                .ColorField("Color")
+                .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+                .Labels(labels => labels
+                    .Visible(true)
+                    .Format("{0}")
+                    .Template("#= value == null ? '' : value #")
+                    .Position(ChartBarLabelsPosition.OutsideEnd)
+                )
+            )
+            .CategoryAxis(axis => axis.Categories(model => model.Category).Labels(label => label.Rotation(rotationDegree)))
+            .DataSource(dataSource => dataSource
+                .Group(group => group.Add(model => model.Group))
+            )
+
+            .SeriesColors(widget.SeriesColors)
+            .Tooltip(tooltip => tooltip
+                .Visible(true)
+                .Template(string.IsNullOrEmpty(widget.TooltipTemplate) ? "#= series.name # (#= category #): #= kendo.format('{0:n0}', value) #" : widget.TooltipTemplate)
+            )
+            .Events(events => events
+                //Sorting years in order regardless of Group order
+                .DataBound("function(e) {var axis = e.sender.options.categoryAxis; axis.categories = axis.categories.sort();}")
+            )
+
+)

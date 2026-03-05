@@ -1,0 +1,50 @@
+﻿@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@{ 
+    var tlTmkId = ViewBag.TLTmkId;
+}
+<div class="modal fade" id="tlCompareGoodsDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Goods Compare"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    @(Html.Kendo().Grid<TLCompareGoodsDTO>
+                        ()
+                        .Name("tlCompareGoods")
+                        .Columns(columns =>
+                        {
+                            columns.Bound(c => c.TMSClass);
+                            columns.Bound(c => c.TMSGoods);
+                            columns.Bound(c => c.TLClass);
+                            columns.Bound(c => c.TLGoods);
+                        })
+                        .AutoBind(true)
+                        .Sortable(sort => sort.AllowUnsort(false))
+                        .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .ServerOperation(false)
+                        .Read(create => create.Action("GoodsCompareRead","TLUpdate").Data($"{{tlTmkId: {tlTmkId}}}"))
+                        .Events(events =>
+                        {
+                            events.Error("pageHelper.onGridError");
+                        })
+                        )
+                        .HtmlAttributes(new { @class = "kendo-Grid" })
+                        )
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-dismiss="modal"><i class="fa fa-times-circle pr-2"></i>@Localizer["Close"]</button>
+                </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+

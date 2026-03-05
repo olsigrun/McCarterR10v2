@@ -1,0 +1,141 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var permission = Model.Permission;
+    bool addMode = Model.Id == 0;
+    var detailsUrl = Url.Action("DetailLink", "CountryApplication", new { id = "actualValue" });
+    //var detailsLinkTemplate = $"#if(ParentAppId == 0 || ParentAppId == null) {{#<span>#=AppNumber#</span>#}}else{{#<a href='{detailsUrl}' target='_blank' class='details-link'>#=AppNumber#<i class='btn btn-link fal'></i></a>#}}#";
+    var detailsLinkTemplate = $"<span class='pr-2'>#=kendo.htmlEncode(AppNumber)#</span>#if(ParentAppId > 0){{#<i class='fal fa-search-plus btn-link appLink' data-url='{detailsUrl}' title='{Localizer["Open Country Application Screen"]}'></i>#}}#";
+}
+
+@(Html.Kendo().Grid<InventionPriorityViewModel>()
+                .Name("inventionPriorityGrid")
+                .Columns(columns =>
+                {
+                    //columns.Bound(p => p.PriId)
+                    //        .Title(" ")
+                    //        .ClientTemplate(Html.GetDetailsLinkTemplate(Url.Action("Detail", "CountryApplication", new { id = "#: ParentAppId#" }), ""))
+                    //        .Width(10);
+                    columns.Bound(p => p.Country)
+                            .Editable("inventionPage.isGridColumnEditable")
+                            .EditorTemplateName("ComboBox")
+                            .EditorViewData(new
+                            {
+                                dataValueField = "Country",
+                                action = "GetCountryList",
+                                controller = "Country",
+                                onSelect = "function(e) { pageHelper.refreshGridNameField(e, 'CountryName'); }",
+                                listWidth=500,
+                                serverFiltering=false,
+                                columns = new List<ComboBoxColumn> {
+                                new ComboBoxColumn{Name="Country",Header=Localizer["Country"],Width=80},
+                                new ComboBoxColumn{Name="CountryName",Header=Localizer["Country Name"]},
+                                }
+                            })
+                            .HtmlAttributes(new { @class = "editable-cell" });
+                    columns.Bound(p => p.CountryName)
+                        .HtmlAttributes(new { @class = "d-none d-md-table-cell name-field" })
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+                    columns.Bound(p => p.CaseType)
+                            .Editable("inventionPage.isGridColumnEditable")
+                            .EditorTemplateName("ComboBox")
+                            .EditorViewData(new
+                            {
+                                dataValueField = "CaseType",
+                                action = "GetCaseTypeList",
+                                controller = "CaseType",
+                                listWidth=500,
+                                serverFiltering=false,
+                                columns = new List<ComboBoxColumn> {
+                                new ComboBoxColumn{Name="CaseType",Header=Localizer["Case Type"],Width=80},
+                                new ComboBoxColumn{Name="Description",Header=Localizer["Description"]},
+                                }
+                            })
+                            .HtmlAttributes(new { @class = "editable-cell" });
+                    columns.Bound(p => p.AppNumberPrio)
+                            .ClientTemplate(detailsLinkTemplate)
+                            .Editable("inventionPage.isGridColumnEditable")
+                            //.EditorTemplateName("PatPrioAppNumber")
+                            .EditorTemplateName("ComboBox")
+                            .EditorViewData(new
+                            {
+                                dataValueField = "AppNumber",
+                                action = "GetAppNumberAndFilDateList",
+                                controller = "PatPriority",
+                                onSelect = "function(e) {inventionPage.onAppNumberComboBoxSelect(e);}",
+                                limitToList=false,
+                                listWidth=600,
+                                columns = new List<ComboBoxColumn> {
+                                new ComboBoxColumn{Name="AppNumber",Header=Localizer["Application No."]},
+                                new ComboBoxColumn{Name="FilDate",Header=Localizer["Filing Date"],Template="#=(FilDate == null) ? '' : kendo.toString(kendo.parseDate(FilDate),'dd-MMM-yyyy')#"},
+                                new ComboBoxColumn{Name="Country",Header=Localizer["Country"]},
+                                new ComboBoxColumn{Name="CaseType",Header=Localizer["CaseType"]},
+                                }
+
+                            })
+                            .HtmlAttributes(new { @class = "editable-cell" });
+                    columns.Bound(p => p.FilDate)
+                            //TODO: DATE FORMAT REGIONAL SETTING ??
+                            .ClientTemplate("#= (FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#")
+                            .Editable("inventionPage.isGridColumnEditable")
+                            .EditorTemplateName("Date")
+                            .HtmlAttributes(new { @class = "editable-cell" });
+                    columns.Bound(p => p.AccessCode)
+                            .Editable("inventionPage.isGridColumnEditable")
+                            .HtmlAttributes(new { @class = "editable-cell" });
+                    columns.Command(command =>
+                    {
+                        if (permission.CanDeleteRecord)
+                            command.Custom("Delete")
+                                    .Click("function(e) {inventionPage.deleteGridRow(e,this)}")
+                                    .IconClass("k-icon fal fa-trash-alt")
+                                    .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                    .HtmlAttributes(new { @class = "grid-action" });
+                    }).Width(10);
+                })
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .ToolBar(toolbar =>
+                {
+                    if (permission.CanAddRecord && !addMode)
+                    {
+                        toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                    }
+                    if (permission.CanEditRecord && !permission.CanEditRemarksOnly)
+                    {
+                        toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                        toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                    }
+
+                })
+                .Editable(editable => editable
+                    .Enabled(permission.CanEditRecord && !permission.CanEditRemarksOnly)
+                    .Mode(GridEditMode.InCell)
+                    .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+
+                .Pageable(page => page.Responsive(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(false)
+                .DataSource(dataSource => dataSource
+                .Ajax()
+                //.Batch(true)
+                .PageSize(settings.SubFormPageSize)                
+                .ServerOperation(false) //allow pending changes to persist when paging or sorting
+                .Model(model =>
+                {
+                    model.Id(p => p.PriId);
+                    model.Field(p => p.CountryName).Editable(false);
+                })
+
+                .Read(read => read.Action("GridRead", "PatPriority", new { id = Model.Id }))
+                .Sort(sort => sort.Add("Country").Ascending())
+                .Update(update => update.Action("GridUpdate", "PatPriority")) //.Data($"{{id: {Model.Id}}}")) //invId is passed somewhere ??
+                .Destroy(destroy => destroy.Action("GridDelete", "PatPriority"))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

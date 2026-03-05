@@ -1,0 +1,70 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@model AMSAnnuityDuePrintScreenCriteriaViewModel
+
+@{
+    Layout = "";
+}
+
+<form method="post"
+      id="ReportCriteriaForm"
+      data-url="@ViewBag.Url"
+      data-token-url="@Url.TokenEndpointLink()"
+      data-username="@User.Identity.Name">
+    <input asp-for="token" type="hidden" />
+    <div class="col-sm-12">
+        <div class="row">
+            <div class="col-sm-6" style="text-align:left">
+                <div class="form-group">
+                    <input asp-for="PrintInstructions" type="checkbox" />
+                    <label>@Localizer["Instruction History"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintGenDocs" type="checkbox" checked />
+                    <label>@Localizer["Correspondence"]</label>
+                </div>
+            </div>
+            <div class="col-sm-6" style="text-align:left">
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12" hidden>
+        <div class="form-group">
+            <label for="ReportFormat">@Localizer["Report Format"]</label>
+            <input id="ReportFormat" asp-for="ReportFormat" />
+        </div>
+        <div class="form-group">
+            <label for="IDs">@Localizer["IDs"]</label>
+            <input id="IDs" asp-for="IDs" type="text" value="" />
+        </div>
+        <div class="form-group">
+            <input id="DownloadName" type="text" value="@ViewBag.DownloadName" />
+        </div>
+    </div>
+</form>
+
+<script>
+    var printFormName = "#ReportCriteriaForm";
+    var form = $(printFormName);
+
+    $(document).ready(function () {
+        var tokenUrl = form.data("token-url");
+        var username = form.data("username");
+
+        //get token
+        $.ajax({
+            url: tokenUrl,
+            data: { username: username, password: "_", grant_type: "password" },
+            type: "POST",
+            contentType: "application/x-www-form-urlencoded",
+            success: function (result) {
+                //set token value
+                form.find("#token").val(result.access_token);
+            },
+            error: function (error) {
+                cpiLoadingSpinner.hide();
+                pageHelper.showErrors(error);
+            }
+        });
+    });
+</script>

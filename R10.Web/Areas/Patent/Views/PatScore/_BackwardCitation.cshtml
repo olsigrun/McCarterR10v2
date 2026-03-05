@@ -1,0 +1,34 @@
+﻿@model List<PatStatSearchCitationDetail>
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var toolbarTemplate = $"<nav class='nav nav-right'><a class='k-button k-button-icontext k-grid-excel no-results-hide' href='\\#'><i class='fal fa-file-excel pr-2'></i>{Localizer["Export to Excel"]}</a></nav>";
+} 
+<div class="row mt-4" style="color: white; background-color: var(--btn-primary); margin-left:15px; width: 95%;">
+    <h5 class="pl-3">@Localizer["Backward Citation Detail"]</h5>
+</div>
+<div class="row" style="margin-left:15px; width: 95%;">       
+    @(
+    Html.Kendo().Grid(Model)
+        .Name("patentScore-Backward-Grid")
+        .Columns(columns =>
+        {
+            columns.Bound(a => a.Country).Width(150);
+            columns.Bound(a => a.PatNumber).Width(200).Title(Localizer["Patent Number"]);
+            columns.Bound(a => a.IssDate).Format("{0:dd-MMM-yyyy}").Width(150).Title(Localizer["Issue Date"]);
+            columns.Bound(a => a.Applicants).Width(450);
+            columns.Bound(a => a.AppTitle).Title(Localizer["Title"]).ClientTemplate("<a href='#:LinkUrl#' target='_blank' class='details-link'>#:AppTitle#</a>").Width(950);
+        })
+        .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+        .Excel(excel => excel.FileName("BackwardCitationList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "PatScore")))
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions))
+        .Sortable(sort => sort.AllowUnsort(false))         
+        .DataSource(dataSource => dataSource
+            .Ajax()                
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .ServerOperation(false)
+        )
+        .HtmlAttributes(new { @class = "kendo-Grid" })
+    ) 
+</div>

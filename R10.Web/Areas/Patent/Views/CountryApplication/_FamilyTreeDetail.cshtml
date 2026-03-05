@@ -1,0 +1,213 @@
+﻿@model FamilyTreePatDTO
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CountryApplicationResource> SharedLocalizer
+
+@{
+    var settings = await Settings.GetSetting();
+    var actionParam = $"{{parentId: { Model.AppId}}}";
+
+    var caseNumberLabel = settings.IsClientMatterOn ? SharedLocalizer[settings.LabelClientMatter] : SharedLocalizer[settings.LabelCaseNumber];
+    var clientNameLabel = SharedLocalizer[settings.LabelClientName];
+
+    var isFamilyView = Model.NodeType == "F";
+    var isInventionView = Model.NodeType == "I";
+    var isCtryAppView = Model.NodeType == "C";
+
+    var detailsUrl = Url.Action("DetailLink", "ActionDue", new { id = "#: ActId#" });
+    var detailsLinkTemplate = $"<a href={detailsUrl} target='_blank' class='details-link' >#: ActionDue#</a>";
+    var isFamilyNumberOn = settings.IsFamilyNumberOn;
+}
+
+<div id="familyTreeDetail" class="container-fluid">
+    @if (isFamilyNumberOn)
+    {
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="FamilyNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="FamilyNumber" asp-is-readonly="true" />
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (isInventionView)
+    {
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="CaseNumber">@caseNumberLabel</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" asp-is-readonly="true" />
+                        <a href="@Url.Action("Detail", "Invention", new { id = Model.InvId, fromSearch = true })" target="_blank"><i cpi-button-link></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="offset-4 col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="PatentStatus"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PatentStatus" asp-is-readonly="true" />
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-12">
+                <div class="form-group float-label">
+                    <label asp-for="PatentTitle"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PatentTitle" asp-is-readonly="true" />
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-12">
+                <div class="form-group float-label">
+                    <label asp-for="ClientName">@clientNameLabel</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ClientName" asp-is-readonly="true" />
+                </div>
+            </div>
+        </div>
+    }
+    @if (isCtryAppView)
+    {
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="CaseNumber">@caseNumberLabel</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" asp-is-readonly="true" />
+                        @*<i cpi-button-link url="@Url.Action("DetailLink", "Invention", new { id = Model.InvId })"></i>*@
+                        <a href="@Url.Action("Detail", "Invention", new { id = Model.InvId, fromSearch = true })" target="_blank"><i cpi-button-link></i></a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="offset-4 col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="PatentStatus"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PatentStatus" asp-is-readonly="true" />
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-12">
+                <div class="form-group float-label">
+                    <label asp-for="PatentTitle"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PatentTitle" asp-is-readonly="true" />
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-12">
+                <div class="form-group float-label">
+                    <label asp-for="ClientName">@clientNameLabel</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ClientName" asp-is-readonly="true" />
+                </div>
+            </div>
+
+        </div>
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="CountryName"></label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="CountryName" asp-is-readonly="true" />
+                        <a href="@Url.Action("Detail", "CountryApplication", new { id = Model.AppId, fromSearch = true })" target="_blank"><i cpi-button-link></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="SubCase"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="SubCase" asp-is-readonly="true" />
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="CaseType"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CaseType" asp-is-readonly="true" />
+
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="AppNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="AppNumber" asp-is-readonly="true" />
+                </div>
+            </div>
+            <div class="col-sm-4 offset-4">
+                <div class="form-group float-label">
+                    <label asp-for="FilDate"></label>
+                    <input type="text" class="form-control form-control-sm" readonly value="@(Model.FilDate.FormatToDisplay())" />
+                </div>
+            </div>
+
+        </div>
+        <div class="row">
+            <div class="col-sm-4">
+                <div class="form-group float-label">
+                    <label asp-for="PatNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PatNumber" asp-is-readonly="true" />
+                </div>
+            </div>
+            <div class="col-sm-4 offset-4">
+                <div class="form-group float-label">
+                    <label asp-for="IssDate"></label>
+                    <input type="text" class="form-control form-control-sm" readonly value="@(Model.IssDate.FormatToDisplay())" />
+
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-12" id="familyTreeActionsContainer">
+                @(Html.Kendo().Grid<ActionDueViewModel>().Name("familyActionsGrid")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(a => a.ActionDue)
+                            .ClientTemplate(detailsLinkTemplate);
+                        columns.Bound(a => a.DueDate).Format("{0:dd-MMM-yyyy}").Width(100);
+                        columns.Bound(a => a.Indicator).Width(150);
+                        columns.Bound(a => a.DateTaken).Format("{0:dd-MMM-yyyy}").Width(100);
+                        //columns.Command(cmd => cmd.Custom("Zoom").IconClass("btn btn-link fas fa-search")).Width(60);
+                })
+                    //.Scrollable()
+                    //.Sortable()
+                    .Pageable()
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .PageSize(settings.SubFormPageSize)
+                        .Read(create => create.Action("GridRead", "PatDueDate").Data(@actionParam))
+                        .Events(events =>
+                        {
+                            events.Error("page.gridErrorHandler");
+                        })
+                    )
+                    .HtmlAttributes(new { @class = "mb-2 kendo-Grid" })
+                )
+            </div>
+
+        </div>
+    }
+
+</div>
+
+<script>
+    $(document).ready(function () {
+        const gridHeight = $("#familyTreeDetail").height() * 0.35;
+        //alert(gridHeight);
+        $("#familyActionsGrid .k-grid-content").height(gridHeight);       
+    })
+</script>
+
+<style>
+    .k-grid .k-header {
+        font-size: .8rem;
+    }
+
+    .k-grid td {
+        font-size: .8rem;
+        padding-right: 2px;
+        /*padding-left: 1px;*/
+    }
+</style>

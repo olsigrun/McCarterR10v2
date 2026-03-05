@@ -1,0 +1,425 @@
+﻿@model TmkCostEstimatorDetailViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ICountryLookupViewModelService CountryLookupService
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.KeyId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];        
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var pageId = ViewData["PageId"];
+    var saveAction = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+
+    var canAccessAuxiliary = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanAccessAuxiliary)).Succeeded;
+
+    var currencyFormat = settings.WidgetCurrencyFormat.Split("|")[0];
+    var currencyString = settings.WidgetCurrencyFormat.Split("|")[1];
+
+    bool isBudgetManagementOn = settings.IsBudgetManagementOn;
+
+    var canAccessTrademark = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanAccessSystem)).Succeeded;
+}
+
+<form cpi-detail-form action="@saveAction"
+    data-show-countries-url="@Url.Action("GetCountries", "CostEstimator")"
+    data-save-countries-url="@Url.Action("SaveCountries", "CostEstimatorCountry")"
+    data-total-estimate-cost-url="@Url.Action("GetEstimateCosts", "CostEstimator")"    
+    data-label-country-popup="@Localizer["Select Countries"]">
+    <input type="hidden" asp-for="KeyId" />
+    <input type="hidden" asp-for="UserId" />
+    <input type="hidden" asp-for="DDId" />
+    <input type="hidden" asp-for="TmkId" />    
+    <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail">
+        <div class="form-row">             
+            <div class="col-7">
+                <div class="form-row cpiMainEntry">
+                    <div class="col-6">
+                         <div class="form-group float-label">
+                            <label asp-for="Name"></label>
+                            <input type="text" class="form-control form-control-sm" asp-for="Name" asp-is-readonly="@isReadOnly" />
+                        </div>
+                    </div>
+                </div>      
+            </div>           
+        </div>
+        <div class="form-row widgetContainer">
+            <div class="col-3">
+                        @if(!addMode)
+                        {                            
+                            <div id="viewModelEstimateCost"> 
+                                <div class="text-center" style="font-size: 20px; margin-top:10px;">       
+                                    <div class="form-row">
+                                        @foreach (var countryCost in Model.CountryCosts)
+                                        {
+                                            <div class="col-4">
+                                                <span style="text-decoration: none; font-weight: 500; color: var(--text-label)"> 
+                                                    <span>@countryCost.Category: @currencyFormat@countryCost.Color</span> 
+                                                </span>
+                                            </div>                                        
+                                        }                                                                       
+                                    </div>  
+                                </div>
+                                <div class="text-center" style="font-size: 25px; margin-top:25px;">
+                                    <span style="text-decoration: none; font-weight: 500; color: var(--text-label)">
+                                        <span>@Localizer["Total Cost Estimate"]: @currencyFormat</span>@Model.TotalCostEstimate                                        
+                                    </span>
+                                </div>
+                                 <div class="text-center" style="font-size: 25px;">                                
+                                    <span style="text-decoration: none; font-weight: 500; color: var(--text-label)">                                    
+                                         <span>@currencyString</span>
+                                    </span>                                    
+                                </div> 
+                            </div> 
+                            <div id="jsEstimateCost" class="d-none">   
+                                <div class="text-center" style="font-size: 20px; margin-top:10px;">       
+                                    <div class="form-row" id="countryCostsContainer"></div>  
+                                </div>
+                                <div id="totalCostEstimate" class="text-center" style="font-size: 25px; margin-top:25px;">                                
+                                    <span style="text-decoration: none; font-weight: 500; color: var(--text-label)">                                    
+                                        <span>@Localizer["Total Cost Estimate"]: @currencyFormat</span><span id="totalCostLabel"></span>                                        
+                                    </span>
+                                    
+                                </div>
+                                <div class="text-center" style="font-size: 25px;">                                
+                                    <span style="text-decoration: none; font-weight: 500; color: var(--text-label)">                                    
+                                         <span>@currencyString</span>
+                                    </span>                                    
+                                </div>                               
+                            </div>   
+                        }
+                    </div>
+            <div class="col-4">
+                @if(!addMode)
+                {
+                    @if (isBudgetManagementOn) {
+                        <div class="col-6 justify-content-between" style="margin-left:auto;">
+                            <span>@Localizer["Display budget"]</span>
+                            <span>
+                                <label class="toggle-switch">
+                                    <input id="chartShowBudget" type="checkbox" checked="checked" class="toggle-option">
+                                    <span class="slider round"></span>
+                                </label>
+                            </span>
+                        </div>
+                    }   
+                    @(Html.Kendo().Chart<ChartViewModel>()
+                            .Name("countryCostStackedChart")
+                            .Title("")
+                            .Legend(legend => legend
+                                .Visible(true)
+                                .Position(ChartLegendPosition.Right)
+                            )
+                            .ChartArea(chartArea => chartArea
+                                .Background("transparent")
+                            )                        
+                            .Series(series => series
+                                .Column(model => model.Value, model => model.Group)
+                                .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+                                .Labels(labels => labels
+                                    .Visible(true)
+                                    .Format("{0}")
+                                    .Template("#= value == null ? '' : value #")
+                                    .Position(ChartBarLabelsPosition.OutsideEnd)
+                                )
+                            )                        
+                            .DataSource(ds =>
+                            {
+                                ds.Read(read => read.Action("GetCountryCostBarChart", "CostEstimator", new { id = Model.KeyId }).Data($"function(e) {{var budgetCB = $('#chartShowBudget'); var showBudget = false; if (budgetCB[0]) {{showBudget = budgetCB[0].checked}} return {{ id: {@Model.KeyId}, showBudget: showBudget }};}}"));
+                                ds.Group(group => group.Add(model => model.Category));
+                            })
+                        .SeriesColors("#55717C", "#AAD3DF")
+                            .Tooltip(tooltip => tooltip
+                        .Visible(true)
+                        .Template($"#= dataItem.Color #: {currencyFormat}#= value == null ? 0 : kendo.toString(value,'n0') #")
+                        )
+                    )                    
+                }                        
+            </div>
+            <div class="col-5">
+                @if (!addMode)
+                {
+                    <div class="form-row">
+                        @(Html.Kendo().Map()
+                            .Name("costEstCountry-map")
+                            .Center(23, 10)
+                            .Zoom(2)
+                            .Zoomable(false)
+                            .MinZoom(1)
+                            .MaxZoom(4)
+                            .Wraparound(false)
+                            .Layers(layers =>
+                            {
+                                layers.Add()
+                                .Type(MapLayerType.Tile)
+                                //https://api.mapbox.com/styles/v1/mapbox/light-v10/tiles/#= zoom #/#= x #/#= y #?access_token=pk.eyJ1IjoiY3AxZDN2MHBlcjIwMjAiLCJhIjoiY2tpdDhuaTZqMGprajJzbXAxY2hvZG9tMiJ9.mrCSafPlgfVkPaMp85SKaQ
+                                .UrlTemplate("https://#= subdomain #.tile.openstreetmap.org/#= zoom #/#= x #/#= y #.png")
+                                .Subdomains("a", "b", "c")
+                                .Attribution("&copy; <a href='http://osm.org/copyright'>OpenStreetMap contributors</a>");
+
+                                layers.Add()
+                                .Type(MapLayerType.Marker)
+                                .Style(style => style
+                                .Fill(fill => fill.Color("#739DAF"))   //#58ccd8
+                                .Stroke(stroke => stroke.Width(1))
+                                )
+                                .DataSource(dataSource => dataSource
+                                .Read(read => read.Action("GetCountriesMap", "CostEstimator", new { keyId = Model.KeyId }))
+                                )
+                                .LocationField("Location")
+                                .ValueField("Value")
+                                .TitleField("Country")
+                                .Tooltip(toolTip => toolTip.Template($"<table class='mapTooltip'><tr><td><p style='display:inline;'><img src='../../../images/flags/#=marker.dataItem.Country#.gif' />#=marker.dataItem.CountryName#</p></td></tr></table>"));
+                            })
+                            .Events(events => events
+                            .ShapeMouseEnter("function(e) {var oe = e.originalEvent;var x = oe.pageX || oi.clientX;var y = oe.pageY || oi.clientY;popup.element.html(template(e.shape.dataItem));popup.open(x,y);}")
+                            .ShapeMouseLeave("function(e) {if (!$(e.originalEvent.relatedTarget).is('.k-popup, .k-animation-container')){popup.close();popup.element.kendoStop(true,true);};}")
+                            )
+                            .HtmlAttributes(new { style = "height:450px !important; width:100% !important;" })
+                            )
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="tmkCostEstimator-tab" role="tablist">        
+        <li class="nav-item">
+            <a class="nav-link active" id="costEstimatorDetailApplicationTypeTab" data-toggle="tab" role="tab" aria-controls="costEstimatorDetailApplicationTypeContent" aria-selected="true" href="#costEstimatorDetailApplicationTypeTabContent">@Localizer["1. Application Type"] </a>
+        </li>
+        @if(!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="costEstimatorDetailCountryTab" data-toggle="tab" role="tab" aria-controls="costEstimatorDetailCountryContent" aria-selected="false" href="#costEstimatorDetailCountryTabContent">@Localizer["2. Country Selection"] </a>
+            </li>    
+            <li class="nav-item">
+                <a class="nav-link" id="costEstimatorDetailTmkDetailTab" data-toggle="tab" role="tab" aria-controls="costEstimatorDetailTmkDetailContent" aria-selected="false" href="#costEstimatorDetailTmkDetailTabContent">@Localizer["3. Application Detail"] </a>
+            </li>  
+             <li class="nav-item">
+                <a class="nav-link" id="costEstimatorDetailCostEstimateTab" data-toggle="tab" role="tab" aria-controls="costEstimatorDetailCostEstimateContent" aria-selected="false" href="#costEstimatorDetailCostEstimateTabContent">@Localizer["4. Cost Estimates"] </a>
+            </li>  
+        }        
+    </ul>
+    <div class="tab-content detail">
+        <div class="tab-pane page-content show active" id="costEstimatorDetailApplicationTypeTabContent" role="tabpanel" aria-labelledby="costEstimatorDetailApplicationTypeTab">
+            <div class="form-row">
+                <div class="col-12 col-md-8 col-lg-7 col-xl-8 cpiMainEntry">
+                    <div class="form-row">                        
+                        <div class="col-3">
+                           <div class="form-group col-md">
+                                <label asp-for="ApplicationType"><strong>@Localizer["Application Type"]</strong></label><br />
+                                <input asp-for="ApplicationType" type="radio" value="0" checked asp-is-readonly="@isReadOnly">
+                                <label>@Localizer["Trademark"]</label><br/>
+                                <input asp-for="ApplicationType" type="radio" value="1" asp-is-readonly="@isReadOnly">
+                                <label>@Localizer["Madrid Protocol"]</label><br/>                                
+                            </div>
+                        </div>
+                    </div>                   
+                </div>                
+            </div>
+        </div> 
+        <div class="tab-pane page-content" id="costEstimatorDetailCountryTabContent" role="tabpanel" aria-labelledby="costEstimatorDetailCountryTab">
+            <div class="form-row">                
+                <div class="col col-12 col-sm-12 col-md-12 col-lg-6 col-xl-5">
+                    <div class="form-control-grid">
+                        @await Html.PartialAsync("_GridCountries.cshtml", Model.KeyId)
+                    </div>
+                </div>            
+                <div class="col col-12 col-sm-12 col-md-12 col-lg-6 col-xl-7">
+                    <div class="form-row">
+                        <div class="col-md-3">  
+                            <div class="form-group float-label">
+                                <label for="baseCaseNumber">@Localizer["Base Case Number"]</label>                                
+                                @if (canAccessTrademark && Model.TmkId > 0)
+                                {
+                                    <div class="d-flex">
+                                        <input id="baseCaseNumber" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.CaseNumber) ? "" : Model.CaseNumber)" disabled="disabled" />
+                                        <i cpi-button-link class="case-number-link" url="@Url.Action("DetailLink", "TmkTrademark", new { area = "Trademark", id = Model.TmkId })"></i>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <input id="baseCaseNumber" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.CaseNumber) ? "" : Model.CaseNumber)" disabled="disabled" />
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="Country"></label>
+                                <input id="baseCountry" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.Country) ? "" : Model.Country)" disabled="disabled" />
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="SubCase"></label>
+                                <input id="baseSubCase" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.SubCase) ? "" : Model.SubCase)" disabled="disabled" />
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group float-label">
+                                <label asp-for="TrademarkStatus"></label>
+                                <input id="baseTrademarkStatus" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.TrademarkStatus) ? "" : Model.TrademarkStatus)" disabled="disabled" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <label asp-for="PriorityDate"></label>
+                                <input id="basePriorityDate" type="text" class="form-control form-control-sm" readonly value="@(Model.PriorityDate.FormatToDisplay())" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row cpiMainEntry">
+                        <div class="col-md-12">
+                            <div class="form-group float-label">
+                                <label for="BaseTrademark">@Localizer["Trademark Name"]</label>
+                                @if (isReadOnly)
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="Title" readonly />
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", new
+                                    {
+                                        name = "BaseTrademark",
+                                        controller = "CostEstimator",
+                                        action = "GetBaseTrademarkList",
+                                        area = "Trademark",
+                                        textProperty = "TrademarkName",
+                                        defaultText = (string.IsNullOrEmpty(Model.Title) ? "" : Model.Title),
+                                        screen = pageId,
+                                        limitToList = true,                                
+                                        onChange = "tmkCostEstimatorPage.onBaseTmkChange",                                
+                                        listWidth = 500, 
+                                        headerTemplate = ComboBoxHelper.GetHeaderTemplate(new Dictionary<string, int>() { 
+                                            { caseNumberLabel, 200 }, 
+                                            { countryLabel, 70 }, 
+                                            { Localizer["SubCase"], 70 },
+                                            { Localizer["Trademark"], 500 }
+                                        }),
+                                        itemTemplate = ComboBoxHelper.GetItemTemplate(new Dictionary<string, int>() { 
+                                            { "CaseNumber", 200 },
+                                            { "Country", 70 },
+                                            { "SubCase", 70 },
+                                            { "TrademarkName", 500 },
+                                        }),
+                                        enablePaging = true,
+                                        valueMapper = "tmkCostEstimatorPage.caseNumberDetailValueMapper"
+                                    })
+                                }
+                            </div>
+                        </div>  
+                        
+                    </div>                    
+                    <div class="form-row">                        
+                        <div class="col-md-4 cpiMainEntry">
+                            <div class="form-group float-label">
+                                <label asp-for="ProjectedFilDate"></label>
+                                @if (isReadOnly)
+                                {
+                                    <input type="text" class="form-control form-control-sm" readonly value="@(Model.ProjectedFilDate.FormatToDisplay())" />
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ProjectedFilDate") { Value = Model.ProjectedFilDate })
+                                }
+                            </div>
+                        </div>
+                    </div>  
+                </div>
+            </div>
+        </div>    
+        <div class="tab-pane page-content" id="costEstimatorDetailTmkDetailTabContent" role="tabpanel" aria-labelledby="costEstimatorDetailTmkDetailTab">
+            <div class="form-row">  
+                <div class="col">
+                    <div class="form-row">
+                        @await Html.PartialAsync("_GridCountryCosts.cshtml", Model.KeyId)   
+                    </div>            
+                </div>
+            </div>
+        </div> 
+        <div class="tab-pane page-content" id="costEstimatorDetailCostEstimateTabContent" role="tabpanel" aria-labelledby="costEstimatorDetailCostEstimateTab">
+            <div class="form-row">               
+                <div class="col col-12 col-sm-12 col-md-12 col-lg-6 col-xl-6">
+                    <div class="form-row">
+                        @await Html.PartialAsync("_GridEstimatedCosts.cshtml", Model.KeyId)   
+                    </div>
+                </div>  
+                <div class="col col-12 col-sm-12 col-md-12 col-lg-6 col-xl-6">                     
+                    <div class="form-row cpiMainEntry" >
+                        <div class="col-12">
+                            <div class="form-group float-label">
+                                <label asp-for="Remarks"></label>
+                                <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks"></textarea>
+                                <span asp-validation-for="Remarks"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>  
+            </div>
+        </div>
+    </div>
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<style>
+    .k-map .k-marker {
+        color: #739DAF !important;
+    }
+    .mapTooltip p {
+        color: #575050;
+        font-weight: bold;
+    }
+    .widgetContainer {
+        padding: 5px;
+        border: 1px solid var(--separator);
+        border-radius: 0.2rem;
+        margin-top: 5px;
+        margin-bottom: 5px;
+        margin-left: 1px;
+        position: relative;
+    }
+</style>
+
+<script>
+    $(document).ready(function () {    
+        tmkCostEstimatorPage.editableGrids = [
+            {
+                name: 'tmkCostEstimatorCountriesGrid', isDirty: false, filter: { id: @id}, afterSubmit: tmkCostEstimatorPage.updateRecordStamps
+            },
+            {
+                name: 'tmkCEQuestionCountryGrid', isDirty: false, filter: { id: @id}, afterSubmit: tmkCostEstimatorPage.updateRecordStamps
+            }
+        ];
+
+        tmkCostEstimatorPage.initialize('@pageId',@id);             
+    });  
+    
+    var popup = $("<div class='toolTipPopup'></div>")
+        .appendTo(document.body)
+        .kendoPopup()
+        .data("kendoPopup");
+
+    function template(item) {
+        return "<table class='mapTooltip'><tr><td><p style='display:inline;'><img src='images/flags/" + item.Country + ".gif' />" + item.CountryName + " " +"</p></td></tr></table>";        
+    };    
+</script>

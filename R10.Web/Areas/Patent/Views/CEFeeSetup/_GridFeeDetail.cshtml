@@ -1,0 +1,137 @@
+﻿@model string
+@inject IStringLocalizer<CostEstimatorResource> SharedLocalizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var feeSetupId = (int)ViewData["FeeSetupId"];
+    var settings = await Settings.GetSetting();
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+}
+
+@(
+Html.Kendo().Grid<PatCEFeeDetail>()
+    .Name("ceFeeDetail")
+    .Columns(columns =>
+    {
+        columns.Bound(t => t.Country)
+                .Editable($"{ViewBag.ActivePage}.isGridColumnEditable")
+                .EditorTemplateName("ComboBox")
+                .EditorViewData(new
+                {
+                    dataTextField = "Country",
+                    dataValueField = "Country",
+                    action = "GetCountryList",
+                    controller = "Country",
+                    limitToList = true,
+                    routeValues = new { area = "Shared", property = "Country" },
+                    template = "<div class='row combobox-item'><div class='col-sm-2'><span class='k-state-default'>#: data.Country #</span></div><div class='col-sm-5'><span class='k-state-default'>#: data.CountryName #</span></div></div>",
+                    headerTemplate = $"<div class='row combobox-header'><div class='col-sm-2'><span>{SharedLocalizer["Country"]}</span></div><div class='col-sm-5'><span>{SharedLocalizer["Country Name"]}</span></div></div>",
+                })
+                .Width(350)
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+
+        columns.Bound(t => t.CaseType)
+                .Editable($"{ViewBag.ActivePage}.isGridColumnEditable")
+                .EditorTemplateName("ComboBox")
+                .EditorViewData(new
+                {
+                    dataTextField = "CaseType",
+                    dataValueField = "CaseType",
+                    valuePrimitive = true,
+                    action = "GetCaseTypeList",
+                    controller = "CEFeeSetup",
+                    limitToList = true,
+                    routeValues = new { property = "CaseType" },
+                    template = "<div class='row combobox-item'><div class='col-sm-2'><span class='k-state-default'>#: data.CaseType #</span></div><div class='col-sm-5'><span class='k-state-default'>#: data.Description #</span></div></div>",
+                    headerTemplate = $"<div class='row combobox-header'><div class='col-sm-2'><span>{SharedLocalizer["Case Type"]}</span></div><div class='col-sm-5'><span>{SharedLocalizer["Description"]}</span></div></div>",
+                })
+                .Width(150)
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+
+        columns.Bound(t => t.EntityStatus)
+                .EditorTemplateName("ComboBox")
+                .EditorViewData(new
+                {
+                    dataTextField = "Text",
+                    dataValueField = "Value",
+                    valuePrimitive = true,
+                    action = "GetEntityStatusList",
+                    controller = "CECountrySetup",
+                    limitToList = true                    
+                })
+                .Editable($"{ViewBag.ActivePage}.isGridColumnEditable")
+                .Width(250)
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+
+        columns.Bound(t => t.Amount)
+                .Editable($"{ViewBag.ActivePage}.isGridColumnEditable")
+                .Width(250)
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+
+        columns.Bound(a => a.EffFromDate)
+                .EditorTemplateName("Date")
+                .ClientTemplate("#= (EffFromDate == null) ? '' : kendo.toString(EffFromDate,'dd-MMM-yyyy')#")
+                .Editable($"{ViewBag.ActivePage}.isGridColumnEditable")
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null)
+                .Width(200);
+
+        columns.Bound(a => a.EffToDate)
+                .EditorTemplateName("Date")
+                .ClientTemplate("#= (EffToDate == null) ? '' : kendo.toString(EffToDate,'dd-MMM-yyyy')#")
+                .Editable($"{ViewBag.ActivePage}.isGridColumnEditable")
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null)
+                .Width(200);
+
+        columns.Command(command =>
+        {
+            if (detailPagePermission.CanDeleteRecord)
+                command.Custom("Delete")
+                        .Click($"function(e) {{{ViewBag.ActivePage}.deleteGridRow(e,this)}}")
+                        .IconClass("k-icon fal fa-trash-alt")
+                        .Text($"<span class='grid-action-label'>{SharedLocalizer["Delete"]}</span>")
+                        .HtmlAttributes(new { @class = "grid-action" });
+        }).Width(10);
+    })
+    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+    .ToolBar(toolbar =>
+    {
+        if (detailPagePermission.CanAddRecord)
+        {
+            toolbar.Create().IconClass("k-icon fal fa-plus").Text(SharedLocalizer["Add"])
+                            .HtmlAttributes(new { @class = "grid-action" });
+        }
+        if (detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+        {
+            toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(SharedLocalizer["Save"]).HtmlAttributes(new {@class="d-none"});
+            toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(SharedLocalizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+        }
+
+    })
+    .Editable(editable => editable.Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                .Mode(GridEditMode.InCell).
+                ConfirmDelete(@SharedLocalizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    .Pageable()
+    //.Scrollable()
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .Batch(true)
+    //.Batch(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+    .PageSize(settings.SubFormPageSize)
+    .ServerOperation(false)
+    .Model(model =>
+    {
+        model.Id(t => t.FeeDetailId);
+        model.Field(t => t.FeeSetupId).DefaultValue(feeSetupId);
+    })
+    .Read(create => create.Action("FeeDetailRead", "CEFeeSetup", new { feeSetupId = feeSetupId }))
+    .Update(create => create.Action("FeeDetailUpdate", "CEFeeSetup", new { feeSetupId = feeSetupId }))
+    .Destroy(create => create.Action("FeeDetailDelete", "CEFeeSetup"))
+    .Events(events =>
+    {
+        events.Error("pageHelper.onGridError");
+    })
+    .Sort(sort => sort.Add(m => m.Country))
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+)

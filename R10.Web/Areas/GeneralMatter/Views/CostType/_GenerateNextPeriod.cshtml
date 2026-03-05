@@ -1,0 +1,168 @@
+﻿@model GMBudgetManagementGenerateViewModel
+@inject ISystemSettings<GMSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = "BudgetManagementGenerate";
+
+}
+
+
+<div class="modal fade" id="gmBudgetManagementDialog" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="BudgetManagementSave" id="BudgetManagementForm"
+                  data-save-message="@Localizer["Criteria has been saved successfully."]"
+                  data-generate-url="@Url.Action("BudgetManagementSave","CostType", new { Area = "GeneralMatter" })">
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Generate Next Period"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body" id="budgetManagementGenerateBody" data-url-generate="@Url.Action("Generate", "BudgetManagement", new { id=Model.BMId})">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="BMId" />
+                        <input type="hidden" asp-for="CostType" />
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="Country" asp-is-readonly="true" />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="MatterType"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="MatterType" asp-is-readonly="true" />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="CurrencyType"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CurrencyType" asp-is-readonly="true" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="FromDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromDate") { Value = Model.FromDate })
+                                    @*<input type="date" class="form-control form-control-sm" asp-for="FromDate" />*@
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="ToDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToDate") { Value = Model.ToDate })
+                                    @*<input type="date" class="form-control form-control-sm" asp-for="ToDate" />*@
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="ForecastCost"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ForecastCost" disabled />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="RealCost"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="RealCost" disabled />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="RemainingAmount"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="RemainingAmount" disabled />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="IncreasePercentage"></label>
+                                    <input type="number" id="IncreasePercentage" class="form-control form-control-sm" asp-for="IncreasePercentage" onchange="IncreasePercentageChange();" />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="ThisForecastCost"></label>
+                                    <input type="number" id="ThisForecastCost" class="form-control form-control-sm" asp-for="ThisForecastCost" />
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary" data-dismiss="modal" id="budgetManagementGenerateButton"><i class="fa fa-check pr-2"></i>@Localizer["Generate"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        showGenerateScreen();
+    });
+
+    function showGenerateScreen() {
+        const popupContainer = $(".cpiContainerPopup").last();
+        //const popupContainer = $(".site-content .popup").last();
+        const dialogContainer = popupContainer.find("#gmBudgetManagementDialog");
+        let entryForm = dialogContainer.find("form")[0];
+        dialogContainer.modal("show");
+        const self = this;
+
+        $(dialogContainer.find("#budgetManagementGenerateButton")).click(function () { self.generateBudgetManagement(); });
+
+
+        entryForm = $(entryForm);
+        const afterSubmit = function (result) {
+            const dataContainer = $('#' + self.mainDetailContainer).find(".cpiDataContainer");
+            if (dataContainer.length > 0) {
+                setTimeout(function () {
+                    dataContainer.empty();
+                    dataContainer.html(result);
+                }, 1000);
+            }
+        };
+        entryForm.cpiPopupEntryForm({ dialogContainer: dialogContainer, afterSubmit: afterSubmit });
+    }
+
+    function IncreasePercentageChange() {
+        var percentage = document.getElementById("IncreasePercentage").value;
+        var newForecastCost = (1 + percentage/100) * @Model.ForecastCost;
+        document.getElementById("ThisForecastCost").value = newForecastCost;
+    }
+
+    function generateBudgetManagement() {
+        cpiLoadingSpinner.show();
+        var form = $("#BudgetManagementForm");
+        const criteriaData = new FormData(form[0]);
+
+        var grid = $("#budgetManagementsGrid").data("kendoGrid");
+
+        $.ajax({
+            type: "POST",
+            url: form.data("generate-url"),
+            data: criteriaData,
+            contentType: false,
+            processData: false,
+            success: function (result) {
+                pageHelper.showSuccess(result.success);
+                grid.dataSource.read();
+                cpiLoadingSpinner.hide();
+            },
+            error: function (e) {
+                pageHelper.showErrors(e);
+                cpiLoadingSpinner.hide();
+            }
+        });
+    }
+</script>

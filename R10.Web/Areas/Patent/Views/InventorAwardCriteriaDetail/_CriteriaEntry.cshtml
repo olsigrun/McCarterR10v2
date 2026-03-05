@@ -1,0 +1,243 @@
+﻿@model PatInventorAwardCriteria
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var addMode = Model.AwardCriteriaId == 0;
+
+    var screen = "CriteriaEntry";
+
+    var basedOn = Model.PatInventorAwardType == null ? "" : Model.PatInventorAwardType.BasedOn;
+    basedOn = ViewBag.BasedOn;
+    var test = "";
+}
+
+<div class="modal fade" id="rSCriteriaEntryDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="CriteriaSave" asp-asp-controller="InventorAwardCriteriaDetail" id="RSCriteriaEntryForm"
+                  data-save-message="@Localizer["Record has been saved successfully."]">
+                <div class="modal-header">
+                    @if (addMode)
+                    {
+                        <h4 class="modal-title">@Localizer["Add Criteria"]</h4>
+                    }
+                    else
+                    {
+                        <h4 class="modal-title">@Localizer["Edit Criteria"]</h4>
+                    }
+                    
+
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="AwardTypeId" value="@Model.AwardTypeId"/>
+                        <input type="hidden" asp-for="AwardCriteriaId" value="@Model.AwardCriteriaId"/>
+
+                        @if (!addMode)
+                        {
+                            <input type="hidden" name="tStamp" value="@Convert.ToBase64String(Model.tStamp)" />
+                        }
+
+                        @if (ViewBag.BasedOn == "Recommendation")
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="Recommendation"></label>
+                                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                                 name: "Recommendation",
+                                                 action: "GetRecommendationList",
+                                                 controller: "Recommendation",
+                                                 labels: new string[] { Localizer["Recommendation"].ToString(), Localizer["Description"] },
+                                                 columns: new string[] { "Recommendation", "Description" },
+                                                 area: "DMS",
+                                                 defaultValue: Model.Recommendation
+                                                 ))
+                                        <span asp-validation-for="Recommendation"></span>
+
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else if (ViewBag.BasedOn == "Submission")
+                        {
+                            
+                        }
+                        else
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group float-label">
+                                        <label class="required" asp-for="Country"></label>
+                                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                                 name: "Country",
+                                                 action: "GetCountryCurrencyList",
+                                                 labels: new string[] { Localizer["Country"].ToString(), Localizer["Country Name"] },
+                                                 columns: new string[] { "Country", "CountryName" },
+                                                 defaultValue: Model.Country
+                                                 ))
+                                        <span asp-validation-for="Country"></span>
+
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group float-label">
+                                        <label asp-for="CaseType"></label>
+                                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                                 name: "CaseType",
+                                                 labels: new string[] { Localizer["Case Type"], Localizer["Description"] },
+                                                 columns: new string[] { "CaseType", "Description" },
+                                                 defaultValue: Model.CaseType
+                                                 ))
+                                        <span asp-validation-for="CaseType"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="EffStartDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("EffStartDate") { Value = Model.EffStartDate })
+                                    <span asp-validation-for="EffStartDate"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="EffEndDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("EffEndDate") { Value = Model.EffEndDate })
+                                    <span asp-validation-for="EffEndDate"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="IndividualAmount"></label>
+                                    @(Html.Kendo().NumericTextBox<decimal>()
+                                        .Name("IndividualAmount")
+                                        .Value(Model.IndividualAmount)
+                                        .HtmlAttributes(new { style = "width: 100%", id = $"IndividualAmount_{ViewBag.PageId}" })
+                                        //.Enable(!isReadOnly)
+                                        )
+                                    <span asp-validation-for="IndividualAmount"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="IndividualMaxAmount"></label>
+                                    @(Html.Kendo().NumericTextBox<decimal>()
+                                        .Name("IndividualMaxAmount")
+                                        .Value(Model.IndividualMaxAmount)
+                                        .HtmlAttributes(new { style = "width: 100%", id = $"IndividualMaxAmount_{ViewBag.PageId}" })
+                                        )
+                                    <span asp-validation-for="IndividualMaxAmount"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="LeadAmount"></label>
+                                    @(Html.Kendo().NumericTextBox<decimal>()
+                                        .Name("LeadAmount")
+                                        .Value(Model.LeadAmount)
+                                        .HtmlAttributes(new { style = "width: 100%", id = $"LeadAmount_{ViewBag.PageId}" })
+                                        )
+                                    <span asp-validation-for="LeadAmount"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="MaxAmount"></label>
+                                    @(Html.Kendo().NumericTextBox<decimal>()
+                                        .Name("MaxAmount")
+                                        .Value(Model.MaxAmount)
+                                        .HtmlAttributes(new { style = "width: 100%", id = $"MaxAmount{ViewBag.PageId}" })
+                                        )
+                                    <span asp-validation-for="MaxAmount"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="NoOfInventors"></label>
+                                    @(Html.Kendo().IntegerTextBox()
+                                        .Name("NoOfInventors")
+                                        .Value(Model.NoOfInventors)
+                                        .HtmlAttributes(new { style = "width: 100%", id = $"NoOfInventors_{ViewBag.PageId}" })
+                                        )
+                                    <span asp-validation-for="NoOfInventors"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class=" custom-control custom-checkbox">
+                                    <input asp-for="DivideMaxAmount" />
+                                    <label>
+                                        @Localizer["Divide Total Max Amount if the number of Inventors is greater than the total number of inventors rewarded"]
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        @if (ViewBag.BasedOn == "Filing")
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class=" custom-control custom-checkbox">
+                                        <input asp-for="FirstFiled" />
+                                        <label>
+                                            @Localizer["First Filed?"]
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (ViewBag.BasedOn == "Issue")
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class=" custom-control custom-checkbox">
+                                        <input asp-for="FirstGranted" />
+                                        <label>
+                                            @Localizer["First Issued?"]
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group float-label">
+                                    <label class="required" asp-for="Remarks"></label>
+                                    <textarea type="text" rows="5" class="form-control form-control-sm" maxlength="500" asp-for="Remarks">Remarks</textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @if (!addMode)
+                {
+                    <div class="content-stamp">
+                        <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+                    </div>
+                }
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

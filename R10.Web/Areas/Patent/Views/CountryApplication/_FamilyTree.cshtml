@@ -1,0 +1,354 @@
+﻿@using  R10.Web.Areas
+@model PatFamilyTreePrintViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var recordId = ViewData["RecordId"];
+    var recordType = ViewData["RecordType"];
+    //var expandPath = ViewData["ExpandPath"];
+
+    var screen = "familyTreeScreen";
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    var isFamilyNumberOn = settings.IsFamilyNumberOn;
+
+}
+
+<input type="hidden" id="familyTreeParamType" value="@recordType" />
+<input type="hidden" id="familyTreeParamValue" value="@recordId" />
+
+<div class="modal fade" id="familyTreeDialog" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-xl" role="document">
+        <div class="modal-content" style="height:950px;">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["Family Tree View"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            
+            <div class="modal-body py-1" id="familyTreeBody">
+                <div class="container-fluid">
+                    <div class="row">
+                    <div class="col-5">
+                        <div class="row form-group">
+                            <div class="col-sm-6 text-sm-right">
+                                <span>@Localizer["Select a tree to view"]</span>
+                            </div>
+                            <div class="col-sm-6 text-sm-left pl-3">
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="ftvTypeOption" id="optionTree" value="T" checked>
+                                    <label class="form-check-label">@Localizer["Tree"]</label>
+                                    &nbsp;&nbsp;
+                                    <input class="form-check-input" type="radio" name="ftvTypeOption" id="optionNode" value="N">
+                                    <label class="form-check-label">@Localizer["Node"]</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row form-group">
+                            <div class="col-sm-6 text-sm-right">
+                                <span>@Localizer["Select a data source"]</span>
+                            </div>
+                            <div class="col-sm-6 text-sm-left pl-3">
+                                <div class="form-check form-check-inline">
+                                    @if (isFamilyNumberOn)
+                                    {
+                                        <input class="form-check-input" type="radio" name="ftvOption" id="optionFamilyNumber" value="F" checked="checked">
+                                        <label class="form-check-label">@Localizer["Family"]</label>
+                                    }
+                                    &nbsp; &nbsp;
+                                    <input class="form-check-input" type="radio" name="ftvOption" id="optionCaseNumber" value="I">
+                                    <label class="form-check-label">@Localizer["Invention"]</label>
+                                    &nbsp;&nbsp;
+                                    <input class="form-check-input" type="radio" name="ftvOption" id="optionAppData" value="C">
+                                    <label class="form-check-label">@Localizer["Country"]</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row form-group">
+                            <div class="offset-6 text-sm-left pl-3 col-sm-6">
+                                <div id="FamilyNumberFTV">
+                                    @await Component.InvokeAsync("ComboBox", new { name = "FamilyNumber", controller = "Invention", screen = screen,
+                                        onChange = "familyTreePage.onTreeComboChange" })
+                                </div>
+                                <div id="InventionFTV" style="display:none">
+                                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", controller = "Invention", screen = screen,
+                                        enablePaging = enableComboPaging, pagingSize = comboPagingSize,
+                                        valueMapper = "inventionPage.caseNumberSearchValueMapper", onChange="familyTreePage.onTreeComboChange"  })
+                                </div>
+                                <div id="CtryAppFTV" style="display:none">
+                                    @await Component.InvokeAsync("ComboBox", new { name = "AppData", valueProperty = "AppId", controller = "CountryApplicationLookup",
+                                        action = "GetTVApplicationList", screen = screen, onChange = "familyTreePage.onTreeComboChange" })
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-7" id="FTTreePrint" style="display: flex; justify-content: flex-end">
+                        <span class="FamilyTreeExport">
+                            <i class="fal fa-file-pdf pr-1 exportPDF" title=@Localizer["Export to PDF"]></i>
+                        </span>
+                        &nbsp;&nbsp;&nbsp;
+                        <span class="FamilyTreeExport">
+                            <i class="fal fa-file-powerpoint pr-1 exportPPT" title=@Localizer["Export to PowerPoint"]></i>
+                        </span>
+                    </div>
+                    <div class="col-7" id="FTNodePrint" style="display: none;">
+                        <form method="post"
+                            id="ReportFamilyCriteriaForm"
+                            data-url="@ViewBag.Url">
+                            <div class="col-sm-12 row py-1" style="display: flex; justify-content: flex-end">
+                                <a class="nav-link page-nav print-familyTree" href="#" onclick="familyTreePage.updateParamForPrint();" title="Print" role="button"><i class="fal fa-print pr-2"></i><span>@Localizer["Print"]</span></a>
+                                <div class="form-group" style="text-align:right">
+                                    <label for="ReportFormat">@Localizer["Output Format"]</label>
+                                    @(Html.Kendo().DropDownList()
+                                        .Name("ReportFormat")
+                                        .HtmlAttributes(new { style = "width: 100px" })
+                                        .BindTo(Html.GetEnumSelectList<ReportOutputType>().Where(e=>Int32.Parse(e.Value)==0|| Int32.Parse(e.Value)==2||Int32.Parse(e.Value)==4))
+                                        .Events(events => events.Open("function() {this.element.getKendoDropDownList().list.find('li.k-item').first().hide();}"))
+                                    )
+                                </div>
+                                <input type="hidden" asp-for="FamilyNumber" id="familyTreeParamFamilyNumber" value="@ViewBag.FamilyNumber" />
+                                <input type="hidden" asp-for="RecordType" id="familyTreeParamRecordType" value="@recordType" />
+                                <input type="hidden" asp-for="ID" id="familyTreeParamID" value="@recordId" />
+                            </div>
+                        </form>
+                    </div>
+                    </div>
+                    <div id="FTTreeView" style="border: solid; border-width: thin; border-color: silver; overflow:auto; width: 100%; height: 600px">
+                        @(Html.Kendo().Diagram()
+                        .Name("familyTreeDiagram")
+                        .DataSource(dataSource => dataSource
+                            .Read(read => read
+                                .Action("GetFamilyTreeDiagram", "CountryApplication")
+                                .Data("familyTreePage.dataFilter")
+                            )
+                            .Model(m => m.Children("Children"))
+                        )
+                        .Editable(false)
+                        .Layout(l => l.Type(DiagramLayoutType.Layered))
+                        .ShapeDefaults(sd => sd
+                            .Visual("familyTreePage.familyVisualTemplate")
+                        )
+                        .ConnectionDefaults(cd => cd
+                            .Stroke(s => s
+                                .Color("#979797")
+                                .Width(2)
+                            )
+                        )
+                        .Events(events => events.DataBound("function(){this.bringIntoView(this.shapes); zoomDiagram(); this.canvas.surface.bind('click', function (e) { if (e.element.url) {window.open(e.element.url, '_blank')}})}"))
+                        .Events(events => events.ZoomEnd("function(){zoomEnd();}"))
+                        .Pdf(pdf => pdf
+                    .FileName("Family Tree View")
+                    //.PaperSize("A4")
+                    .Landscape(true)
+                    .Margin(m => m
+                        .Left(10)
+                        .Right(10)
+                        .Top(10)
+                        .Bottom(10))
+                    )
+                )  
+                    </div>
+                    <div class="row" id="FTNodeView" style="display: none;">
+                        <div class="col-5" style="border: solid; border-width: thin; border-color: silver;">
+                            
+                            
+                            <div class="row form-group">
+                                <div class="col-sm-12 text-sm-left" id="familyTreeSection" data-family-tree-detail-url="@Url.Action("GetNodeDetail", "CountryApplication")"
+                                     data-family-tree-dragdrop-url="@Url.Action("UpdateNodeParent", "CountryApplication")"
+                                     data-family-tree-expand-url="@Url.Action("GetExpandPath", "CountryApplication")" style="overflow: auto; max-height:655px;">
+                                    @(Html.Kendo().TreeView()
+                                                .Name("familyTree")
+                                                .TemplateId("familyTree-template")
+                                                .DataTextField("text")
+                                                .LoadOnDemand(true)
+                                                .DragAndDrop(true)
+                                                .DataSource(dataSource => dataSource
+                                                    .Read(read => read
+                                                        .Action("GetFamilyTree", "CountryApplication")
+                                                        .Data("familyTreePage.dataFilter")
+                                                    )
+                                                //.Events(e => e.RequestEnd("familyTreePage.expandNodes"))
+                                                )
+                                                .Events(events => events
+                                                    .Select("familyTreePage.onTreeNodeSelect")
+                                                    .Drop("familyTreePage.onTreeNodeDrop")
+                                                    .DragStart("familyTreePage.onTreeNodeDragStart")
+                                                //.DataBound("familyTreePage.expandNodes")
+                                                )
+                                                .AutoScroll(true)
+                                    )
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-7" style="border: solid; border-width: thin; border-color: silver;" id="familyTreeDetailSection">
+                            @*tree view detail*@
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-1">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="familyTree-template" type="text/kendo-ui-template">
+    # if (item.isActive) { #
+    <span class='nav-link'>
+        # } #
+    # if (!item.isActive) { #
+    <span class='nav-link' style='color: red'>
+        # } #
+        #: item.text #
+    </span>
+
+
+
+</script>
+
+<script>
+    $(document).ready(function () {
+        familyTreePage.initFamilyTreeDialogPat("@screen");
+
+        const formName = "#ReportFamilyCriteriaForm";
+        const form = $(formName);
+        form.find(".print-familyTree").on("click", function (e) { familyTreePage.submitFamilyForm(form) })
+    })    
+
+    $(".exportPDF").click(function() {
+            $("#familyTreeDiagram").data("kendoDiagram").saveAsPDF();
+        });
+
+    $(".exportPPT").click(function () {
+        //alert("button");
+        var draw = kendo.drawing;
+
+        draw.drawDOM($("#FTTreeView"))
+            .then(function (group) {
+                // Render the result as a png file
+                return kendo.drawing.exportImage(group, {
+                    //width: "1100px",
+                    //height: "1100px"
+                });
+            })
+            .done(function (data) {
+                kendo.saveAs({
+                    dataURI: data,
+                    fileName: '@Localizer["Family Tree View|map"]',
+                    proxyURL: "@Url.Action("ExportToPowerPoint", "CountryApplication")",
+                    forceProxy: true
+                });
+            });
+    });
+
+    function zoomDiagram() {
+        var diagram = $("#familyTreeDiagram").getKendoDiagram();
+
+        var bbox = diagram.boundingBox();
+        var maxX = bbox.width + bbox.x + 50;
+        var maxY = bbox.height + bbox.y + 50;
+        var zoomRadio = 0.5;
+
+        var familyTreeDiagram = document.getElementById("FTTreeView");
+        var viewWidth = familyTreeDiagram.offsetWidth - 20;
+        var viewHeight = familyTreeDiagram.offsetHeight - 20;
+
+
+        var pointX = maxX * zoomRadio / 2 - viewWidth/2 >= 0 ? 0 : maxX * zoomRadio / 2 - viewWidth/2;
+        var pointY = maxY * zoomRadio / 2 - viewHeight/2 >= 0 ? 0 : maxY * zoomRadio / 2 - viewHeight/2
+
+        var point = new kendo.dataviz.diagram.Point(pointX, pointY);
+        diagram.pan(point);
+        diagram.zoom(zoomRadio);
+
+        diagram.wrapper.width(maxX *zoomRadio>=viewWidth?maxX*zoomRadio:viewWidth);
+        diagram.wrapper.height(maxY*zoomRadio>=viewHeight?maxY*zoomRadio:viewHeight);
+        diagram.resize();
+        
+        familyTreeDiagram.scrollLeft = (familyTreeDiagram.scrollWidth - viewWidth)/2;
+        familyTreeDiagram.scrollTop = (familyTreeDiagram.scrollHeight - viewHeight)/2;
+    }
+
+function zoomEnd() {
+    var diagram = $("#familyTreeDiagram").getKendoDiagram();
+
+        var bbox = diagram.boundingBox();
+        var maxX = bbox.width + bbox.x + 50;
+        var maxY = bbox.height + bbox.y + 50;
+        var zoomRadio = diagram._zoom;
+
+        var familyTreeDiagram = document.getElementById("FTTreeView");
+        var viewWidth = familyTreeDiagram.offsetWidth - 20;
+        var viewHeight = familyTreeDiagram.offsetHeight - 20;
+
+
+        var pointX = maxX * zoomRadio / 2 - viewWidth/2 >= 0 ? 0 : maxX * zoomRadio / 2 - viewWidth/2;
+        var pointY = maxY * zoomRadio / 2 - viewHeight/2 >= 0 ? 0 : maxY * zoomRadio / 2 - viewHeight/2
+
+        var point = new kendo.dataviz.diagram.Point(pointX, pointY);
+        diagram.pan(point);
+        diagram.zoom(zoomRadio);
+
+        diagram.wrapper.width(maxX *zoomRadio>=viewWidth?maxX*zoomRadio:viewWidth);
+        diagram.wrapper.height(maxY*zoomRadio>=viewHeight?maxY*zoomRadio:viewHeight);
+        diagram.resize();
+        
+        familyTreeDiagram.scrollLeft = (familyTreeDiagram.scrollWidth - viewWidth)/2;
+        familyTreeDiagram.scrollTop = (familyTreeDiagram.scrollHeight - viewHeight)/2;
+}
+</script>
+
+<style>
+    li[data-uid='#=item.uid#'] span.k-state-hover {
+        background: silver !important;
+    }
+
+    li[data-uid='#=item.uid#'] span.k-state-selected {
+        background: lightblue;
+        box-shadow: inset 0 0 1px 1px gray;
+    }
+
+    .k-treeview {
+        font-size: 12px;
+        overflow: visible;
+    }
+
+    #familyTreeDiagram {
+        
+        border: 1px solid rgba(0,0,0,.2);
+        border-radius: 0.3rem;
+        outline: 0;
+    }
+</style>
+
+@* --- below tree node template has id which is useful for debugging ---
+
+    <script id="familyTree-template" type="text/kendo-ui-template">
+        # if (!item.isActive) { #
+        <span style='color: red'>
+            # } #
+
+            #: '(' + item.id + ') ' + item.text #
+
+            # if (!item.isActive) { #
+        </span>
+        # } #
+
+        <style>
+            li[data-uid='#=item.uid#'] span.k-state-hover {
+                background: silver !important;
+            }
+
+            li[data-uid='#=item.uid#'] span.k-state-selected {
+                background: lightblue;
+                box-shadow: inset 0 0 1px 1px gray;
+            }
+        </style>
+    </script>
+*@

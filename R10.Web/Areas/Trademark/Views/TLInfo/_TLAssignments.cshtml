@@ -1,0 +1,26 @@
+﻿@model List<TLSearchAssignmentDTO>
+
+<div>
+    @(Html.Kendo().Grid(Model).Name("tlSearchAssignmentGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(a => a.Assignor);
+              columns.Bound(a => a.Assignee);
+              columns.Bound(a => a.DateRecorded).Format("{0:dd-MMM-yyyy}");
+              columns.Bound(a => a.Reel);
+          })
+          .Sortable(sort => sort.AllowUnsort(false))
+          .Pageable()               
+          .AutoBind(true)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .PageSize(10)
+              .ServerOperation(false)
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+              })
+          )
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

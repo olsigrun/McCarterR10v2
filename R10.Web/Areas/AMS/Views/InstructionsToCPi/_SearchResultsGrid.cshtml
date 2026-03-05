@@ -1,0 +1,154 @@
+﻿@model AMSInstructionPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var mainDetailsUrl = Url.Action("Detail", "Main", new { id = "#: AnnID#", fromSearch = false, singleRecord = true });
+    var dueDetailsUrl = Url.Action("Detail", "AnnuitiesDue", new { id = "#: DueID#", fromSearch = false, singleRecord = true });
+    var clientDetailsUrl = Url.Action("DetailLink", "Client", new { area = "shared", code = "#: CPIClient#" });
+    var sendToCPiLink = Model.CanSendInstruction ?
+                    $"<a class=\"k-button send-to-cpi no-results-hide\" " +
+                    $"data-url=\"{Url.Action("SendToCPi", "InstructionsToCPi")}\" " +
+                    $"data-token-url=\"{Url.TokenEndpointLink()}\"" +
+                    $"data-username=\"{User.Identity.Name}\"" +
+                    $"data-message-url=\"{Url.Action("SendToCPiConfirm", "InstructionsToCPi")}\" " +
+                    $"data-title=\"{Localizer["Send Instructions To CPI"]}\" " +
+                    $"data-label-send=\"{Localizer["Instruct CPI"]}\" " +
+                    $"data-label-cancel=\"{Localizer["Cancel"]}\" " +
+                    $"href=\"\\#\"><i class=\"fal fa-share-square pr-2\"></i>{Localizer["Send Instructions To CPI"]}</a>" : "";
+    var printLink = $"<a class=\"k-button get-report no-results-hide\" " +
+                    $"data-url=\"{Url.Action("GetReport")}\" " +
+                    $"data-download-name=\"{Model.Title}\" " +
+                    $"data-token-url=\"{Url.TokenEndpointLink()}\" data-username=\"{User.Identity.Name}\"" +
+                    $" href=\"\\#\"><i class=\"fal fa-print pr-2\"></i>{Localizer["Print"]}</a>";
+    var viewLogLink = $"<a class=\"k-button show-sent-logs\" data-url=\"{Url.Action("Index", "InstructionsToCPiLog")}\" href=\"\\#\"><i class=\"fal fa-list-alt pr-2\"></i>{Localizer["View Sent Instructions Log"]}</a>";
+
+    var showClientPaymentDate = !settings.IsCorporation;
+    var editPaymentDateLink = showClientPaymentDate ?
+                    $"<a class=\"k-button bulk-edit-client-payment-date no-results-hide\" " +
+                    $"href=\"\\#\"><i class=\"fal fa-calendar-edit pr-2\"></i>{Localizer["Update Payment Date"]}</a>" : "";
+
+    var showClientRef = settings.HasClientRef;
+    var isSendRemindersToAttorney = settings.IsSendRemindersToAttorney;
+    var attorneyDetailsUrl = Url.Action("DetailLink", "Attorney", new { area = "shared", code = "#: CPIAttorney#" });
+}
+<form method="post"
+      data-edit-payment-date-title="Update Payment Date"
+      data-edit-payment-date-warning="There are no instructions that needs Payment Date."
+      data-save-payment-date-url="@(Model.CanSendInstruction ? Url.Action("SavePaymentDate") : "")"
+      data-edit-payment-date-url="@(Model.CanSendInstruction ? Url.Action("EditPaymentDate") : "")">
+    @(Html.Kendo().Grid<AMSInstructionsToCPiViewModel>
+    ()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(m => m.CPIClient)
+                    .Title(clientLabel)
+                    .ClientTemplate(
+                        "#if (CPIClient) {#" +
+                        $"<a href='{clientDetailsUrl}' class='details-link'>#: CPIClient#</a>" +
+                        "#} else {#" +
+                        $"<span class='text-muted'></span>" +
+                        "#}#")
+                    .HtmlAttributes(new { @class = "text-nowrap" })
+                    .MinScreenWidth(992);
+        columns.Bound(m => m.ClientRef)
+                    .Title(clientRefLabel)
+                    .Visible(showClientRef)
+                    .MinScreenWidth(992);
+        columns.Bound(m => m.CPIAttorney)
+                    .ClientTemplate(
+                        "#if (CPIAttorney) {#" +
+                        $"<a href='{attorneyDetailsUrl}' class='details-link'>#: CPIAttorney#</a>" +
+                        "#} else {#" +
+                        $"<span class='text-muted'></span>" +
+                        "#}#")
+                    .HtmlAttributes(new { @class = "text-nowrap" })
+                    .Visible(isSendRemindersToAttorney)
+                    .MinScreenWidth(992);
+        columns.Bound(m => m.CaseNumber)
+                    .Title(caseNumberLabel)
+                    .ClientTemplate($"<a href='{mainDetailsUrl}' class='details-link' data-id='#: AnnID#'>#: CaseNumber#</a>")
+                    .HtmlAttributes(new { @class = "text-nowrap" });
+        columns.Bound(m => m.Country)
+                    .MinScreenWidth(576);
+        columns.Bound(m => m.SubCase).MinScreenWidth(992);
+        //columns.Bound(m => m.CPICaseType).MinScreenWidth(1200);
+        //MULTI-ROW ??
+        //columns.Bound(m => m.CPIClient)
+        //.ClientHeaderTemplate($"<div>{clientLabel}</div><div class='row'><div class='col'>{Localizer["Country"]}</div><div class='col'>{Localizer["Sub Case"]}</div></div>")
+        //.ClientTemplate($"<div>#=CPIClient#</div><div class='row'><div class='col'>#=Country#</div><div class='col'>#=SubCase#</div></div>");
+        columns.Bound(m => m.CPIClientCode).MinScreenWidth(1200);
+        //columns.Bound(m => m.AnnuityNoDue).MinScreenWidth(1200);
+        columns.Bound(m => m.AnnuityDueDate)
+                    .ClientTemplate($"<a href='{dueDetailsUrl}' class='details-link' data-id='#: DueID#'><span class='due-date #:AnnuityDueDate < new Date() ? 'past-due' : ''#'>#: kendo.format('{{0:dd-MMM-yyyy}}', AnnuityDueDate)#</span></a>")
+                    .ClientFooterTemplate($"<span class='d-none d-lg-inline'>{Localizer["Total (Pay Only):"].Value}</span>")
+                    .FooterHtmlAttributes(new { style = "text-align:right;" });
+        //.ClientTemplate("<span class='due-date #:AnnuityDueDate < new Date() ? 'past-due' : ''#'>#: kendo.format('{0:dd-MMM-yyyy}', AnnuityDueDate)#</span>");
+        columns.Bound(m => m.TotalCost)
+                    .ClientTemplate("<span class='annuity-cost'>#=kendo.toString(TotalCost, 'n2')#</span><span class='annuity-cost-flag'>#=AnnuityCostFlag#</span>")
+                    .ClientFooterTemplate($"<span class='annuity-cost' data-totals-url='{Url.Action("GetPayTotal")}'></span><span class='annuity-cost-flag'>*</span>")
+                    .HtmlAttributes(new { @class = "total-cost text-nowrap", style = "text-align:right;" })
+                    .HeaderHtmlAttributes(new { @class = "total-cost", style = "text-align:right;" })
+                    .FooterHtmlAttributes(new { @class = "total-cost", style = "text-align:right;" })
+                    .MinScreenWidth(992);
+        columns.Bound(m => m.ClientInstruction)
+                    .ClientTemplate("#=ClientInstruction#<a tabindex='0' class='action float-right pl-1 text-info far fa-comment-alt-lines #= ClientInstrxRemarks ? 'client-instruction-remarks' : 'd-none'#' data-content='#=kendo.htmlEncode(ClientInstrxRemarks)#' ></a>" +
+                    $"<a tabindex='0' class='action float-right pl-1 #:IsInstructable ? 'd-none' : 'not-instructable'#' data-content='{Localizer["Case had expired. Please call CPI."].Value}'><i class='text-danger fas fa-ban'></i></a>" +
+                    $"<a tabindex='0' class='action float-right pl-1 #:IsInstructable && IsInGracePeriod ? 'grace-period' : 'd-none'#' data-content='{Localizer["Case is about to expire. Immediate action is required."].Value}'><i class='text-danger fas fa-exclamation'></i></a>");
+        columns.Bound(m => m.ClientInstructionDate).Format("{0:dd-MMM-yyyy}").MinScreenWidth(576);
+        columns.Bound(m => m.CPITaxSchedule).MinScreenWidth(1200);
+        columns.Bound(m => m.ClientPaymentDate)
+                    .ClientTemplate("<span class='client-payment-date'>#=ClientPaymentDate == null ? '' : kendo.toString(ClientPaymentDate, 'dd-MMM-yyyy')#</span><i class='pl-2 action edit-client-payment-date #=ClientPaymentDate == null ? 'text-danger' : ''# far fa-calendar-exclamation #= IsClientPaymentNeeded ? '' : 'd-none'#'></i>")
+                    //.ClientTemplate("<span class='client-payment-date'>#=ClientPaymentDate == null ? '' : kendo.toString(ClientPaymentDate, 'dd-MMM-yyyy')#</span><i class='action edit-client-payment-date float-right #=ClientPaymentDate == null ? 'text-danger' : ''# far fa-calendar-exclamation #= ClientInstructionType == 'Y' && PayBeforeSending ? '' : 'd-none'#'></i>")
+                    //.ClientHeaderTemplate("<span><a class='k-link jayd' href='#'>Payment Date</a></span><i class='edit-client-payment-date float-right far fa-calendar-exclamation' data-bulk-edit='true'></i>")
+                    .Visible(showClientPaymentDate)
+                    .HtmlAttributes(new { @class = "text-nowrap d-flex justify-content-between" });
+        //columns.Template($"" +
+        //    $"<a tabindex='0' class='action #:IsInstructable ? 'd-none' : 'not-instructable'#' data-content='{Localizer["Case had expired. Please call CPI."].Value}'><i class='text-danger fas fa-ban'></i></a>" +
+        //    $"<a tabindex='0' class='action #:IsInstructable && IsInGracePeriod ? 'grace-period' : 'd-none'#' data-content='{Localizer["Case is about to expire. Immediate action is required."].Value}'><i class='text-danger fas fa-exclamation'></i></a>");
+    })
+    //.ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+    //HIDE TOOLBAR BUT KEEP SPACING
+    //.ToolBar(tools => tools.ClientTemplate("<nav class='nav nav-right'><a class='k-button' style='visibility: hidden;'>&nbsp;</a></nav>"))
+    .ToolBar(tools => tools.ClientTemplate($"<nav class='nav nav-left sidebar-link'>{sendToCPiLink}{editPaymentDateLink}{viewLogLink}{Model.ExportToExcelButton(Localizer["Export to Excel"])}{printLink}</nav>"))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("InstructionsToCPiList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "AnnuitiesDue")))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+        .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+        .Read(read => read.Action("PageRead", "InstructionsToCPi")
+            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters"))
+        .Sort(sort => sort.Add(d => d.AnnuityDueDate))
+      )
+    .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+    .HtmlAttributes(new { @class = "kendo-Grid annuities" }))
+</form>
+<script>
+    $(function () {
+        @(ViewBag.ActivePage).searchResultsInit("@User.GetLocale()");
+    });
+
+    $(document).ready(function () {
+        $("#@($"{Model.PageId}-Grid")").data("kendoGrid").bind("excelExport", function (e) {
+            var rows = e.workbook.sheets[0].rows;
+            var newRows = []
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+
+                if (row.type !== "footer") {
+                    newRows.push(row)
+                }
+            }
+            e.workbook.sheets[0].rows = newRows
+        });
+    });
+</script>

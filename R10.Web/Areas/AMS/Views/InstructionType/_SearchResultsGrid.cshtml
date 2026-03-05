@@ -1,0 +1,45 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+    var fullModify = (await AuthorizationService.AuthorizeAsync(User, AMSAuthorizationPolicy.AuxiliaryModify)).Succeeded;
+}
+
+<form method="post"
+      data-save-setting-url="@(fullModify ? Url.Action("SaveSetting") : "")">
+    @(Html.Kendo().Grid<AMSInstrxType>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.ClientDescription);
+                    columns.Bound(m => m.Description);
+                    columns.Bound(m => m.InUse)
+                            .ClientTemplate(fullModify ? $"<i style='cursor: pointer;' data-setting='{InstructionTypeSetting.InUse}' class=\'instruction-type-setting fal fa#= InUse ? '-check' : ''#-square\'>" : "<i class='#: InUse ? 'fal fa-check' : ''#' />")
+                            .HtmlAttributes(new { @class = "text-center" })
+                            .HeaderHtmlAttributes(new { @class = "text-center" });
+                    columns.Bound(m => m.HideToClient)
+                            .ClientTemplate(fullModify ? $"<i style='cursor: pointer;' data-setting='{InstructionTypeSetting.HideToClient}' class=\'instruction-type-setting fal fa#= HideToClient ? '-check' : ''#-square\'>" : "<i class='#: HideToClient ? 'fal fa-check' : ''#' />")
+                            .HtmlAttributes(new { @class = "text-center" })
+                            .HeaderHtmlAttributes(new { @class = "text-center" });
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("InstructionTypeList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "EmailTemplate")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "InstructionType")
+                .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.ClientDescription))
+                )
+                .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</form>

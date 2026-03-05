@@ -1,0 +1,227 @@
+﻿@model IEnumerable<CaseListViewModel>
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject R10.Core.Interfaces.DMS.IDMSInventorService _dmsInventorService
+@inject IAuthorizationService AuthorizationService
+@{
+    WidgetViewModel widget = (WidgetViewModel)(ViewData["WidgetViewModel"] ?? new WidgetViewModel());
+
+    var userWidgetId = widget.Id.ToString() + "-dms-caseList";
+    var userSettings = widget.UserSettings;
+    var widgetSettings = widget.WidgetSettings;
+
+    var template = string.IsNullOrEmpty(widget.Template) ? $"<div class='name d-flex  justify-content-between'><span><a href='./#:System#/#:IdType#/detail/#:Id#'>#:kendo.htmlEncode(CaseNumber)# </a></span></div><div class='title small ellipsis'>#= Title == null ? '&nbsp;' : kendo.htmlEncode(Title)#</div><div class='title small ellipsis'>{Localizer["Due Date"]}: #= DueDate == null ? '' : kendo.format('{{0:dd-MMM-yyyy}}', DueDate)#</div>" : widget.Template;
+    template = template.Replace("./#:System#/", $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/#:System#/");
+
+    bool showAllowPaging = userSettings.Property("ShowAllowPaging") != null ? (userSettings["ShowAllowPaging"] ?? false).Value<bool>() : false;
+    bool showRecommendationSwitch = widgetSettings.Property("ShowRecommendationSwitch") != null ? (widgetSettings["ShowRecommendationSwitch"] ?? false).Value<bool>() : false;
+    bool showInventor = widgetSettings.Property("ShowInventor") != null ? (widgetSettings["ShowInventor"] ?? false).Value<bool>() : false;
+
+    var widgetTitle = widget.Title;
+    bool isUserReviewer = (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.Reviewer)).Succeeded;
+    if (User.GetUserType() == CPiUserType.Inventor && !isUserReviewer) 
+    {
+        showInventor = false;
+    }
+    else
+    {
+        if (!widget.CanEditTitle) widgetTitle = widgetTitle.Replace("Your", "");
+    }
+
+    bool showSettings = (showAllowPaging || showRecommendationSwitch || showInventor);
+
+    bool allowPaging = !showAllowPaging || userSettings.Property("AllowPaging") == null ? true : (userSettings["AllowPaging"] ?? false).Value<bool>();
+    int pageSize = allowPaging ? userSettings.Property("PageSize") != null ? (userSettings["PageSize"] ?? 0).Value<int>() : 6 : 0;
+
+    int recommendationSwitch = userSettings.Property("RecommendationSwitch") != null ? userSettings["RecommendationSwitch"].Value<int>() : 1;
+
+    var settings = await Settings.GetSetting();
+    var colorScheme = settings.ColorScheme ?? "";
+    var patColor = colorScheme.Split("|")[0];
+    var tmkColor = colorScheme.Split("|")[1];
+    var gnmColor = colorScheme.Split("|")[2];
+        
+    List<PatInventorListViewModel> inventors = new List<PatInventorListViewModel>();
+    if (userSettings.Property("Inventors") != null)
+    {
+        try
+        {
+            int[] inventorFilter = ((JArray)userSettings.Property("Inventors").Value).Select(a => (int)a).ToArray();
+
+            if (inventorFilter.Count() > 0)
+            {
+                inventors = await _dmsInventorService.QueryableListWithEntityFilter
+                                .Where(c => inventorFilter.Contains(c.PatInventor.InventorID))
+                                .Select(c => new PatInventorListViewModel
+                                        {
+                                            InventorID = c.PatInventor.InventorID,
+                                            Inventor = c.PatInventor.Inventor
+                                        })
+                                .Distinct()
+                                .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+        }
+    }
+}
+
+<script>
+
+    $(document).ready(function () {
+        var refresh = false;
+        var inventorList = [@String.Join(",", inventors.Select(a => a.InventorID).ToList())];
+
+        var widgetTitle = $("#@widget.Id .widget-header .widget-title");
+            if ('@widget.CanEditTitle'.toLowerCase() === 'false') {                
+                widgetTitle.text(`@Html.Raw(Localizer[widgetTitle])`);
+            }
+
+        $(document).off("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close");
+        $(document).on("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close", function (e) {
+            if (refresh) {
+                $("#@widget.Id .refresh").click();
+            }
+        });
+
+        $(document).off("click", "#@userWidgetId-recommendation-switch");
+        $(document).on("click", "#@userWidgetId-recommendation-switch", function (e) {
+            saveSetting(@widget.Id, `{ RecommendationSwitch: ${$(this).is(':checked') ? -1 : 1} }`, function () { refresh = true; });
+        });
+
+        $(document).off("click", "#inventorFilter_@userWidgetId .delete-inventor");
+        $(document).off("change", "#Inventor_@userWidgetId");
+        $(document).on("click", "#inventorFilter_@userWidgetId .delete-inventor", function (e) {
+            var item = $.inArray($(this).data("id"), inventorList);
+
+            if (item !== -1) {
+                inventorList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Inventors: [${inventorList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#Inventor_@userWidgetId", function (e) {
+            var inventor = $(this).data("kendoComboBox");
+
+            if (inventor.selectedIndex >= 0) {
+                var dataItem = inventor.dataItem(inventor.selectedIndex);
+
+                var inventorId = dataItem.InventorID;
+                var inventorCode = dataItem.Inventor;
+
+                if ($.inArray(inventorId, inventorList) == -1) {
+                    inventorList.push(inventorId);
+                    $("#inventorFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="inventor-code">${inventorCode}</span></div><div class="delete-filter delete-inventor" data-id="${inventorId}" title="Remove ${inventorCode}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Inventors: [${inventorList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            inventor.value("");
+        });
+    });
+</script>
+
+@if (showSettings)
+{
+    <div class="widget-settings" style="max-height: 425px;">
+        <div class="settings-body">
+            @if (showRecommendationSwitch)
+            {
+                <ul class="list-group">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@Localizer["Include Disclosures with Recommendation"]</span>
+                        <span>
+                            <label class="toggle-switch">
+                                <input id="@userWidgetId-recommendation-switch" type="checkbox" checked="@(recommendationSwitch == -1)">
+                                <span class="slider round"></span>
+                            </label>
+                        </span>
+                    </li>
+                </ul>
+            }
+            @if (showInventor)
+            {
+                <ul id="inventorFilter_@userWidgetId" class="list-group">
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@Localizer["Inventor"]</span>
+                        <span>@await Component.InvokeAsync("ComboBox", new { name = "Inventor", textProperty = "Inventor", valueProperty = "InventorID", controller = "DMSInventor", action = "GetFilteredInventorList", area = "DMS", listWidth = 400, screen = userWidgetId })</span>
+                    </li>
+                    @foreach (PatInventorListViewModel inventor in inventors)
+                    {
+                        <li class="list-group-item d-flex justify-content-between">
+                            <div>
+                                <span class="inventor-code">@inventor.Inventor</span>
+                            </div>
+                            <div class="delete-filter delete-inventor" data-id="@inventor.InventorID" title="Remove @inventor.Inventor"><i class="fal fa-trash-alt"></i></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        <div class="settings-footer mt-4">
+            <button type="button" class="settings-close btn btn-primary float-right"><i class="fa fa-times pr-2"></i>Close</button>
+        </div>
+    </div>
+}
+
+@(Html.Kendo().Grid(Model)
+    .Name(userWidgetId)
+    .HtmlAttributes(new { @class = "widget-grid" })
+    .Columns(columns =>
+    {
+        columns
+            .Bound(u => u.CaseNumber)
+            .ClientTemplate(template)
+                .Title("")
+                .HeaderHtmlAttributes(new { @class = "d-none" });
+    })
+    .Pageable(pageable => pageable
+        .ButtonCount(4)
+        .Enabled(pageSize > 0).Responsive(false))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .PageSize(pageSize)
+        .ServerOperation(false)
+        )
+)
+
+@if (Model?.Count() <= pageSize)
+{
+    <style>
+    #@userWidgetId .k-pager-info {
+        float: left;
+        padding: 0;
+    }
+    #@userWidgetId .k-pager-nav {
+        display: none;
+    }
+    #@userWidgetId .k-pager-numbers {
+        display: none;
+    }
+    </style>
+}
+
+<style>
+    .badge.within30 {
+        background: @tmkColor;
+        color: #fff;
+    }
+    .badge.within60 {
+        background: @patColor;
+        color: #fff;
+    }
+    .badge.beyond60 {
+        background: @gnmColor;
+        color: #fff;
+    }
+</style>
+
+<script>
+    $("#@widget.Id.ToString()").addClass("fixed-width");
+</script>

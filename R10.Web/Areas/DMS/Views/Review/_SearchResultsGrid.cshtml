@@ -1,0 +1,501 @@
+﻿@model DMSReviewPageViewModel
+@using Newtonsoft.Json
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    var detailsUrl = Url.Action("DetailLink", "Disclosure", new { id = "#: DMSId#", area = "DMS" });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+
+    var showRating = settings.IsRatingOn;
+    var canRateDisclosure = (Model.IsReviewer || Model.IsFullModify) && showRating;
+    var canChangeRemarks = Model.IsReviewer || Model.IsFullModify; //DMS has no remarks-only role. Inventors can no longer edit remarks  when disclosure is for review.
+    var canChangeRecommendation = Model.IsReviewer || Model.IsFullModify;
+
+    var gridId = $"{Model.PageId}-Grid";
+
+    var isReviewer = Model.IsReviewer;
+    var fullModify = Model.IsFullModify;
+
+    var toolbarTemplate = Model.ToolbarTemplate(null, null, Localizer["Export to Excel"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-server");
+    var exportToExcelUrl = Url.Action("ExportToExcel", "Review", new { area = "DMS" });
+}
+<div id="disclosureReviewParameters"
+     data-auto-email-url="@Url.Action("SendAutoEmail", "Review", new { area = "DMS" })">
+</div>
+<div class="k-grid">
+    <div class="k-header k-grid-toolbarcpiButtonsDetail">
+        <nav class="nav nav-left sidebar-link ">
+            @if (ViewBag.IsSidebarPageLayout == true) {                    
+                @Html.Raw(Model.ClearFiltersButton(Localizer["Clear Filters"]))
+            }
+            <a class="k-button k-grid-excel-server" href="#" role="button"><i class="fal fa-file-excel pr-2"></i><span>@Localizer["Export to Excel"]</span></a>
+            <a class="k-button print-grid-record" href="#" role="button"><i class="fal fa-print pr-2"></i><span>@Localizer["Print"]</span></a>
+        </nav>
+        <form id="qdExportToExcel" action="@Url.Action("ExportToExcel", "Review", new { area = "DMS" })" method="post">
+            <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+        </form>
+    </div>
+</div>
+<form method="post"
+      data-check-workflow="@Url.Action("CheckWorkflow","Review", new { area = "DMS" })"
+      data-save-rating-url="@(canRateDisclosure ? Url.Action("SaveRating", "Review", new { area = "DMS" }) : "")"
+      data-save-remarks-url="@(canChangeRemarks ? Url.Action("SaveRemarks", "Review", new { area = "DMS" }) : "")"
+      data-save-recommendation-url="@(canChangeRecommendation ? Url.Action("SaveRecommendation", "Review", new { area = "DMS" }) : "")"
+      data-edit-recommendation-url="@(canChangeRecommendation ? Url.Action("EditRecommendation", "Review", new { area = "DMS" }) : "")"
+      data-get-status-history-url="@(canChangeRecommendation ? Url.Action("GetStatusHistory", "Review", new { area = "DMS" }) : "")"
+      data-get-recommendation-history-url="@(canChangeRecommendation ? Url.Action("GetRecommendationHistory", "Review", new { area = "DMS" }) : "")"
+      data-get-valuation-url="@(canChangeRecommendation ? Url.Action("GetValuation", "Review", new { area = "DMS" }): "")"
+      data-label-rating-remarks="@Localizer["Rating Remarks"]"
+      data-label-remarks="@Localizer["Remarks"]"
+      data-label-view-status-history="@Localizer["View status history"]"
+      data-label-view-recommendation-history="@Localizer["View recommendation history"]"
+      data-label-add-remarks="@Localizer["Add remarks"]"
+      data-label-edit-remarks="@Localizer["Edit remarks"]"
+      data-label-update-rating="@Localizer["Update rating"]"
+      data-label-update-recommendation="@Localizer["Update recommendation"]"
+      data-label-update-valuation="@Localizer["Update Valuation"]">
+    @(Html.Kendo().Grid<DMSReviewSearchResultViewModel>
+        ()
+        .Name(gridId)
+        .Columns(columns =>
+        {
+            columns.Bound(d => d.DisclosureNumber)
+                        .Title(Localizer[disclosureNumberLabel])
+                        .ClientTemplate(detailsLinkTemplate)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });
+            columns.Bound(d => d.DisclosureStatus)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-xl-table-cell" }).HtmlAttributes(new { @class = "d-none d-xl-table-cell" });
+            columns.Bound(d => d.SubmittedDate).Format("{0:dd-MMM-yyyy}")
+            //USE BOOTSTRAP RESPONSIVE DISPLAY CLASSES
+            //KENDO MINSCREENWIDTH IS UNPREDICTABLE
+                        .HeaderHtmlAttributes(new { @class = "d-none d-xl-table-cell" }).HtmlAttributes(new { @class = "d-none d-xl-table-cell" });
+            //.MinScreenWidth(1200);
+            columns.Bound(d => d.ClientCode)
+                        .Title(Localizer[clientLabel])
+                        .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" }).HtmlAttributes(new { @class = "d-none d-lg-table-cell" });
+            //.MinScreenWidth(992);
+            columns.Bound(d => d.Inventors).Sortable(false)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" }).HtmlAttributes(new { @class = "d-none d-lg-table-cell" });
+            //.MinScreenWidth(992);
+            columns.Bound(d => d.DisclosureTitle)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });
+            //.MinScreenWidth(768);
+
+            if(showRating) {
+                columns.Bound(d => d.Review.RatingValue)
+                        //TODO: SORT OPTION DROPDOWN
+                        //.ClientHeaderTemplate($"<span class='d-none d-md-block'>{Localizer["Rating"]}</span>" +
+                        ////$"<span class='d-block d-md-none'><label>{Localizer["Sort"]}</label></span>" +
+                        //$"")
+                        .ClientTemplate("<div class='d-md-none mb-3 review-mobile-details'>" +
+                        $"<div class='diclosure-number'>{detailsLinkTemplate}</div>" +
+                        $"<div class='client'><span class='mr-2'>#=kendo.htmlEncode(ClientCode)#</span><span>#=kendo.htmlEncode(ClientName)#</span></div>" +
+                        $"<div class='inventors mb-2'>#=kendo.htmlEncode(Inventors)#</div>" +
+                        $"<div class='title'>#=kendo.htmlEncode(DisclosureTitle)#</div>" +
+                        "</div>" +
+                        "<div class='mb-3 mb-md-0'>" +
+                        "<input type='text' class='star-rating' value='#=Review == null ? 0 : Review.RatingValue#' title=''>" +
+                        "</div>")
+                        //.HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" })
+                        //.Width(175)
+                        ;
+
+                columns.Bound(d => d.AverageRating)
+                .ClientTemplate("<span class='tickler-patent-score badge' title='Average Rating'>#=AverageRating == null ? 0 : kendo.toString(AverageRating, 'n1')#</span>")
+                        ;
+            }
+            
+            columns.Bound(d => d.Recommendation)
+                        .HtmlAttributes(canChangeRecommendation ? new { @class = "grid-recommendation editable-cell d-none d-sm-table-cell" } : null)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-sm-table-cell" });
+            //.HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+            //.MinScreenWidth(576);
+            columns.Bound("")
+                        .ClientTemplate("<i class='grid-actions grid-remarks far fa-comment-alt-lines' style='#:Remarks ? '' : 'display:none;'#'></i><i class='grid-actions grid-menu far fa-ellipsis-h-alt'></i>")
+                        //.HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" })
+                        //.Width(50)
+                        .HtmlAttributes(new { @class = "text-right" });
+        })      
+        //HIDE TOOLBAR BUT KEEP SPACING
+        //.ToolBar(tools => tools.ClientTemplate("<nav class='nav nav-right'><a class='k-button' style='visibility: hidden;'>&nbsp;</a></nav>"))
+        //.ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+        .AutoBind(false)
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+        .Sortable(s => s.AllowUnsort(false))
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+            .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PageRead", "Review", new { area = "DMS" })
+            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters"))
+            .Sort(sort => sort.Add(d => d.DisclosureNumber))
+        )
+        .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+        .HtmlAttributes(new { @class = "kendo-Grid", data_export_excel_url = @exportToExcelUrl })
+        .ClientDetailTemplateId("valuationGridTemplate")
+    )
+    @(Html.Kendo().ContextMenu()
+                    .Name($"{gridId}-Menu")
+                    .Target($"#{gridId}")
+                    .Filter(".grid-menu")
+                    .ShowOn("click")
+                    .Events(e => e.Open($"{ViewBag.ActivePage}.contextMenuOnOpen").Select($"{ViewBag.ActivePage}.contextMenuOnSelect"))
+                    .Items(items =>
+                    {
+                        items.Add().Text("");
+                    })
+                    .HtmlAttributes(new { @class = "context-menu" })
+    )    
+</form>
+
+<script id="valuationGridTemplate" type="text/x-kendo-template">
+    <nav class="nav nav-left" id="spreadsheetButtons_#=DMSId#" style="display: none;">
+        <a id="valuationSpreadSheetSave_#=DMSId#" class="nav-link save-changes" href="\\\\#" data-dmsId="#=DMSId#" onClick="onSheetSaveClick(#=DMSId#);return false;" title="Save" role="button"><i class="fal fa-save pr-2"></i><span>Save</span></a>
+        <a id="valuationSpreadSheetCancel_#=DMSId#" class="nav-link cancel-changes" href="\\\\#" onClick="onSheetCancelClick(#=DMSId#);return false;" title="Cancel" role="button"><i class="fal fa-undo pr-2"></i><span>Cancel</span></a>
+    </nav>
+            
+    @(Html.Kendo().Spreadsheet()
+    .Name("valuationSpreadsheet_#=DMSId#")
+    .HtmlAttributes(new { style = "width:100%" })
+    .Toolbar(false)
+    .Sheetsbar(false)
+    .Events(e => e
+        .DataBinding("onDataBinding")
+        .DataBound("onDataBound")
+    )    
+    .Sheets(sheets =>
+    {
+        sheets.Add()
+            .Name("valuationSheet_#=DMSId#")
+            .DataSource<DMSValuationSpreadSheetViewModel>(ds => ds
+                .Custom()
+                .Batch(true)
+                .Transport(t => t                    
+                    .Cache(false)
+                    .Read($"function(e) {{onRead(e, #=DMSId#)}}")          
+                    .Submit($"function(e) {{onSubmit(e, #=DMSId#)}}")
+                ) 
+                .Events(e => e.Change("onChange"))
+                .Schema(s => s
+                    .Model(m =>
+                    {
+                        m.Id(p => p.DMSValId);
+                    })
+                )
+            )
+            .Columns(columns =>
+            {
+                                                                                                                                                                                                                 @*# of columns here must matched with the view model; otherwise field data will be null*@
+                columns.Add().Width(250);
+                columns.Add().Width(150);
+                columns.Add().Width(200);
+                columns.Add().Width(100);
+                columns.Add().Width(250);
+                columns.Add().Width(145);
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+                columns.Add();
+            })
+            .Rows(rows =>            {                                                                                                                                                                                         @*First row - headers*@
+                rows.Add().Height(40).Cells(cells =>
+                {                    
+                    cells.Add().Value(Localizer["Reviewer Name"]).Bold(true).Enable(false);
+                    cells.Add().Value(Localizer["Category"]).Bold(true).Enable(false);
+                    cells.Add().Value(Localizer["Rating"]).Bold(true).Enable(false);
+                    cells.Add().Value(Localizer["Weight"]).Bold(true).Enable(false);
+                    cells.Add().Value(Localizer["Remarks"]).Bold(true).Enable(false);
+                    cells.Add().Value(Localizer["Rating Date"]).Bold(true).Enable(false);
+                });
+            });
+    })
+    .ToClientTemplate()
+)
+</script>
+
+<div class="cpiContainerPopup"></div>
+
+
+<style>
+    .review-mobile-details .client,
+    .review-mobile-details .inventors {
+        font-size: .75rem;
+        margin-bottom: -5px;
+    }
+</style>
+<script>
+    $(function () {
+        @(ViewBag.ActivePage).canRateDisclosure = @canRateDisclosure.ToString().ToLower();
+        @(ViewBag.ActivePage).ratings = @Html.Raw(JsonConvert.SerializeObject(Model.Ratings));        
+    });
+
+    var spreadSheetColSize = 0;
+
+    function onSheetSaveClick(e) { 
+        $("#spreadsheetButtons_" + e).hide();
+        getDataSource(e).sync();
+    }
+    
+    function onSheetCancelClick(e) {    
+        $("#spreadsheetButtons_" + e).hide();
+        getDataSource(e).cancelChanges();
+    }
+
+    function onSubmit(e, dmsID) {
+        //console.log('onSubmit:', e);
+        $.ajax({
+            cache: false,
+            type: 'POST',
+            url: '@Url.Action("ValuationSpreadSheetGrid_Submit", "Review", new { area = "DMS" })',
+            data: JSON.stringify(e.data.updated),            
+            dataType: "json",
+            contentType: "application/json; charset=utf-8",
+            success: function (result) {
+                //console.log('submitResult:',result);                         
+                e.success(result, "update");
+                e.success(e.data.Created, "create");
+                e.success(e.data.Destroyed, "destroy");                    
+            },
+            error: function (xhr, httpStatusMessage, customErrorMessage) {
+                alert(customErrorMessage);
+            }
+        });
+    }
+
+    function onRead(options, dmsID) {  
+        $.ajax({
+            url: '@Url.Action("ValuationSpreadSheetGrid_Read", "Review", new { area = "DMS" })',
+            data: { dmsId: dmsID},
+            dataType: "json",
+            success: function (result) {
+                //console.log(result);
+                if (result.Data.length > 0) {                    
+                    spreadSheetColSize = Object.keys(result.Data[0]).length;
+                }
+                options.success(result.Data);   
+            },
+            error: function (result) {
+                options.error(result);
+            }
+        });
+    }
+
+    function onChange(e) {         
+        if (e.action == 'itemchange' && e.items[0].DMSValId) {
+
+            $("#spreadsheetButtons_" + e.items[0].DMSId).show();
+
+            //console.log("Data has been changed");
+            //console.log(e);
+            //console.log('DirtyFields: ', e.items[0].dirtyFields);
+            //console.log('DirtyFields Length: ', Object.keys(e.items[0].dirtyFields).length);
+
+            //Spreadsheet
+            var spreadSheet = $("#valuationSpreadsheet_" + e.items[0].DMSId).data("kendoSpreadsheet");
+            var sheet = spreadSheet.activeSheet();
+            var dataItem = sheet.dataSource.data();
+
+            //Get row index on spreadsheet
+            //Datasource is in the same order as in the spreadsheet, so using for loop to find row index
+            //First row on spreadsheet is header, so add 1 to rowIndex
+            var rowIndex = 0;
+            for (var i = 0; i < dataItem.length; i++) {
+                rowIndex = i;
+                if (dataItem[i].uid == e.items[0].uid) { break; }
+            }            
+            var rowData = dataItem[rowIndex];
+            //console.log('RowData: ', rowData);
+            //Handle Rating column change
+            if (e.field == 'Rating') {       
+                
+                //RateId column index on spreadsheet - must match with the order on view model
+                var rateIdColIndx = 13;
+                var weightColIndx = 3;
+
+                var rating = rowData.RatingOpts.filter(d => d.Rating == rowData.Rating); 
+                //console.log('Rating: ', rating);
+                if (rating.length > 0) {
+                    //Update RateId field
+                    sheet.range(rowIndex + 1, rateIdColIndx).value(rating[0].RateId);
+                    //Update Weight if available
+                    if (rating[0].WeightMin) {
+                        sheet.range(rowIndex + 1, weightColIndx).value(rating[0].WeightMin);
+                    }                    
+                }
+            }                      
+        }
+    }
+
+    function getDataSource(dmsId) {
+        return $("#valuationSpreadsheet_" + dmsId).data("kendoSpreadsheet").activeSheet().dataSource;
+    }
+
+    function onDataBinding(e) {
+        //console.log('Data is about to be bound to sheet "' + e.sheet.name() + '".');
+        //console.log(e);
+    }
+
+    const range = (start, stop, step) => Array.from({ length: (stop - start) / step + 1}, (_, i) => start + (i * step));
+
+    function onDataBound(e) {
+        //console.log('Data has been bound to sheet "' + e.sheet.name() + '".');   
+
+        //Weird row get added after update, so adding an empty row at the end and hide it;
+        var rowSize = e.sheet.dataSource.data().filter(d => d.DMSValId > 0).length + 2;     
+        if (rowSize > 2) {             
+            //Resize sheet size             
+            e.sheet.resize(rowSize,spreadSheetColSize);
+
+            //Set headers
+            e.sheet.range(0, 0).value('@Localizer["Reviewer Name"]');
+            e.sheet.range(0, 1).value('@Localizer["Category"]');
+            e.sheet.range(0, 2).value('@Localizer["Rating"]');
+            e.sheet.range(0, 3).value('@Localizer["Weight"]');
+            e.sheet.range(0, 4).value('@Localizer["Remarks"]');
+            e.sheet.range(0, 5).value('@Localizer["Rating Date"]');
+
+            //Hide column
+            e.sheet.hideColumn(6);
+            e.sheet.hideColumn(7);
+            e.sheet.hideColumn(8);
+            e.sheet.hideColumn(9);
+            e.sheet.hideColumn(10);
+            e.sheet.hideColumn(11);
+            e.sheet.hideColumn(12);
+            e.sheet.hideColumn(13);
+            e.sheet.hideColumn(14);
+            e.sheet.hideColumn(15);
+            e.sheet.hideColumn(16);
+            e.sheet.hideColumn(17);
+
+            //hide row
+            e.sheet.hideRow(rowSize-1);
+
+            //Disable columns    
+            //var colARange = "A1:A" + (rowSize).toString();
+            //var rangeA = e.sheet.range(colARange);
+            //rangeA.enable(false).color("black");
+
+            //var colBRange = "B1:B" + (rowSize).toString();        
+            //var rangeB = e.sheet.range(colBRange);
+            //rangeB.enable(false).color("black");          
+
+            //var colFRange = "F1:F" + (rowSize).toString();        
+            //var rangeF = e.sheet.range(colFRange);
+            //rangeF.enable(false).color("black"); 
+
+            //Disable all
+            var colRange = "A1:F" + (rowSize).toString();
+            var sheetRange = e.sheet.range(colRange);
+            sheetRange.enable(false).color("black").textAlign("left");
+
+            //Enable remarks column
+            if ('@isReviewer' === 'True') {
+                var colERange = "E2:E" + (rowSize).toString();
+                var rangeE = e.sheet.range(colERange);
+                rangeE.enable(true).color("black").background("#e5eef4");
+
+                //Hide Reviewer Name column
+                e.sheet.hideColumn(0);
+            }
+
+            //Set format for date column
+            e.sheet.range("F1:F" + (rowSize).toString()).format("dd-mmm-yyyy");
+
+            //SET VALIDATION for each cell (custom editor)
+            //Order in view model is important for below to work properly
+            //rowSize minus 1 to remove empty row at the end
+            //First row is header
+            const ratingColIndx = 2;
+            const WeightColIndx = 3;
+            const remarksColIndx = 4;
+
+            const dataItem = e.sheet.dataSource.data();
+            
+            //Set validation for each cell - loop by row
+            for (var i = 1; i < rowSize-1; i++) {  
+                var ratingCell = e.sheet.range(i, ratingColIndx);
+                var weightCell = e.sheet.range(i, WeightColIndx);
+                var remarksCell = e.sheet.range(i, remarksColIndx);
+                        
+                //DataItem is zero based index
+                var rowData = dataItem[i - 1];
+                //console.log('RowData:', rowData);
+                var ratingOpts = rowData.RatingOpts;
+                var ratingSystem = rowData.RatingSystem;
+
+                if (rowData.CanEdit == false || rowData.CategoryInUse == false) {
+                    continue;
+                }
+                
+                remarksCell.enable(true).background("#e5eef4").color("black");
+                
+                if (ratingSystem == "Numeric Range") {
+                    //Set validation/custom selection for Weight - START    
+                    weightCell.enable(true).background("#e5eef4").color("black");
+                    ratingCell.enable(false);
+
+                    var weightRange = ratingOpts.filter(d => d.RateId == rowData.RateId)[0];  
+                    var weightOpts = [];                    
+                    weightOpts = range(weightRange.WeightMin.charCodeAt(0), weightRange.WeightMax.charCodeAt(0), 1).map(x => String.fromCharCode(x));
+                    //weightOpts = weightOpts.map(String);
+                    //console.log('weightOpts before:', weightOpts);
+                    weightOpts = weightOpts.join(',');                    
+                    //console.log('weightOpts after:', weightOpts);
+                    
+                    weightCell.validation({
+                        dataType: 'list',
+                        from: `"${weightOpts}"`,
+                        allowNulls: true,
+                        type: 'reject',
+                        titleTemplate: '@Localizer["Invalid value"]',
+                        messageTemplate: '@Localizer["Please select from the list"]',
+                        showButton: true
+                    })                    
+                    //Weight validation - END                     
+
+                    //Weird issue with spreadsheet check datatype against list from custom editor
+                    if ($.isNumeric(weightCell.value())) {
+                        weightCell.value(parseInt(weightCell.value()));
+                    }
+                }                
+                else {
+                     //Set validation/custom selection for Rating - START
+                    weightCell.enable(false);
+                    ratingCell.enable(true).background("#e5eef4").color("black");
+                   
+                    var rateOpts = [];
+                    $.each(ratingOpts, function(key, val) {                
+                        rateOpts.push(val.Rating);
+                    })
+                    rateOpts = rateOpts.join(',');
+                    ratingCell.validation({
+                        dataType: 'list',
+                        from: `"${rateOpts}"`,
+                        allowNulls: true,
+                        type: 'reject',
+                        titleTemplate: '@Localizer["Invalid value"]',
+                        messageTemplate: '@Localizer["Please select from the list"]',
+                        showButton: true
+                    })
+                    //Rating validation - END
+                }                
+            }
+        }
+
+        //console.log(e); 
+    }
+</script>

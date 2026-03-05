@@ -1,0 +1,255 @@
+﻿@model TmkCECountryCostChild
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@{
+    var isCPIAdmin = User.IsSuper();
+}
+<div class="modal-body costChildGuideEditor">
+    @Html.HiddenFor(model => model.CCId)
+    @Html.HiddenFor(model => model.CDefaultValue)
+    <div class="form-group">
+        <div class="form-row">
+            <div class="col-md-12">
+                <div class="form-row float-label">
+                    <label for="CDescription">@Localizer["Cost Description"]</label>
+                    @Html.EditorFor(model => model.CDescription, "TextArea")
+                    @Html.ValidationMessageFor(model => model.CDescription)
+                </div>
+            </div>            
+        </div> 
+        <div class="form-row">
+            <div class="col-md-3">
+                <div class="form-row float-label">
+                    <label for="CDataType">@Localizer["Data Type"]</label>                    
+                    @(Html.Kendo().DropDownList()
+                        .Name("CDataType")
+                        .DataTextField("Text")
+                        .DataValueField("Value")                        
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetDataTypeList","CECountrySetup", new { dataSource = "costchild"}).Data("tmkCECountrySetupPage.costChildDataTypeData");
+                            });
+                        })
+                        .Events(events => {
+                            events.Change("tmkCECountrySetupPage.costChildDataTypeChange");
+                            events.DataBound("function(e) {if(this.selectedIndex < 0){this.select(0); this.trigger('change');};}");
+                        })
+                    )                    
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="form-row float-label">
+                    <label for="CDataType">@Localizer["Currency Type"]</label>
+                    @(Html.Kendo().MultiColumnComboBox()
+                        .Name("CurrencyTypeChild")
+                        .DataTextField("CurrencyType")
+                        .DataValueField("CurrencyType")
+                        .Filter(FilterType.StartsWith)
+                        .AutoBind(false)
+                        .Height(400)
+                        .Delay(1000)
+                        .DropDownWidth("500px")
+                        .Columns(columns =>
+                        {
+                            columns.Add().Field("CurrencyType").Title(Localizer["Currency Type"]).HeaderTemplate($"<span class='combobox-mc-header'>{Localizer["Currency Type"]}</span>");
+                            columns.Add().Field("Description").Title(Localizer["Description"]).HeaderTemplate($"<span class='combobox-mc-header'>{Localizer["Description"]}</span>");
+                        })
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetCurrencyTypeList", "CurrencyType", new { area = "Shared", property = "CurrencyType" });
+                            });
+                        })
+                        .Events(e => e.Change("pageHelper.handleComboBoxInvalidEntry"))
+                        )
+                </div>
+            </div>
+        </div> 
+        <div class="form-row">
+            <div class="col-2" style="display: none;" id="guideChildDatePicker">
+                <div class="form-row float-label">
+                    <label for="DefaultValueDateChild">@Localizer["Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DefaultValueDateChild"))
+                </div>
+            </div>
+            <div class="col-5" style="display: none;" id="guideChildDateRangePicker">
+                <div class="form-row float-label">                    
+                    @(Html.Kendo().DateRangePicker()
+                      .Name("DefaultValueDateRangeChild") 
+                      .Format("dd-MMM-yyyy")                       
+                      .Messages(msg => msg.StartLabel(Localizer["From"]).EndLabel(Localizer["To"]))                        
+                      .HtmlAttributes(new { style = "width: 100%" })
+                    )                    
+                </div>
+            </div> 
+            <div class="col-1" style="display: none;" id="guideChildNumeric">                
+                <div class="form-row float-label">
+                    <label for="NumericOptChild">@Localizer["Opt"]</label>
+                    @(Html.Kendo().DropDownList()
+                        .Name("NumericOptChild")
+                        .DataTextField("Text")
+                        .DataValueField("Value")                            
+                        .BindTo(new List<SelectListItem>() {
+                            new SelectListItem { Text = "=", Value = "="},
+                            new SelectListItem { Text = ">", Value = ">"},
+                            new SelectListItem { Text = ">=", Value = ">="},
+                            new SelectListItem { Text = "<", Value = "<"},
+                            new SelectListItem { Text = "<=", Value = "<="}                                
+                        })
+                    )                        
+                </div>                    
+            </div>
+            <div class="col-2" style="display: none;" id="guideChildNumeric2">                
+                <div class="form-row float-label">
+                    <label for="DefaultValueNumericChild">@Localizer["Numeric"]</label>
+                    @(Html.Kendo().NumericTextBox<decimal>()
+                        .Name("DefaultValueNumericChild")
+                        .Decimals(0)
+                        .Format("0")
+                        .Min(0)
+                        )
+                </div>
+            </div>
+            <div class="col-1" style="display: none;" id="guideChildAltNumeric">               
+                <div class="form-row float-label">
+                    <label for="NumericAltOptChild">@Localizer["Opt"]</label>
+                    @(Html.Kendo().DropDownList()
+                        .Name("NumericAltOptChild")
+                        .DataTextField("Text")
+                        .DataValueField("Value")                            
+                        .BindTo(new List<SelectListItem>() {
+                            new SelectListItem { Text = "=", Value = "="},
+                            new SelectListItem { Text = ">", Value = ">"},
+                            new SelectListItem { Text = ">=", Value = ">="},
+                            new SelectListItem { Text = "<", Value = "<"},
+                            new SelectListItem { Text = "<=", Value = "<="}                                
+                        })
+                    )                        
+                </div>   
+            </div>
+            <div class="col-2" style="display: none;" id="guideChildAltNumeric2">
+                <div class="form-row float-label">
+                    <label for="AltValueNumericChild">@Localizer["Numeric"]</label>
+                    @(Html.Kendo().NumericTextBox<decimal>()
+                        .Name("AltValueNumericChild")                        
+                        .Decimals(0)
+                        .Format("0")
+                        .Min(0)                        
+                    )                       
+                </div>
+            </div>
+            <div class="col-2" style="display: none;" id="guideChildBoolean">
+                <div class="form-row float-label">
+                    <label for="DefaultValueBoolChild">@Localizer["Boolean"]</label>
+                    @(Html.Kendo().DropDownList()
+                        .Name("DefaultValueBoolChild")
+                        .DataTextField("Text")
+                        .DataValueField("Value")                        
+                        .BindTo(new List<SelectListItem>() {
+                            new SelectListItem { Text = "Yes", Value = "Yes"},
+                            new SelectListItem { Text = "No", Value = "No"}
+                        })
+                    )                    
+                </div>
+            </div>
+
+            <div class="col-2" id="guideChildDefaultCost">
+                <div class="form-row float-label">
+                    <label for="CCost">@Localizer["Default Cost"]</label>   
+                    @Html.EditorFor(model => model.CCost, "Double")            
+                    @Html.ValidationMessageFor(model => model.CCost)  
+                </div>
+            </div>
+            <div class="col-2" id="guideChildAltCost">
+                <div class="form-row float-label">
+                    <label for="CAltCost">@Localizer["Alternate Cost"]</label>   
+                    @Html.EditorFor(model => model.CAltCost, "Double")            
+                    @Html.ValidationMessageFor(model => model.CAltCost)  
+                </div>
+            </div>
+            <div class="col-2" id="guideChildMultCost">
+                <div class="form-row float-label">
+                    <label for="CMultCost">@Localizer["Multiplier Cost"]</label>
+                    @Html.EditorFor(model => model.CMultCost, "Double")
+                    @Html.ValidationMessageFor(model => model.CMultCost)
+                </div>
+            </div>            
+        </div>       
+        <div class="form-row">            
+            <div class="col-md-2 pt-4 pl-4">
+                <div class="form-row float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="CActiveSwitch" class="custom-control-input"/>
+                        <label asp-for="CActiveSwitch" class="custom-control-label"></label>                       
+                    </div>
+                </div>
+            </div>  
+            <div class="col-md-2 pt-4 pl-4">
+                <div class="form-row float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="CCPICost" class="custom-control-input" asp-is-readonly="!isCPIAdmin" />
+                        <label asp-for="CCPICost" class="custom-control-label"></label>
+                    </div>
+                </div>
+            </div>            
+        </div>
+    </div>  
+    <br /><br/>
+    <div class="record-stamp">        
+        <div class="form-row">
+            <div class="col-sm-6 col-lg-2">
+                <div class="form-group float-label active">
+                    <label for="CreatedBy">Created By</label>
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="CreatedBy" style="height:25px !important;"/>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="form-group float-label active">
+                    <label for="DateCreated">Date Created</label>                     
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="DateCreated" style="height:25px !important;"/> 
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <div class="form-group float-label active">
+                    <label for="UpdatedBy">Updated By</label>
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="UpdatedBy" style="height:25px !important;"/>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="form-group float-label active">
+                    <label for="LastUpdate">Last Update</label>
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="LastUpdate" style="height:25px !important;"/>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+    .k-edit-form-container {
+        width: 800px;
+        height: 500px;
+    }
+
+    .k-edit-form-container .modal-body {
+        padding-top: 0;
+        padding-bottom: 0;        
+    }
+
+    .k-edit-form-container .modal-body .form-row>[class*=col-] {
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+    .k-floating-label-container {
+        position: relative;
+        padding-top: 0px;
+    }
+    .k-floating-label-container>.k-label, .k-textbox-container>.k-label {
+        margin: 0;
+        left: 16px !important;
+        top: 23px !important;        
+        position: absolute;
+        z-index: 9;
+    }
+</style>

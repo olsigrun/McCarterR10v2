@@ -1,0 +1,64 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    var detailsUrl = Url.Action("Detail", "Disclosure", new { id = "#: DMSId#", fromSearch = true });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+
+}
+@(Html.Kendo().Grid<DisclosureSearchResultViewModel>
+    ()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(d => d.DisclosureNumber).Title(Localizer[disclosureNumberLabel]).ClientTemplate(detailsLinkTemplate);
+        columns.Bound(d => d.DisclosureStatus)
+            //.MinScreenWidth(576); //USE BOOTSTRAP BREAKPOINTS            
+            //USE BOOTSTRAP RESPONSIVE DISPLAY CLASSES
+            //KENDO MINSCREENWIDTH IS UNPREDICTABLE
+            .HeaderHtmlAttributes(new { @class = "d-none d-sm-table-cell" }).HtmlAttributes(new { @class = "d-none d-sm-table-cell" });
+        columns.Bound(d => d.DisclosureDate).Format("{0:dd-MMM-yyyy}")
+            //.MinScreenWidth(768); //USE BOOTSTRAP BREAKPOINTS            
+            .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });
+        columns.Bound(d => d.ClientCode).Title(Localizer[clientLabel])
+            //.MinScreenWidth(768); //USE BOOTSTRAP BREAKPOINTS            
+            .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });
+        columns.Bound(d => d.DisclosureTitle);
+        columns.Bound(d => d.Recommendation)
+            //.MinScreenWidth(1200); //USE BOOTSTRAP BREAKPOINTS            
+            .HeaderHtmlAttributes(new { @class = "d-none d-xl-table-cell" }).HtmlAttributes(new { @class = "d-none d-xl-table-cell" });
+        //EXCLUDE FOR FASTER SEARCHING
+        //columns.Bound(d => d.Inventors).Width(240).MinScreenWidth(1200);
+    })
+    .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("DisclosureList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Disclosure")))
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .Events(events => events.RequestEnd("disclosurePage.searchResultGridRequestEnd"))
+    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+    .Read(read => read.Action("PageRead", "Disclosure")
+    .Data("disclosurePage.gridMainSearchFilters"))
+    .Sort(sort => sort.Add(d => d.DisclosureNumber))
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+<script>
+    $(document).ready(function () {
+        const nodes = cpiBreadCrumbs.getNodes();        
+        if (nodes && nodes.length > 0) {
+            const detailNode = nodes.filter(d => { return d.name === "dmsDiclosureDetail" });
+            if (detailNode && detailNode[0] && detailNode[0].url) {
+                cpiBreadCrumbs.deleteNodeByUrl(detailNode[0].url);
+            } 
+        }
+    });
+</script>

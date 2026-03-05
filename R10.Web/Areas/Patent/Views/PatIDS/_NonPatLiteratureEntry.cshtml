@@ -1,0 +1,170 @@
+﻿@model PatIDSNonPatLiterature
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var displayLabels = typeof(PatIDSNonPatLiterature)
+        .GetProperties()
+        .Select(f => new { f.Name, DisplayAttribute = f.GetCustomAttribute<DisplayAttribute>() })
+        .Where(v => v.DisplayAttribute != null)
+        .Select(v => new { v.Name, Label = v.DisplayAttribute.Name })
+        .ToList();
+
+}
+<div class="modal fade" id="patIDSNonPatEntryDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="NonPatLiteratureSave"
+                  data-save-message="@Localizer["Record has been saved successfully."]">
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Add/Edit Non-Patent Literature"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+
+                        <input type="hidden" asp-for="AppId" />
+                        <input type="hidden" asp-for="NonPatLiteratureId" />
+                        <input type="hidden" asp-for="FileId" />
+                        <input type="hidden" asp-for="DocFilePath" />
+                        <input type="hidden" asp-for="CreatedBy" />
+                        <input type="hidden" asp-for="DateCreated" />
+                        @if (Model.NonPatLiteratureId > 0)
+                        {
+                            <input type="hidden" name="tStamp" value="@Convert.ToBase64String(Model.tStamp)" />
+                        }
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group float-label">
+                                    <label asp-for="NonPatLiteratureInfo"></label>
+                                    <textarea class="form-control" asp-for="NonPatLiteratureInfo" rows="4"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12" id="nonPatFileDropZone">
+                                <div class="form-group float-label">
+                                    <label asp-for="DocFilePath"></label>
+                                    <input type="file" id="docFile" name="DocFile" style="display: none">
+                                </div>
+                                <div class="dropZoneElement">
+                                    <span id="nonPatFile"></span>
+                                    <div class="textWrapper">
+                                        <p class="dropImageHereText">@Localizer["Click to choose or drop a single file here"]</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (Model.NonPatLiteratureId > 0)
+                        {
+                    <div class="row">
+                        <div class="col-md-9">
+                            <div class="form-group float-label">
+                                <label asp-for="CurrentDocFile"></label>
+                                <input readonly="readonly" class="form-control" asp-for="CurrentDocFile" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group float-label">
+                                <a class="nav-link" asp-area="" asp-action="DownloadImage" asp-controller="FileViewer" asp-route-system="Patent" asp-route-fileid="@Model.DocFilePath">
+                                   <i class="fal fa-download pr-2"></i>@Localizer["Download"]</a>
+                            </div>
+                        </div>
+                    </div>
+                        }
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="ReferenceSrc"></label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "ReferenceSrc", controller = "IDSReferenceSource", action = "GetIDSReferenceSourceList", defaultValue = Model.ReferenceSrc })
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                @(Html.Kendo().CheckBoxFor(m => m.ActiveSwitch).Label(displayLabels.Where(v => v.Name == "ActiveSwitch").Select(v => v.Label).FirstOrDefault()))
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedDateFiled"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedDateFiled") { Value = Model.RelatedDateFiled })
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="ReferenceDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ReferenceDate") { Value = Model.ReferenceDate })
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                @(Html.Kendo().CheckBoxFor(m => m.HasTranslation).Label(displayLabels.Where(v => v.Name == "HasTranslation").Select(v => v.Label).FirstOrDefault()))
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<style>
+    /* image drop zone */
+    .dropZoneElement {
+        position: relative;
+        display: inline-block;
+        width: 100%;
+        height: 70px;
+        text-align: center;
+        justify-content: center;
+    }
+
+    .textWrapper {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 100%;
+        font-size: 24px;
+        line-height: 1.2em;
+        font-family: Arial,Helvetica,sans-serif;
+        color: var(--text-body);
+    }
+
+    .dropImageHereText {
+        /*color: #c7c7c7;*/
+        color: var(--text-body);
+        text-transform: uppercase;
+        font-size: 12px;
+    }
+
+    .wrapper:after {
+        content: ".";
+        display: block;
+        height: 0;
+        clear: both;
+        visibility: hidden;
+    }
+
+    .file {
+        float: left;
+        margin: 20px 30px;
+        text-align: center;
+    }
+
+        .file img {
+            display: block;
+            margin-bottom: 10px;
+        }
+</style>
+
+
+
+
+

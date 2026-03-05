@@ -1,0 +1,43 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();    
+    
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+
+    var idParam = $"{{parentId: {Model.Id}}}";   
+    var detailsLinkTemplate = $"<a href='{Url.Action("Detail", "TmcClearance", new { area = "SearchRequest", id = "#: TmcId#", fromSearch = true })}' class='details-link'>#: CaseNumber#</a>";
+}
+
+@(Html.Kendo().Grid<RelatedSearchRequestViewModel>()
+          .Name("tmkRelatedSearchRequestsGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(r => r.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).Width(200);
+              columns.Bound(r => r.TrademarkTagline);
+              columns.Bound(r => r.Requestor).Width(450);
+              columns.Bound(r => r.DateRequested).Format("{0:dd-MMM-yyyy}").Width(100);
+              columns.Bound(r => r.ClearanceStatus).Width(450);
+          })
+          .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+          .Sortable(sort => sort.AllowUnsort(false))
+          .Pageable(page => page.Responsive(false))
+          .AutoBind(false)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .Batch(true)
+              .PageSize(settings.SubFormPageSize)
+              .ServerOperation(false)
+              .Model(model =>
+              {
+                  model.Id(r => r.TmcId);
+              })
+              .Read(create => create.Action("RelatedSearchRequestsRead", "TmkTrademark").Data(@idParam))
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+              })
+          )
+          .HtmlAttributes(new {@class = "kendo-Grid" })
+)

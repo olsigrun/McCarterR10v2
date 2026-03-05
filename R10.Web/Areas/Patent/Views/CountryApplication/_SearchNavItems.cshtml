@@ -1,0 +1,79 @@
+﻿@inject IStringLocalizer<CountryApplicationResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var isIDSOn = User.IsSystemEnabled(SystemType.IDS);
+    var isProductsOn = settings.IsProductsOn && (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessProducts)).Succeeded;
+    var isLicenseesOn = settings.IsLicenseesOn;
+    var isRTSOn = settings.IsRTSOn;
+    var isPatentScoreOn = settings.IsPatentScoreOn;
+    var customFieldsLabel = settings.CACustomFieldsTabLabel;
+
+    var isFullReadUser = (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.FullRead)).Succeeded;
+}
+<li class="nav-item">
+    <a class="nav-link active" id="applicationSearchMainTab" data-toggle="tab" href="#applicationSearchMainTabContent" role="tab" aria-controls="applicationSearchMainTabContent" title="@Localizer["Case Info"]">@Localizer["Case Info"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" id="applicationSearchEntitiesTab" data-toggle="tab" href="#applicationSearchEntitiesTabContent" role="tab" aria-controls="applicationSearchEntitiesTabContent" aria-selected="true">@Localizer["Entities"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" id="applicationSearchBiblioTab" data-toggle="tab" href="#applicationSearchBiblioTabContent" role="tab" aria-controls="applicationSearchBiblioTabContent" aria-selected="true">@Localizer["Bibliographic Info"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" id="applicationSearchActionsTab" data-toggle="tab" href="#applicationSearchActionsTabContent" role="tab" aria-controls="applicationSearchActionsTabContent" aria-selected="true">@Localizer["Actions"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" id="applicationSearchAssignmentsTab" data-toggle="tab" href="#applicationSearchAssignmentsTabContent" role="tab" aria-controls="applicationSearchAssignmentsTabContent" aria-selected="true">@Localizer["Assignments"]</a>
+</li>
+@if (isLicenseesOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" id="applicationSearchLicenseesTab" data-toggle="tab" href="#applicationSearchLicenseesTabContent" role="tab" aria-controls="applicationSearchLicenseesTabContent" aria-selected="true">@Localizer["Licenses"]</a>
+    </li>
+}
+@if (isFullReadUser)
+{
+    <li class="nav-item">
+        <a class="nav-link" id="applicationSearchCostTab" data-toggle="tab" href="#applicationSearchCostTabContent" role="tab" aria-controls="applicationSearchCostTabContent" title="@Localizer["Costs"]">@Localizer["Costs"]</a>
+    </li>
+}
+@if (isIDSOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="applicationSearchIDSTab" href="#applicationSearchIDSTabContent" role="tab" aria-controls="applicationSearchIDSTabContent" title="@Localizer["IDS"]">@Localizer["IDS"]</a>
+    </li>
+}
+@if (isRTSOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="applicationSearchPODataTab" href="#applicationSearchPODataTabContent" role="tab" aria-controls="applicationSearchPODataTabContent" title="@Localizer["Patent Office Data"]">@Localizer["Patent Office Data"]</a>
+    </li>
+}
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="applicationDocumentsInfoTab" href="#applicationDocumentsInfoTabContent" role="tab" aria-controls="applicationDocumentsInfoTabContent" aria-selected="false">@Localizer["Documents"]</a>
+</li>
+@if (isProductsOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="applicationProductsInfoTab" href="#applicationProductsInfoTabContent" role="tab" aria-controls="applicationProductsInfoTabContent" aria-selected="false">@Localizer["Products"]</a>
+    </li>
+}
+@if (isPatentScoreOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="applicationPatentScoreTab" href="#applicationPatentScoreTabContent" role="tab" aria-controls="applicationPatentScoreTabContent" aria-selected="false">@Localizer["Patent Score"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="applicationSearchOtherInfoTab" href="#applicationSearchOtherInfoTabContent" role="tab" aria-controls="applicationSearchOtherInfoTabContent" title="@Localizer["Other Info"]">@Localizer["Other Info"]</a>
+</li>
+@if (settings.IsShowCustomFieldOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="applicationSearchCustomFieldsTab" href="#applicationSearchCustomFieldsTabContent" role="tab" aria-controls="applicationSearchCustomFieldsTabContent" aria-selected="false">@Localizer[customFieldsLabel]</a>
+    </li>
+}
+

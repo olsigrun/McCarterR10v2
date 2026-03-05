@@ -1,0 +1,238 @@
+﻿@model IEnumerable<ChartDTO>
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@using AutoMapper.QueryableExtensions;
+@inject IClientService ClientService
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+
+@{
+    var amsSettings = await Settings.GetSetting();
+    var clientLabel = Localizer[amsSettings.LabelClient];
+    var clientNameLabel = Localizer[amsSettings.LabelClientName];
+
+    WidgetViewModel widget = (WidgetViewModel)(ViewData["WidgetViewModel"] ?? new WidgetViewModel());
+
+    var viewNameSplit = widget.ViewName.ToString().Split("/");
+    var viewName = viewNameSplit[viewNameSplit.Length - 1];
+
+    var userWidgetId = widget.Id.ToString() + viewName;
+    //var userWidgetId = widget.Id.ToString() + "-portfolio-by-client";
+
+    var settings = widget.UserSettings;
+    List<ClientListViewModel> clients = new List<ClientListViewModel>();
+
+    if (settings.Property("Clients") != null)
+    {
+        try
+        {
+            var clientFilter = ((JArray)settings.Property("Clients").Value).Select(a => (string)a).ToList();
+
+            if (clientFilter.Count() > 0)
+            {
+                clients = await ClientService.QueryableList
+                                        .Where(c => clientFilter.Contains(c.ClientCode))
+                                        .Select(c => new ClientListViewModel()
+                                        {
+                                            ClientCode = c.ClientCode,
+                                            ClientName = c.ClientName
+                                        })
+                                        .ToListAsync();
+
+                clients.AddRange(clientFilter.Where(f => !clients.Any(c => c.ClientCode == f)).Select(f => new ClientListViewModel()
+                {
+                    ClientCode = f
+                }));
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }
+}
+
+<style>
+    #clientFilter_@userWidgetId .client-code {
+        font-weight: 600;
+        margin-right: 10px;
+    }
+</style>
+<script>
+    function setLabelColor() {
+        var chart = $("#@userWidgetId");
+        var svg = chart.find("svg");
+        $.each(svg.find("g"), function () {
+            $.each(svg.find("text"), function () {
+                if (this.getAttribute("fill").includes("white")) {
+                    this.style.fill = 'white';
+                }
+            });
+        });
+    }
+
+    $(document).ready(function () {
+        var clientList = [@Html.Raw(String.Join(",", clients.Select(c => $"'{c.ClientCode}'").ToList()))];
+        var refresh = false;
+
+        $(document).off("click", "#clientFilter_@userWidgetId .delete-client");
+        $(document).off("change", "#ClientCode_@userWidgetId");
+        $(document).off("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close");
+
+        $(document).on("click", "#clientFilter_@userWidgetId .delete-client", function (e) {
+            var item = $.inArray($(this).attr("data-id"), clientList);
+
+            if (item !== -1) {
+                clientList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Clients: ${JSON.stringify(clientList)} }`, function () { refresh = true; });
+            }
+        });
+
+        $(document).on("change", "#ClientCode_@userWidgetId", function (e) {
+            var client = $(this).data("kendoMultiColumnComboBox");
+
+            if (client.selectedIndex >= 0) {
+                var dataItem = client.dataItem(client.selectedIndex);
+
+                var clientCode = dataItem.ClientCode;
+                var clientName = dataItem.ClientName;
+
+                if ($.inArray(clientCode, clientList) == -1) {
+                    clientList.push(clientCode);
+                    $("#clientFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="client-code">${clientCode}</span><span class="client-name">${clientName}</span></div><div class="delete-filter delete-client" data-id="${clientCode}" title="Remove ${clientCode}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Clients: ${JSON.stringify(clientList)} }`, function () { refresh = true; });
+                }
+            }
+
+            client.value("");
+        });
+
+        $(document).on("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close", function (e) {
+            if (refresh) {
+                $("#@widget.Id .refresh").click();
+            }
+        });
+
+        setLabelColor();
+
+        $(document).on("click", ".widget .view", function (e) {
+            setLabelColor();
+        });
+    });
+</script>
+
+<div class="widget-settings" style="max-height: 425px;">
+    <div class="settings-body">
+        <ul id="clientFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@clientLabel</span>
+                <span>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("ClientCode", clientLabel, clientNameLabel, "AnnuitiesDue", "", "AMS", userWidgetId))
+                </span>
+            </li>
+            @foreach (ClientListViewModel client in clients.OrderBy(c => c.ClientCode))
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="client-code">@client.ClientCode</span>
+                        <span class="client-name">@client.ClientName</span>
+                    </div>
+                    <div class="delete-filter delete-client" data-id="@client.ClientCode" title="Remove @client.ClientCode"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+    </div>
+    <div class="settings-footer mt-4">
+        <button type="button" class="settings-close btn btn-primary float-right"><i class="fa fa-times pr-2"></i>Close</button>
+    </div>
+</div>
+
+@(Html.Kendo().Chart(Model)
+        .Name(userWidgetId)
+        //.HtmlAttributes(new { style = "height: 400px;" })
+        .Title("")
+        .Legend(legend => legend
+            .Position(ChartLegendPosition.Bottom)
+        )
+        .SeriesDefaults(seriesDefaults => seriesDefaults
+            .Column().Stack(true)
+        )
+        .Series(series => series
+            .Column(model => model.Value, model => model.Category)
+            .Style(ChartSeriesStyle.Smooth)
+            //.ColorField("Color")
+            //.Color("red")
+            .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+            .Labels(labels => labels
+                .Visible(true)
+                .Format("{0}")
+                .Template(string.IsNullOrEmpty(widget.LabelTemplate) ? "#= kendo.format('{0:n0}', value) #" : widget.LabelTemplate)
+                .Position(ChartBarLabelsPosition.OutsideEnd)
+                .Background("transparent")
+                .Color("white !important")                
+            )
+        )
+        .DataSource(dataSource => dataSource
+            .Group(group => group.Add(model => model.Group))
+        )
+        .SeriesColors(widget.SeriesColors)
+        .Tooltip(tooltip => tooltip
+            .Visible(true)
+            .Template(string.IsNullOrEmpty(widget.TooltipTemplate) ? "#= series.name # (#= category #): #= kendo.format('{0:n0}', value) #" : widget.TooltipTemplate)
+        )
+        .Events(events => events
+            //Sorting years in order regardless of Group order
+            .DataBound("function(e) {var axis = e.sender.options.categoryAxis; axis.categories = axis.categories.sort();}")
+        )
+        //Settings for PDF export using kendo built-in function
+        .Pdf(pdf => pdf
+            .FileName(@widget.Title.ToString())
+            //.PaperSize("A4")
+            .Landscape(false)
+            .Margin(m => m
+                .Left(10)
+                .Right(10)
+                .Top(10)
+                .Bottom(10))
+        )
+    )
+
+@*@(Html.Kendo().Chart(Model)
+                .Name(userWidgetId)
+                .Legend(legend => legend
+                    .Visible(true)
+                    .Position(ChartLegendPosition.Top)
+                )
+                .Title("")
+                .ChartArea(chartArea => chartArea
+                    .Background("transparent")
+                )
+                .Series(series => series
+                    .Line(model => model.Value, model => model.Category)
+                    .Style(ChartSeriesStyle.Smooth)
+                    .ColorField("Color")
+                    .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+                    .Labels(labels => labels
+                        .Visible(true)
+                        .Format("{0}")
+                        .Template(string.IsNullOrEmpty(widget.LabelTemplate) ? "#= kendo.format('{0:n0}', value) #" : widget.LabelTemplate)
+                        .Position(ChartBarLabelsPosition.OutsideEnd)
+                    )
+                )
+                .DataSource(dataSource => dataSource
+                    .Group(group => group.Add(model => model.Group))
+                )
+                .SeriesColors(widget.SeriesColors)
+                .Tooltip(tooltip => tooltip
+                    .Visible(true)
+                    .Template(string.IsNullOrEmpty(widget.TooltipTemplate) ? "#= series.name # (#= category #): #= kendo.format('{0:n0}', value) #" : widget.TooltipTemplate)
+                )
+                .Events(events => events
+                    //Sorting years in order regardless of Group order
+                    .DataBound("function(e) {var axis = e.sender.options.categoryAxis; axis.categories = axis.categories.sort();}")
+                )
+    )*@

@@ -1,0 +1,539 @@
+﻿@model InstructionPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@inject IFFInstrxTypeService InstructionTypeService
+@inject IAuthorizationService AuthorizationService
+@{
+    var isRegularUser = false; //todo: (await AuthorizationService.AuthorizeAsync(User, ForeignFilingAuthorizationPolicy.RegularUser)).Succeeded;
+    //TODO: remove to show VIEW DETAILS
+    isRegularUser = false;
+
+    var controllerName = ViewContext.RouteData.Values["controller"].ToString();
+    var isPortfolioReview = controllerName.ToUpper() == "PORTFOLIOREVIEW";
+    var needsReasonForChange = !isPortfolioReview;
+    var canSendInstruction = Model.CanSendInstruction;
+    var defaultSort = Model.DefaultSort;
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var ownerLabel = Localizer[settings.LabelOwner];
+
+    var viewRemarksLabel = Localizer["View remarks"];
+    var viewLicensesLabel = Localizer["View licenses"];
+    var viewProductsLabel = Localizer["View products"];
+    var viewDecisionManagement = Localizer["View decision management"];
+    var decisionConflictLabel = Localizer["Decision conflict"];
+
+    var imageBasePath = Url.Content("~/FileViewer/GetImage?system=Trademark&screenCode=tmk");
+    var viewerBasePath = Url.Content("~/FileViewer/ViewImage?system=Trademark&screenCode=tmk");
+    var thumbnailBaseUrl = Url.Content("~/FileViewer/GetThumbnail?system=Trademark&screencode=tmk");
+
+    List<InstructionTypeViewModel> ticklerInstructionTypes = new List<InstructionTypeViewModel>();
+
+    if (canSendInstruction)
+    {
+        ticklerInstructionTypes = await (isPortfolioReview ? InstructionTypeService.TicklerInstructionTypes : InstructionTypeService.InstructionTypes)
+            .Select(i => new InstructionTypeViewModel()
+            {
+                InstructionType = i.InstructionType,
+                ClientDescription = i.ClientDescription
+            }).ToListAsync();
+    }
+
+    var listViewId = $"{Model.PageId}-Grid";
+}
+<script type="text/x-kendo-tmpl" id="@(listViewId)_template">
+    <div class="row k-listview-row tickler-row">
+        @*<div class="col col-1 d-none d-md-block">
+            <div class="row">
+                <div class="col image-wrapper  mx-auto">
+                    <div class="image #:DefaultImage && DefaultImage.ThumbnailFile ? '' : 'border' #">
+                        <div class="image-default">
+                            # if (DefaultImage && DefaultImage.ThumbnailFile) { #
+                            <img src="@(thumbnailBaseUrl)&thumbnailFile=#: DefaultImage.ThumbnailFile#&key=#: TmkId#" width="100%"
+                                data-key="#= DefaultImage.Key #"
+                                data-image-file="#= DefaultImage.ImageFile #"
+                                data-image-type="#= DefaultImage.ImageTypeName #"
+                                title="#= DefaultImage.ImageTitle #"
+                                # if (DefaultImage.ImageTypeName == 'Drawing' || DefaultImage.ImageTypeName == 'Design') { #
+                                class = "type-image"
+                                data-img-src="@(imageBasePath)&filename=#: DefaultImage.ImageFile#&key=#: TmkId#"
+                                # } else if (DefaultImage.ImageTypeName == 'Link') { #
+                                class = "type-url type-link"
+                                data-img-src="@(viewerBasePath)&thumbnailFile=#: DefaultImage.ImageFile#&key=#: TmkId#"
+                                # } else { #
+                                class = "type-doc type-link"
+                                data-img-src="@(viewerBasePath)&thumbnailFile=#: DefaultImage.ImageFile#&key=#: TmkId#"
+                                # } #
+                                />
+                            # } else { #
+                            <i class="fal fa-image no-image fa-2x"></i>
+                            # } #
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>*@
+        <div class="col">
+            <div class="row">
+                <div class="col col-5 col-md-2">
+                    <div class="row">
+                        <div class="col">#: CaseNumber#</div>
+                    </div>
+                </div>
+                <div class="col col-md-4 d-none d-md-block">
+                    <div class="row">
+                        <div class="col">#: Title#</div>
+                    </div>
+                </div>
+                <div class="col d-md-none">
+                    <div class="row">
+                        # if (Instructable) { #
+                        <div class="col"><a href="\#" class="grid-link tickler-web-link" data-url="@Url.Action("GetWebLinksUrl", "WebLinks", new { area="Shared" })" data-id="#: TmkId #" title="#=getTickerTemplateLabel('openWeblink')#">#: Country#</a></div>
+                        # } else { #
+                        <div class="col">#: Country#</div>
+                        # } #
+                        <div class="col">#: CaseType#</div>
+                        <div class="col">#: SubCase#</div>
+                    </div>
+                </div>
+                <div class="col d-none d-md-block">
+                    <div class="row">
+                        @if (isPortfolioReview)
+                        {
+                            <div class="col col-3 d-none d-md-block">#: PatNumber == null ? "" : PatNumber#</div>
+                        }
+                        else
+                        {
+                            <div class="col col-3 d-none d-md-block"><a href="\#" data-url="@Url.Action("DetailLink", "Main")" class="grid-link tickler-case-info" data-id="#: TmkId #" title="#=getTickerTemplateLabel('viewCaseInfo')#">#: PatNumber#</a></div>
+                        }
+                        <div class="col d-none d-md-block">#: ActionDue#</div>
+                        <div class="col col-3 text-nowrap duedate">#: kendo.format("{0:dd-MMM-yyyy}", DueDate)#</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row due">
+                <div class="col col-5  d-md-none">
+                    @*<div class="row">
+                        <div class="col image-wrapper  mx-auto">
+                            <div class="image #:DefaultImage && DefaultImage.ThumbnailFile ? '' : 'border' #">
+                                <div class="image-default">
+                                    # if (DefaultImage && DefaultImage.ThumbnailFile) { #
+                                    <img src="@(thumbnailBaseUrl)&thumbnailFile=#: DefaultImage.ThumbnailFile#&key=#: TmkId#" width="100%"
+                                        data-key="#= DefaultImage.Key #"
+                                        data-image-file="#= DefaultImage.ImageFile #"
+                                        data-image-type="#= DefaultImage.ImageTypeName #"
+                                        title="#= DefaultImage.ImageTitle #"
+                                        # if (DefaultImage.ImageTypeName == 'Drawing' || DefaultImage.ImageTypeName == 'Design') { #
+                                        class = "type-image"
+                                        data-img-src="@(imageBasePath)&filename=#: DefaultImage.ImageFile#&key=#: TmkId#"
+                                        # } else if (DefaultImage.ImageTypeName == 'Link') { #
+                                        class = "type-url type-link"
+                                        data-img-src="@(viewerBasePath)&thumbnailFile=#: DefaultImage.ImageFile#&key=#: TmkId#"
+                                        # } else { #
+                                        class = "type-doc type-link"
+                                        data-img-src="@(viewerBasePath)&thumbnailFile=#: DefaultImage.ImageFile#&key=#: TmkId#"
+                                        # } #
+                                        />
+                                    # } else { #
+                                    <i class="fal fa-image no-image fa-2x"></i>
+                                    # } #
+                                </div>
+                            </div>
+                        </div>
+                    </div>*@
+                </div>
+                <div class="col col-1 col-md-2 d-none d-md-block">
+                    <div class="row">
+                        # if (Instructable) { #
+                        <div class="col"><a href="\#" class="grid-link tickler-web-link" data-url="@Url.Action("GetWebLinksUrl", "WebLinks", new { area="Shared" })" data-id="#: TmkId #" title="#=getTickerTemplateLabel('openWeblink')#">#: CountryName#</a></div>
+                        # } else { #
+                        <div class="col">#: CountryName#</div>
+                        # } #
+                    </div>
+                </div>
+                <div class="col col-4 col-md-4 d-none d-md-block">
+                    <div class="row">
+                        <div class="col">#: CaseType#</div>
+                        <div class="col">#: SubCase#</div>
+                        <div class="col">#: ClientCode == null ? "" : ClientCode#</div>
+                    </div>
+                </div>
+                <div class="col d-none d-md-block">
+                    <div class="row">
+                        <div class="col abstract">
+                            <div class="tickler-collapsible">
+                                # for (var i = 0; i < Abstract.length; i++) { #
+                                    <div class="row"><div class="col col-12 class">#= Abstract[i].Language#</div><div class="col abstract-desc">#= Abstract[i].Abstract#</div></div>
+                                # } #
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col d-md-none">
+                    <div class="row">
+                        <div class="col">#: Title#</div>
+                    </div>
+                    <div class="row">
+                        <div class="col">#: ActionDue#</div>
+                    </div>
+                    <div class="row">
+                        <div class="col text-nowrap duedate">#: kendo.format("{0:dd-MMM-yyyy}", DueDate)#</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col col-4 col-sm-3 col-md-2">
+            <div class="row">
+                <div class="col d-flex justify-content-between">
+                    @if (canSendInstruction)
+                    {
+                        <div>
+                            # if (Instructable) { #
+                            <div class="tickler-instruction-options #:ClientInstructionSentToAssocFlag ? 'sent' : ''#" data-family="#: CaseNumber#" data-dueid="#: DueId#">
+                                @foreach (var instructionType in ticklerInstructionTypes)
+                                {
+                                    <div class="form-check ">
+                                        <input class="form-check-input tickler-instruction" type="radio" name="Instruction-#: DueId#" id="Instruction-#: DueId#-@instructionType.InstructionType" value="@instructionType.InstructionType" #: ClientInstructionType=="@instructionType.InstructionType" ? "checked" : "" #>
+                                        <label class="form-check-label" for="Instruction-#: DueId#-@instructionType.InstructionType">@instructionType.ClientDescription</label>
+                                    </div>
+                                }
+                            </div>
+                            # } else { #
+                            #: ClientInstruction == null ? "" : ClientInstruction#
+                            # } #
+                        </div>
+                        <div class="pr-2 text-right d-none d-md-block">
+                            # if (Instructable) { #
+                                @*# if (IsInstructed) { #
+                                <span class="cpi-instructed">#: CPIInstructionType #</span>
+                                # } #*@
+                                @*<i class="tickler-actions tickler-remarks far fa-comment-alt-lines" title="#=getTickerTemplateLabel('remarksLabel')#" style='#:ClientInstrxRemarks == "" ? "display:none;" : "" #'></i>
+                                @if(settings.HasDecisionMgt)
+                                {
+                                    <i class="tickler-actions tickler-conflict fas fa-exclamation" title="#=getTickerTemplateLabel('conflictLabel')#" style='#:HasDecisionMgtConflict == "" ? "display:none;" : "" #'></i>
+                                }
+                                # if (HasPatLicensee) { #
+                                <i class="tickler-actions tickler-licenses fas fa-certificate" title="#=getTickerTemplateLabel('licensesLabel')#"></i>
+                                # } #*@
+                                # if (HasPatProducts) { #
+                                <i class="tickler-actions tickler-products far fa-cube" title="#=getTickerTemplateLabel('productsLabel')#"></i>
+                                # } #
+                                <i class="tickler-actions tickler-menu far fa-ellipsis-h-alt"></i>
+                            # } #
+                        </div>
+                    }
+                    else
+                    {
+                        <div>
+                            #: ClientInstruction == null ? "" : ClientInstruction#
+                        </div>
+                    }
+                </div>
+            </div>
+            # if (Instructable) { #
+            @if (canSendInstruction)
+            {
+                @*SMALL VIEWPORTS*@
+                <div class="row actions d-md-none">
+                    <div class="col pr-3 text-right">
+                        @*# if (IsInstructed) { #
+                        <span class="cpi-instructed">#: CPIInstructionType #</span>
+                        # } #*@
+                        @*<i class="tickler-actions tickler-remarks far fa-comment-alt-lines" title="#=getTickerTemplateLabel('remarksLabel')#" style='#:ClientInstrxRemarks == "" ? "display:none;" : "" #'></i>
+                        @if(settings.HasDecisionMgt) {
+                            <i class="tickler-actions tickler-conflict fas fa-exclamation" title="#=getTickerTemplateLabel('conflictLabel')#" style='#:HasDecisionMgtConflict == "" ? "display:none;" : "" #'></i>
+                        }
+                        # if (HasPatLicensee) { #
+                        <i class="tickler-actions tickler-licenses fas fa-certificate" title="#=getTickerTemplateLabel('lLicensesLabel')#"></i>
+                        # } #*@
+                        # if (HasPatProducts) { #
+                        <i class="tickler-actions tickler-products far fa-cube" title="#=getTickerTemplateLabel('productsLabel')#"></i>
+                        # } #
+                        <i class="tickler-actions tickler-menu far fa-ellipsis-h-alt"></i>
+                    </div>
+                </div>
+            }
+            # } #
+        </div>
+    </div>
+</script>
+<form method="post" class="k-listview-wrap tickler"
+      data-save-instruction-url="@Url.Action("SaveInstruction")"
+      data-save-batch-instructions-url="@Url.Action("SaveBatchInstructions")"
+      data-send-notification-url="@(isPortfolioReview ? Url.Action("SendNotification") : "")"
+      data-check-grace-date-url="@(isPortfolioReview ? Url.Action("CheckGraceDate") : "")"
+      data-save-remarks-url="@(isPortfolioReview ? Url.Action("SaveInstructionRemarks") : "")"
+      data-show-history-url="@Url.Action("GetInstructionHistory")"
+      data-show-licenses-url="@Url.Action("GetPatentLicenses")"
+      data-show-products-url="@Url.Action("GetPatentProducts")"
+      data-family-totals-url="@Url.Action("GetFamilyTotals")"
+      data-view-details-url="@(isRegularUser ? Url.Action("DetailLink", "AnnuitiesDue") : "")"
+      data-export-to-excel-url="@Url.Action("ExportToExcel")"
+      data-export-filename="@Model.Title"
+      data-label-view-history="@Localizer["View history"]"
+      data-label-clear-instruction="@Localizer["Clear intructions"]"
+      data-label-add-remarks="@Localizer["Add remarks"]"
+      data-label-edit-remarks="@Localizer["Edit remarks"]"
+      data-label-remarks="@Localizer["Remarks"]"
+      data-label-due-date="@Localizer["Due Date"]"
+      data-label-amount="@Localizer["Estimated Cost"]"
+      data-label-instruction="@Localizer["Instruction"]"
+      data-label-instruction-date="@Localizer["Instruction Date"]"
+      data-label-reason-for-change="@Localizer["Reason For Change"]"
+      data-label-view-details="@Localizer["View details"]"
+      data-label-view-licenses="@viewLicensesLabel"
+      data-label-view-products="@viewProductsLabel"
+      data-label-view-decision-management="@viewDecisionManagement"
+      data-confirm-open-url="true"
+      data-message-open-url="@Localizer["This link is a website outside of CPI and will be opened in a new browser tab. Do you want to continue?"]"
+      data-message-clear-not-allowed="@Localizer["Instruction cannot be removed since it has already been processed. Please select a new instruction or contact us for assistance."]"
+      data-message-reason-is-required="@Localizer["Please enter reason for the instruction change."]"
+      data-reason="@(isPortfolioReview ? "Portfolio Review Instruction" : "")"
+      data-source="@(isPortfolioReview ? "E" : "I")">
+    <div class="k-grid">
+        <div class="k-header k-grid-toolbar sidebar-link">
+            <nav class="nav nav-right">
+                &nbsp;
+                @if (!isPortfolioReview)
+                {
+                    <a class="k-button show-send-to-cpi" data-url="@Url.Action("Index", "InstructionsToCPi")" data-count-url="@Url.Action("GetSendToCPICount", "Instructions")" href="#"><i class="fal fa-list-alt pr-2"></i>@Localizer["View Instructions to CPI"] <span class="badge badge-info badge-pill ml-1" style="display: none;">0</span></a>
+                }
+                @if (canSendInstruction)
+                {
+                    @*<a class="k-button mark-all no-results-hide" data-url="@Url.Action("MarkAll")" href="#"><i class="fal fa-check-double pr-2"></i>@Localizer["Mark All"]</a>*@
+                }
+                @Html.Raw(Model.ExportToExcelButton(Localizer["Export to Excel"]))
+                @*TODO: PRINT*@
+                @*<a class="k-button get-report no-results-hide" data-url="@Url.Action("GetReport")" data-token-url="@Url.TokenEndpointLink()" data-username="@User.Identity.Name" data-download-name="@Localizer["Patent Portfolio Report"]" href="#"><i class="fal fa-print pr-2"></i>@Localizer["Print"]</a>*@
+            </nav>
+        </div>
+    </div>
+    <div class="row k-listview-header">
+        <!--<div class="col col-1 d-none d-md-block image-header">-->
+            <!-- IMAGE -->
+            <!--<div></div>
+        </div>-->
+        <div class="col">
+            <div class="row">
+                <div class="col col-5 col-md-2">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="CaseNumber">@caseNumberLabel</div>
+                    </div>
+                </div>
+                <div class="col col-md-4 d-none d-md-block">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="Title">@Localizer["Title"]</div>
+                    </div>
+                </div>
+                <div class="col d-md-none">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="Country">@Localizer["Ctry"]</div>
+                        <div class="col tickler-sort" data-field="CaseType">@Localizer["Case Type"]</div>
+                        <div class="col tickler-sort" data-field="SubCase">@Localizer["Sub Case"]</div>
+                    </div>
+                </div>
+                <div class="col d-none d-md-block">
+                    <div class="row">
+                        <div class="col col-3 tickler-sort d-none d-md-block" data-field="PatNumber">@Localizer["Pat No"]</div>
+                        <div class="col tickler-sort d-none d-md-block" data-field="ActionDue">@Localizer["Action Due"]</div>
+                        <div class="col col-3 tickler-sort" data-field="DueDate">@Localizer["Due Date"]</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row due">
+                <div class="col col-5  d-md-none">
+                    <!-- IMAGE -->
+                </div>
+                <div class="col col-1 col-md-2 d-none d-md-block">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="CountryName">@Localizer["Country"]</div>
+                    </div>
+                </div>
+                <div class="col col-4 col-md-4 d-none d-md-block">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="CaseType">@Localizer["Case Type"]</div>
+                        <div class="col tickler-sort" data-field="SubCase">@Localizer["Sub Case"]</div>
+                        <div class="col tickler-sort" data-field="Client">@clientLabel</div>
+                    </div>
+                </div>
+                <div class="col d-none d-md-block">
+                    <div class="row">
+                        <div class="col">@Localizer["Abstract"]</div>
+                    </div>
+                </div>
+                <div class="col d-md-none">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="Title">@Localizer["Title"]</div>
+                    </div>
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="ActionDue">@Localizer["Action Due"]</div>
+                    </div>
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="DueDate">@Localizer["Due Date"]</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col col-4 col-sm-3 col-md-2">
+            <div class="row">
+                <div class="col">@Localizer["Instruction"]</div>
+            </div>
+        </div>
+    </div>
+    @(Html.Kendo().ListView<InstructionViewModel>()
+                    .Name(listViewId)
+                    .TagName("div")
+                    .ClientTemplateId($"{listViewId}_template")
+                    .AutoBind(false)
+                    //use custom pager to insert footer between listview and pager
+                    //.Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                        .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+                        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                        .Read(read => read
+                            .Action("PageRead", controllerName)
+                            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                        )
+                        .Sort(sort => sort.Add(defaultSort.Member).Order(defaultSort.SortDirection))
+                    )
+                    .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+    )
+    @*wrap footer in k-widget and k-listview classes to align with listview columns*@
+    <div class="k-widget k-listview tickler-footer" data-totals-url="@Url.Action("GetTotals")">
+        <div id="@(listViewId)_footer" class="k-listview-footer"></div>
+    </div>
+    <div id="@(listViewId)_pager"></div>
+    @(Html.Kendo().ContextMenu()
+                        .Name($"{listViewId}-Menu")
+                        .Target($"#{listViewId}")
+                        .Filter(".tickler-menu")
+                        .ShowOn("click")
+                        .Events(e => e.Open($"{ViewBag.ActivePage}.contextMenuOnOpen").Select($"{ViewBag.ActivePage}.contextMenuOnSelect"))
+                        .Items(items =>
+                        {
+                            items.Add().Text("");
+                        })
+                        .HtmlAttributes(new { @class = "context-menu" })
+    )
+</form>
+
+<form id="@(listViewId)_exportToExcel" action="@Url.Action("ExportToExcel")" method="post">
+    <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+    <input type="hidden" name="exportSort" id="exportSort" value="" />
+</form>
+
+<script type="text/x-kendo-tmpl" id="@(listViewId)_footerTemplate">
+    <div class='row #: isFamilyFooter ? "family" : "grand"#-amount'>
+        <div class="col col-1">
+        </div>
+        <div class="col col-3 d-none d-md-block">
+        </div>
+        <div class="col">
+            <div class="row">
+                <div class='col col-8 align-right label'>#: isFamilyFooter ? "@Localizer["Family Total"]" : "@Localizer["Total Amount"]"#</div>
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-total-amount'></div>
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-total-cte d-none d-md-block'></div>
+            </div>
+        </div>
+        <div class="col col-3 col-md-2 total">
+        </div>
+    </div>
+    <div class='row #: isFamilyFooter ? "family" : "grand"#-savings'>
+        <div class="col col-1">
+        </div>
+        <div class="col col-3 d-none d-md-block">
+        </div>
+        <div class="col">
+            <div class="row">
+                <div class='col col-8 align-right label'>#: isFamilyFooter ? "@Localizer["Family Cost Savings"]" : "@Localizer["Total Cost Savings"]"#</div>
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-savings-amount'></div>
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-savings-cte d-none d-md-block'></div>
+            </div>
+        </div>
+        <div class="col col-3 col-md-2 total">
+        </div>
+    </div>
+</script>
+<script>
+    $(function () {
+        @(ViewBag.ActivePage).searchResultsInit("@User.GetLocale()", false, @(needsReasonForChange.ToString().ToLower()),
+            $("#@(listViewId)").data("kendoListView"),
+            $("#@(listViewId)_pager"),
+            $("#@(listViewId)_footer"),
+            $("#@(listViewId)_footerTemplate"),
+            $(".tickler .k-listview-header .tickler-sort"),
+            [@(string.Join(",", settings.SearchResultsPageSizeOptions))]
+        );
+    });
+
+    //for ja translation to work properly
+    function getTickerTemplateLabel(type) {
+        switch (type) {
+            case 'openWeblink': return '@Localizer["Open web link"].Value';
+            case 'viewCaseInfo': return '@Localizer["View case info"].Value';
+            case 'remarksLabel': return '@viewRemarksLabel';
+            case 'conflictLabel': return '@decisionConflictLabel';
+            case 'licensesLabel': return '@viewLicensesLabel';
+            case 'productsLabel': return '@viewProductsLabel';
+        }
+        return "";
+    }
+</script>
+<style>
+    .tickler-row .image {
+        height: 0;
+        width: 90%;
+        padding-bottom: 90%;
+        position: relative;
+    }
+        .tickler-row .image.border {
+            width: 75%;
+            padding-bottom: 75%;
+            border: 1px solid var(--separator);
+            border-radius: .2rem;
+        }
+        .tickler-row .image .image-default {
+            margin: 0;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            margin-right: -50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+            .tickler-row .image .image-default .no-image {
+                color: var(--text-dim);
+            }
+            .tickler-row .image .image-default img {
+                cursor: pointer;
+            }
+    .tickler .image-header,
+    .tickler .image-wrapper {
+        /*display: none !important;*/
+    }
+
+    .tickler-row .abstract {
+        margin-right: 10px;
+        padding-top: 0;
+    }
+        .tickler-row .abstract .abstract-desc {
+            padding-top: 0;
+            margin-top: -3px;
+            font-size: 0.9em;
+        }
+
+        .tickler-row .abstract .text-overflow.hidden {
+            height: 82px;
+            overflow: hidden;
+        }
+        .tickler-row .abstract .text-overflow.hidden.maximized {
+            height: unset;
+            overflow: visible;
+        }
+</style>

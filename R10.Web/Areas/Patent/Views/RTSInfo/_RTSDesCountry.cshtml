@@ -1,0 +1,25 @@
+﻿@model List<RTSSearchDesCountryDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchDesCountryGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(d => d.DesCountry);
+              columns.Bound(d => d.CountryName);
+              columns.Bound(d => d.MapCaseType);
+          })
+       //   .Pageable()
+          .Sortable(sort => sort.AllowUnsort(false))
+          .AutoBind(true)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .ServerOperation(false)
+              .PageSize(10)
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+
+              })
+          )
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+          )
+</div>

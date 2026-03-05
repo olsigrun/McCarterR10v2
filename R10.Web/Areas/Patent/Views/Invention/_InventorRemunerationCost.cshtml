@@ -1,0 +1,49 @@
+﻿@model InventionInventorRemunerationTotalCostViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    //var invIdParam = $"{{invId: {Model.Id}}}";
+    //var permission = Model.Permission;
+    //bool addMode = Model.Id == 0;
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var totalCostLabel = Localizer["Total Cost"];
+    var detailUrl = Url.Action("Detail", "PatInventorRemuneration", new { Area = "Patent", id = Model.InvId, singleRecord = true });//, fromSearch=true});
+    if (Model.Module == "French") detailUrl = Url.Action("Detail", "PatInventorFRRemuneration", new { Area = "Patent", id = Model.InvId, singleRecord = true });
+}
+
+<div class="kendo-Grid k-grid k-widget k-grid-display-block k-editable" id="inventionInventorRemunerationCostGrid" name="inventionInventorRemunerationCostGrid" data-role="grid">
+   <table role="grid" data-role="selectable" class="k-selectable"}>
+      <colgroup>
+         <col>
+         <col class="k-sorted">
+         <col>
+      </colgroup>
+      <thead class="k-grid-header" role="rowgroup">
+         <tr role="row">
+            <th scope="col" role="columnheader" data-field="CaseNumber" aria-haspopup="true" rowspan="1" data-title="Case Number" data-index="0" id="f227d107-dbed-4ec7-9894-3a3d37ec6467" class="k-header"><span class="k-cell-inner"><span class="k-link"><span class="k-column-title">@caseNumberLabel</span></span></span></th>
+                @if(Model.YearlyCost != null)
+                {
+                    @foreach (var v in Model.YearlyCost)
+                    {
+                        <th scope="col" role="columnheader" data-field="YearlyCost" aria-haspopup="true" rowspan="1" data-title="Year" data-index="1" id="e0476aa7-e22d-4a3a-b397-5172866be1c8" class="k-header"><span class="k-cell-inner"><span class="k-link"><span class="k-column-title">@v.Year</span></span></span></th>
+                    }
+                }
+            <th scope="col" role="columnheader" data-field="TotalCost" aria-haspopup="true" rowspan="1" data-title="Total Cost" data-index="2" id="e7ffa964-d70a-41fb-b81a-3d73cd4226ef" class="k-header"><span class="k-cell-inner"><span class="k-link"><span class="k-column-title">@totalCostLabel</span></span></span></th>
+         </tr>
+      </thead>
+      <tbody role="rowgroup">
+         <tr class="k-master-row" data-uid="b6de40ed-cff5-4e51-8fd0-2ee7ca5b1aaf" role="row">
+            <td class="" role="gridcell"><a href="@detailUrl">@Model.CaseNumber</a></td>
+            @if(Model.YearlyCost != null)
+                {
+                    @foreach (var v in Model.YearlyCost)
+                    {
+                        <td class="" role="gridcell">@v.Cost</td>
+                    }
+                }
+            <td class="" role="gridcell">@Model.TotalCost</td>
+         </tr>
+      </tbody>
+   </table>
+</div>        

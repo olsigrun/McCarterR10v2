@@ -1,0 +1,27 @@
+﻿@model RTSPublicDataMenuViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var defaultTab = Model.ActiveTab ?? Model.InfoMenu[0].UserControlId;
+}
+<div class="mx-3">
+    <form asp-action="GetPublicDataInfo" id="rtsPublicDataInfo" class="publicDataInfo">
+        <input type="hidden" name="AppId" value="@Model.AppId" />
+        <input type="hidden" name="PLAppId" value="@Model.PLAppId" />
+        <input type="hidden" id="rtsMenuChoice" name="rtsMenuChoice" value="@defaultTab" />
+        <nav class="nav sub-tab">
+            @{
+                var counter = 0;
+                foreach (var item in Model.InfoMenu)
+                {
+                    <a class="rts-menu nav-link ml-@(counter==0 ? '1' : 0) @(item.UserControlId == defaultTab ? "active" : "")" href="#" style="padding: .3rem .6rem" data-value="@item.UserControlId">@Localizer[item.MenuText]</a>
+                    counter++;
+                }
+            }
+        </nav>
+    </form>
+</div>
+<div class="mx-3 mb-2 pt-2 px-2 sub-tab-content" id="rtsPublicDataInfoContainer">
+</div>
+<script>
+    $(document).ready(function () { patCountryAppPage.rtsHandleMenu(); });
+</script>

@@ -1,0 +1,66 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@inject IDMSQuestionnaireService questionGroupService
+@{
+    var settings = await Settings.GetSetting();
+    var showActions = settings.IsActionOn && (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.RegularUser)).Succeeded;
+    var canAccessPatent = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessSystem)).Succeeded;
+
+    List<DMSQuestionTabViewModel> questionTabs = new List<DMSQuestionTabViewModel>();
+    questionTabs = await questionGroupService.DMSQuestionGroups                                
+                                .OrderBy(g => g.OrderOfEntry)
+                                .Select(r => new DMSQuestionTabViewModel { 
+                                    GroupName = r.GroupName.Replace(" ", ""), 
+                                    TabLabel = r.GroupName, 
+                                    GroupId = r.GroupId 
+                                })
+                                .ToListAsync();
+}
+
+<li class="nav-item">
+    <a class="nav-link active" id="disclosureSearchMainInfoTab" data-toggle="tab" href="#disclosureSearchMainInfoTabContent" role="tab" aria-controls="disclosureSearchMainTabContent" title="@Localizer["Case Info"]">@Localizer["Case Info"]</a>
+</li>
+
+<li class="nav-item">
+    <a class="nav-link" id="disclosureSearchEntitiesTab" data-toggle="tab" href="#disclosureSearchEntitiesTabContent" role="tab" aria-controls="disclosureSearchEntitiesTabContent" title="@Localizer["Entities"]">@Localizer["Entities"]</a>
+</li>
+
+@if (showActions)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="disclosureSearchActionsTab" href="#disclosureSearchActionsTabContent" role="tab" aria-controls="disclosureSearchActionsTabContent" title="@Localizer["Actions"]">@Localizer["Actions"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="disclosureSearchRelatedDisclosuresTab" href="#disclosureSearchRelatedDisclosuresTabContent" role="tab" aria-controls="disclosureSearchRelatedDisclosuresTabContent" aria-selected="false" title="@Localizer["Related Disclosures Info"]">@Localizer["Related Disclosures Info"]</a>
+</li>
+@if (canAccessPatent)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="disclosureSearchRelatedInventionTab" href="#disclosureSearchRelatedInventionTabContent" role="tab" aria-controls="disclosureSearchRelatedInventionTabContent" title="@Localizer["Related Inventions Info"]">@Localizer["Related Inventions Info"]</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="disclosureSearchRelatedAppTab" href="#disclosureSearchRelatedAppTabContent" role="tab" aria-controls="disclosureSearchRelatedAppTabContent" title="@Localizer["Related Applications Info"]">@Localizer["Related Applications Info"]</a>
+    </li>
+}
+
+@{
+    for (var tabNo = 0; tabNo < questionTabs.Count; tabNo++)
+    {
+        var groupName = questionTabs[tabNo].GroupName + "Search";
+        var tabLabel = questionTabs[tabNo].TabLabel;
+        <li class="nav-item">
+            <a class="nav-link" data-toggle="tab" id="@groupName" href="#@(groupName)Content" role="tab" aria-controls="@(groupName)Content" aria-selected="false" title="@Localizer[tabLabel]">@Localizer[tabLabel]</a>
+        </li>
+    }
+}
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="disclosureSearchOtherInfoTab" href="#disclosureSearchOtherInfoTabContent" role="tab" aria-controls="disclosureSearchOtherInfoTabContent" title="@Localizer["Other Info"]">@Localizer["Other Info"]</a>
+</li>
+
+

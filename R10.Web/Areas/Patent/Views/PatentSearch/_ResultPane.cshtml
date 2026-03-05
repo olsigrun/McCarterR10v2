@@ -1,0 +1,88 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var additionalData = "function() {return patSearchPage.searchSubmit();}";
+    var ownersLabel = Localizer["Owners"].ToString();
+    var inventorsLabel = Localizer["Inventors"].ToString();
+    var countryLabel = Localizer["Country"].ToString();
+    var appnoLabel = Localizer["Application No."].ToString();
+    var filDateLabel = Localizer["Filing Date"].ToString();
+}
+
+<div id="patentSearchSelectAll" class="d-none">
+    <div class='d-flex' style="font-size: 14px">
+        <div style='width: 98%'>
+            <nav class="nav justify-content-end">
+                <a class="nav-link add-pw" href="#" role="button" data-confirm-title="@Localizer["Please Confirm"]" data-confirm-msg="@Localizer["Are you sure you want to add the selected items to Patent Watch?"]"><i class="fal fa-clipboard-list pr-1"></i><span>@Localizer["Add selected to Patent Watch"]</span></a>
+                <a class="nav-link excel-export" href="#" role="button"><i class="fal fa-file-excel pr-1"></i><span>@Localizer["Export selected to Excel"]</span></a>
+            </nav>
+        </div>
+        <div class='pl-3'>
+            <input type="checkbox">
+            <form id="patSearchExportToExcel" action="@Url.Action("ExportToExcel")" method="post">
+                <input type="hidden" name="mode" id="mode" value="" />
+                <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+            </form>
+        </div>
+    </div>
+</div>
+
+@(Html.Kendo().ListView<PatentSearchViewModel>()
+              .Name("patentSearchResults-Grid")
+              .TagName("div")
+              .ClientTemplateId("patentSearchTemplate")
+              .AutoBind(false)
+              //.Events(e =>
+              //    e.DataBound("patentSearchDataBound")
+              //)
+              .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .ServerOperation(false)
+                      .Read(read => read.Action("PatentSearch_Read", "PatentSearch")
+                      .Data(additionalData)
+                      )
+                  //.Sort(sort => sort.Add(c => c.DueDate))
+                  )
+                  .Pageable(pageable => pageable
+                      .Refresh(true)
+                      .ButtonCount(5)
+                      .PageSizes(new[] {10, 20, 30 })
+                  )
+              .HtmlAttributes(new { @class = "kendo-listView" })
+
+            )
+
+<script type="text/x-kendo-tmpl" id="patentSearchTemplate">
+    <div class='d-flex'>
+      <div style='width: 98%'>
+        <a class='pb-1 patent-search-title' href='#=LinkUrl#' target='_blank'>#=TitleHighlighted#</a>
+        <p class='mb-1'>#=AbstractHighlighted#</p>
+        <div class='pt-2 d-flex'>
+            <p class='pr-3 mb-1'>#=getPatentSearchLabel('countryLabel')#: #=Country#</p>
+            <p class='pr-3 mb-1'>#=getPatentSearchLabel('appnoLabel')#: #=AppnoOrigHighlighted#</p>
+            <p class='pr-3 mb-1'>#=getPatentSearchLabel('filDateLabel')#: #=kendo.toString(AppDateHighlighted,'dd-MMM-yyyy')#</p>
+        </div>
+        <p class='mb-1'>#=getPatentSearchLabel('ownersLabel')#: #=OwnersHighlighted#</p>
+        <p>#=getPatentSearchLabel('inventorsLabel')#: #=InventorsHighlighted#</p>
+      </div>
+      <div class='pl-3'>
+         <input type="checkbox" data-id='#=AppId#' #=Selected ? checked="checked" : "" #>
+      </div>
+    </div>
+
+
+</script>
+
+<script>
+    function getPatentSearchLabel(type) {
+         switch (type) {
+            case 'ownersLabel': return '@ownersLabel';
+            case 'inventorsLabel': return '@inventorsLabel';
+            case 'countryLabel': return '@countryLabel';
+            case 'appnoLabel': return '@appnoLabel';
+            case 'filDateLabel': return  '@filDateLabel';
+        }
+        return "";
+    }
+
+  
+</script>

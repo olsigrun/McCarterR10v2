@@ -1,0 +1,180 @@
+﻿@model DMSWorkflowDetailViewModel
+@inject ISystemSettings<DMSSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+
+    var screen = ViewData["PageId"];
+    var id = Model.WrkId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+
+    var childViewModel = new ChildViewModel { Id = Model.WrkId, Permission = detailPagePermission };
+
+    var pageId = ViewData["PageId"];
+    var saveAction = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+
+    bool showTriggerValueDropDown = Model.TriggerTypeId == (int)WorkflowTriggerType.Recommendation || Model.TriggerTypeId == (int)WorkflowTriggerType.StatusChanged;
+
+    var cpiWorkflow = Model.CPIWorkflow.HasValue && (bool)Model.CPIWorkflow;
+    ViewBag.CPIWorkflow = cpiWorkflow;
+
+
+    var clientFilterDefault = new List<string>();
+    if (!string.IsNullOrEmpty(Model.ClientFilter))
+    {
+        clientFilterDefault = Model.ClientFilter.Split("|").ToList();
+        clientFilterDefault = clientFilterDefault.Where(f => !string.IsNullOrEmpty(f)).ToList();
+    }
+}
+
+<form cpi-detail-form action="@saveAction">
+    <input type="hidden" asp-for="WrkId" />
+    <input type="hidden" asp-for="TriggerTypeId" />
+    <input type="hidden" asp-for="TriggerValueId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Workflow"></label>
+                    <input class="form-control form-control-sm" asp-for="Workflow" asp-is-readonly="@(isReadOnly)" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="Workflow"></span>
+                </div>
+            </div>
+            <div class="col col-sm-3 col-md-3 col-lg-3 col-xl-3">
+                <div class="form-group float-label">
+                    @*@(Html.Kendo().CheckBoxFor(m => m.ActiveSwitch))*@
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="ActiveSwitch" class="custom-control-input" asp-is-readonly="isReadOnly" />
+                        <label asp-for="ActiveSwitch" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="ActiveSwitch"></span>
+                </div>
+            </div>
+            @if (cpiWorkflow)
+            {
+                <div class="col">
+                    <h5 class="text-danger text-right">@Localizer["CPI Workflow"]</h5>
+                </div>
+            }
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@(isReadOnly)" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Trigger"></label>
+                    @(Html.Kendo().DropDownList()
+                        .Name("Trigger")
+                        .DataTextField("Text")
+                        .DataValueField("Value")
+                        .Value(Model.TriggerTypeId.ToString())
+                        .AutoBind(true)
+                        .Enable(!(isReadOnly))
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetTriggerTypes", "Workflow", new { Area = "DMS", dataType = "table" });
+                            })
+                            .ServerFiltering(true);
+                        })
+                        .Events(events =>
+                        {
+                            events.Change("dmsWorkflowPage.triggerTypeOnChange");
+                        })
+                        .HtmlAttributes(new { style = "width: 100%" })
+                        )
+                    <span asp-validation-for="Trigger"></span>
+                </div>
+            </div>            
+            <div id="trigger-value-id" class="col col-sm-5 col-md-4 col-lg-3 col-xl-3 @(showTriggerValueDropDown  ? "":"d-none")">
+                <div class="form-group float-label">
+                    <label asp-for="TriggerValue"></label>
+                    @(Html.Kendo().DropDownList()
+                        .Name("TriggerValue")
+                        .DataTextField("Text")
+                        .DataValueField("Value")
+                        .Value(Model.TriggerValueId.ToString())
+                        .AutoBind(true)
+                        .Enable(!(isReadOnly))
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetTriggerValueList", "Workflow", new { Area = "DMS", dataType = "table" })
+                            .Data("function() { { return dmsWorkflowPage.getTriggerType(); } }");
+                            })
+                            .ServerFiltering(true);
+                        })
+                        .Events(events =>
+                        {
+                            events.Change("dmsWorkflowPage.triggerValueOnChange");
+                        })
+                        .HtmlAttributes(new { style = "width: 100%" })
+                        )
+                    <span asp-validation-for="TriggerValue"></span>
+
+                </div>
+            </div>            
+        </div>
+        <div class="form-row">
+            <div class="col col-md-4">
+                <div class="form-group float-label">
+                    <label>@clientLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientId("ClientFilterList", clientLabel, clientNameLabel, "Client",clientFilterDefault.ToArray(),"Shared"))
+                </div>
+            </div>           
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="dmsWorkflow-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="dmsWorkflowDetailActionsTab" data-toggle="tab" role="tab" aria-controls="dmsWorkflowDetailActionsContent" aria-selected="true" href="#dmsWorkflowDetailActionsTabContent">@Localizer["Actions"] </a>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="dmsWorkflowDetailActionsTabContent" role="tabpanel" aria-labelledby="dmsWorkflowDetailActions">
+                @await Html.PartialAsync("_GridWorkflowAction", id)
+            </div>
+        }
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+        dmsWorkflowPage.initialize('@screen', @id);
+    });
+</script>

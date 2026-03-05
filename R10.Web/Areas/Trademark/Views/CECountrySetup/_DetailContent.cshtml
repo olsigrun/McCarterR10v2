@@ -1,0 +1,177 @@
+﻿@model TmkCECountrySetupDetailViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ICountryLookupViewModelService CountryLookupService
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.CECountryId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+    var isCPIAdmin = User.IsSuper();
+    var hasCPICost = Model.HasCPICost;
+    var isCPISetup = hasCPICost && !isCPIAdmin;
+
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];        
+
+    var pageId = ViewData["PageId"];
+    var saveAction = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+
+    var canAccessAuxiliary = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanAccessAuxiliary)).Succeeded;
+}
+
+<form cpi-detail-form action="@saveAction">
+    <input type="hidden" asp-for="CECountryId" />
+     <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country"></label>
+                    @if (isReadOnly || isCPISetup)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Country" readonly />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                            name: "Country",
+                            action: "GetCountryCurrencyList",
+                            labels: new string[] { countryLabel, countryNameLabel },
+                            columns: new string[] { "Country", "CountryName" },
+                    onChange: "function(e) {var dataItem = this.dataItem(this.select()); if(dataItem) {var currencyCbx = $('#CurrencyType_ceCountrySetupDetailsView').data('kendoMultiColumnComboBox'); currencyCbx.value(dataItem.CurrencyType); }; pageHelper.onComboBoxChangeDisplayName(e,'CountryName');}",
+                            defaultValue: Model.Country,
+                            validationMessage: Localizer["Country field is required."]
+                            ))
+                        <span asp-validation-for="Country"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label asp-for="CountryName"></label>
+                    <input type="text" id="Country_@(pageId)_Name" class="form-control form-control-sm" readonly="readonly" asp-for="CountryName" />
+                </div>
+            </div>             
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="FeesEffDate"></label>
+                    @if (isCPIAdmin)
+                    {
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FeesEffDate") { Value = Model.FeesEffDate })
+                        <span asp-validation-for="FeesEffDate"></span>
+                    }
+                    else
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="FeesEffDate" readonly value="@(Model.FeesEffDate.FormatToDisplay())" />
+                    }
+                </div>
+            </div>
+            <div class="col-md-2 pt-4 pl-4">
+                <div class="form-row float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="IsDefault" class="custom-control-input" asp-is-readonly="@isReadOnly"/>
+                        <label asp-for="IsDefault" class="custom-control-label"></label>                       
+                    </div>
+                </div>
+            </div>            
+        </div>
+        <div class="form-row">
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="CaseType"></label>
+                    @if (isReadOnly || isCPISetup)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="CaseType" readonly />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                            name: "CaseType",
+                            action: "GetCaseTypesList",
+                            labels: new string[] {Localizer["Case Type"], Localizer["Description"] },
+                            columns: new string[] {"CaseType", "Description"},
+                            onChange: "function(e) {pageHelper.onComboBoxChangeDisplayName(e,'Description');}",
+                            defaultValue: Model.CaseType,
+                            validationMessage: Localizer["Case Type field is required."]
+                            ))
+                        <span asp-validation-for="CaseType"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label asp-for="CaseTypeDescription"></label>
+                    <input type="text" id="CaseType_@(pageId)_Name" class="form-control form-control-sm" readonly="readonly" asp-for="CaseTypeDescription" />
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                   <label asp-for="CurrencyType"></label>
+                    @if (isReadOnly || isCPISetup)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="CurrencyType" disabled />
+                            @if (canAccessAuxiliary)
+                            {
+                                <i cpi-button-link url="@Url.Action("DetailLink", "CurrencyType", new { area = "shared", id = Model.CurrencyType })"></i>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CurrencyWithLink("CurrencyType", Localizer["Currency Type"], Localizer["Description"], Model.CurrencyType))
+                        <span asp-validation-for="CurrencyType"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="ExchangeRate"></label>
+                    <input type="text" class="form-control form-control-sm" disabled value="@(((decimal)(Model.ExchangeRate ?? 0.0)))" />
+                </div>                
+            </div>
+        </div>
+        
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="tmkCECountrySetup-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="ceCountrySetupDetailTypesTab" data-toggle="tab" role="tab" aria-controls="ceCountrySetupDetailTypesContent" aria-selected="true" href="#ceCountrySetupDetailTypesTabContent">@Localizer["Costs"] </a>
+            </li>
+        }       
+    </ul>
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="ceCountrySetupDetailTypesTabContent" role="tabpanel" aria-labelledby="ceCountrySetupDetailTypes">
+                @await Html.PartialAsync("_GridCountryCost", id)
+            </div>
+
+        }        
+    </div>
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {   
+        tmkCECountrySetupPage.tabsLoaded = [];
+        tmkCECountrySetupPage.tabChangeSetListener();
+    });         
+</script>

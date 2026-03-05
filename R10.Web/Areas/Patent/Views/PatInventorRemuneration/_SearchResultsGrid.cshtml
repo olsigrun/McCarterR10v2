@@ -1,0 +1,47 @@
+﻿@model PageViewModel
+@inject ISystemSettings<PatSetting> Settings;
+@inject IStringLocalizer<InventionResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var familyNumberOn = settings.IsFamilyNumberOn;
+    var isFamilyNumberOn = settings.IsFamilyNumberOn;
+}
+
+@(Html.Kendo().Grid<InventionSearchResultViewModel>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(i => i.CaseNumber).Title(caseNumberLabel)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", "PatInventorRemuneration", new { id = "#: InvId#", singleRecord = false, fromSearch = true }), "CaseNumber"))
+                        .HtmlAttributes(new { @class = "text-nowrap"});
+                    @*columns.Bound(i => i.FamilyNumber)
+                        .HtmlAttributes(new { @class = "text-nowrap" })
+                        .MinScreenWidth(1200).Visible(isFamilyNumberOn);*@
+                    @*columns.Bound(i => i.DisclosureStatus).MinScreenWidth(768);*@
+                    columns.Bound(i => i.InvTitle)
+                        .HtmlAttributes(new { style = "max-width: 400px;" });
+                    columns.Bound(i => i.ClientCode).Title(clientLabel).MinScreenWidth(992);
+                    //columns.Bound(i => i.CreatedBy).Hidden();
+                    //columns.Bound(i => i.UpdatedBy).Hidden();
+                    //columns.Bound(i => i.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    //columns.Bound(i => i.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .ColumnMenu()
+                .Excel(excel => excel.FileName("InventionList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "PatInventorRemuneration")))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("patInventionRemunerationPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("patInventionRemunerationPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "PatInventorRemuneration").Data("patInventionRemunerationPage.gridMainSearchFilters"))
+                    .Sort(sort => sort.Add(i => i.CaseNumber))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

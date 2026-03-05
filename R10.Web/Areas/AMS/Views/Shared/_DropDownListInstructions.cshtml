@@ -1,0 +1,32 @@
+﻿@model string
+@inject IAMSInstrxTypeService InstructionTypeService
+@inject ISystemSettings<AMSSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var controllerName = ViewContext.RouteData.Values["controller"].ToString();
+    var isPortfolioReview = controllerName.ToUpper() == "PORTFOLIOREVIEW";
+    var recipient = isPortfolioReview ? settings.ClientName : "Computer Packages, Inc";
+
+    var data = new List<AMSInstructionTypeViewModel>() { new AMSInstructionTypeViewModel() { InstructionType = "", ClientDescription = "" } };
+    var ticklerInstructionTypes = await (isPortfolioReview ? InstructionTypeService.TicklerInstructionTypes : InstructionTypeService.InstructionTypes)
+    .Select(i => new AMSInstructionTypeViewModel()
+    {
+        InstructionType = i.InstructionType,
+        ClientDescription = i.ClientDescription
+    }).ToListAsync();
+    data.AddRange(ticklerInstructionTypes);
+}
+<div class="instructions-editor" data-title="@Model" data-family="@ViewData["Family"]" data-confirm-update="@ViewData["ConfirmUpdate"]" data-confirm-clear="@ViewData["ConfirmClear"]" data-recipient="@recipient">
+    <h4>@Model</h4>
+    <div class="form-group float-label">
+        <label for="BatchInstruction">@Localizer["Instruction"]</label>
+        @(Html.Kendo().DropDownList()
+        .Name("BatchInstruction")
+        .DataTextField("ClientDescription")
+        .DataValueField("InstructionType")
+        .BindTo(data)
+        .HtmlAttributes(new { style = "width: 100%" })
+    )
+    </div>
+</div>

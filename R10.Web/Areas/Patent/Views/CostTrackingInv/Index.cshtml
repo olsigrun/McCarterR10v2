@@ -1,0 +1,23 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["Invention Cost Tracking"];
+    ViewData["ActivePage"] = "costTrackingInvPage"; //js filename
+}
+
+
+@if (Model.Page == PageType.Search)
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+
+    <script>
+        $(document).ready(function () {
+            costTrackingInvPage.caseNumberSearchValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "CostTrackingInv")";
+            costTrackingInvPage.caseNumberDetailValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "CostTrackingInv")";
+        });
+    </script>
+}
+else
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+}

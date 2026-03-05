@@ -1,0 +1,49 @@
+﻿@model PacClearanceStatusRemarkViewModel
+@inject ISystemSettings<PacSetting> Settings
+@inject IStringLocalizer<PatentResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+}
+
+<div class="modal fade" id="pacClearanceStatusRemarkDialog" tabindex="-1" role="dialog"
+     data-empty-remark-msg="@Localizer["Remark is required."]"
+     aria-hidden="true">
+    <div class="modal-dialog  modal-xl" role="document">
+        <div class="modal-content">
+            <form>
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Clearance Status Remark"]</h4>
+                    @*<button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>*@
+                </div>
+                <div class="modal-body pt-0" id="pacStatusRemarkBody" data-url-save="@Url.Action("SaveStatusRemark", "Clearance")">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="PacId" />
+                        <input type="hidden" asp-for="LogId" />
+                        <div class="data-to-copy">
+                            <div class="tab-content" id="pacStatusRemark">
+                                <div class="form-group" style="height: 100%;">                                   
+                                    <div class="form-row float-label" style="height: 65%;">
+                                        <label for="Remarks">@Localizer["Remarks"]</label>
+                                        <textarea class="form-control form-control-sm" rows="4" asp-for="Remarks" id="statusRemarks"></textarea>
+                                    </div>                                   
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                @*<button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>*@
+                                <button type="button" class="btn btn-primary" id="pacSaveStatusRemarkButton"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        pacClearancePage.showStatusRemarkScreen();
+    });
+</script>

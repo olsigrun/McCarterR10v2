@@ -1,0 +1,589 @@
+﻿@using System.Net
+@model DisclosureDetailViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.DMSId;
+    var addMode = id == 0;
+
+    var pageId = ViewData["PageId"];
+
+    var disclosureNumberLabel = settings.LabelDisclosureNumber ?? "";
+    var clientLabel = Localizer[settings.LabelClient ?? ""];
+    var clientNameLabel = Localizer[settings.LabelClientName ?? ""];
+    var ownerLabel = Localizer[settings.LabelOwner ?? ""];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName ?? ""];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keyword"];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+
+    var showReviews = settings.IsReviewerTabOn && ((Model.DisclosureStatus ?? "").ToLower() != "draft");
+    var showPreviews = settings.IsPreviewOn && settings.IsPreviewTabOn && ((Model.DisclosureStatus ?? "").ToLower() != "draft");
+
+    ////ACTION IS ONLY VISIBILE FOR REGULAR USERS
+    //var showActions = settings.IsActionOn && (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.RegularUser)).Succeeded;
+    //ACTION is visible to regular user, inventor, and reviewer
+    var showActions = settings.IsActionOn;
+    var showRating = settings.IsRatingOn;
+    var averageRating = Model.AverageRating ?? 0.0;
+
+    var canAccessPatent = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessSystem)).Succeeded;
+
+    var questionTabCount = Model.DMSQuestionTabList.Count;
+    var questionTabNames = String.Join("|", Model.DMSQuestionTabList.Select(r => r.GroupName));
+    var questionTabIds = String.Join("|", Model.DMSQuestionTabList.Select(r => r.GroupId.ToString()));
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    //DISCLOSURE HAS NO REMARKSONLY POLICY
+    //DISCLOSURE REMARKS CAN BE EDITED BY REVIEWERS AND MODIFY USERS AFTER DISCLOSURE IS SUBMITTED BUT ONLY THROUGH REVIEW SCREEN
+    bool canEditRecord = detailPagePermission.CanEditRecord;
+    bool isReadOnly = !canEditRecord;    
+    //bool isStatusOnly = Model.Status.LockRecord && (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.FullModify)).Succeeded;
+    bool isStatusOnly = Model.Status.LockRecord;
+    bool fullModify = (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.FullModify)).Succeeded;
+
+    ViewData["UserInventorId"] = Model.UserInventorId;
+    ViewData["IsUserDefaultInventor"] = Model.IsUserDefaultInventor;    
+    ViewData["StatusCanEdit"] = !Model.Status.LockRecord;
+    ViewData["DisclosureStatus"] = Model.DisclosureStatus;    
+
+    string submitTitle = @Localizer["Confirm Disclosure Submission"];
+    string submitMessage = @Localizer["You are about to submit this disclosure. You would not be able to edit this record once submitted."];
+
+    var childViewModel = new ChildViewModel { Id = id, Code = Model.DisclosureNumber, Permission = detailPagePermission };
+    var childImageViewModel = new ChildImageViewModel { ParentId = id, Area = "DMS", Controller = "DMSImage", Permission = detailPagePermission, ActivePage = ViewBag.ActivePage,DocumentLink = "D|DMS|DMSId|" + id.ToString(),
+                SharePointDocLibrary = SharePointDocLibrary.DMS,
+                SharePointDocLibraryFolder = SharePointDocLibraryFolder.DMS,
+                SharePointRecKey = Model.DisclosureNumber,
+                AllowDownload = true
+    }; 
+
+    var remarksPlus = WebUtility.HtmlDecode(Model.RemarksPlus);
+
+    var isClientRequired = settings.ReviewerEntityType == R10.Core.Identity.CPiEntityType.Client && !settings.IsDefaultReviewerOn;
+    var isOwnerRequired = settings.ReviewerEntityType == R10.Core.Identity.CPiEntityType.Owner && !settings.IsDefaultReviewerOn;
+
+    var isDraft = Model.DisclosureStatus?.ToLower() == "draft";
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var isSharePointIntegrationOnInString = isSharePointIntegrationOn.ToString().ToLower();
+
+    var showClearanceLink = User.IsInSystem(SystemType.PatClearance) && Model.PacId > 0;
+    var showRevertPendingSignatureBtn = settings.IsESignatureOn && Model.SignatureFileId > 0;
+
+    var showClientLinkBtn = ((await AuthorizationService.AuthorizeAsync(User, SharedAuthorizationPolicy.FullModify)).Succeeded) ? true : Model.ClientID > 0 ? true : false;
+    var showAttyLinkBtn = ((await AuthorizationService.AuthorizeAsync(User, SharedAuthorizationPolicy.FullModify)).Succeeded) ? true : Model.AttorneyID > 0 ? true : false;
+    var showOwnerLinkBtn = ((await AuthorizationService.AuthorizeAsync(User, SharedAuthorizationPolicy.FullModify)).Succeeded) ? true : Model.OwnerID > 0 ? true : false;
+}
+
+<input id="questionTabs" type="hidden" value="@questionTabNames" />
+<input id="questionTabIds" type="hidden" value="@questionTabIds" />
+
+<div id="disclosureParameters"     
+     data-auto-email-url="@Url.Action("SendAutoEmail", "Disclosure")">
+</div>
+<form cpi-detail-form action="@(isStatusOnly ? "SaveStatus" :"Save")"
+      delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."]
+      data-check-workflow="@Url.Action("CheckWorkflow","Disclosure")"
+      data-duedate-email-url="@Url.Action("EmailDueDate", "ActionDue")"
+      data-duedate-delegate-url="@Url.Action("DelegateDueDate", "ActionDue")">
+    <input type="hidden" asp-for="DMSId" />
+    <input type="hidden" asp-for="PacId" />
+    <input type="hidden" asp-for="SignatureFileId" />
+    <input type="hidden" asp-for="OldDisclosureStatus" />
+    <input type="hidden" asp-for="RecommendationDate" value="@Model.RecommendationDate.FormatToSave()"/>
+    <input type="hidden" asp-for="SubmittedDate" value="@Model.SubmittedDate.FormatToSave()" />
+    <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-6">
+                <div class="form-row">
+                    <div class="col-md-6">
+                        <div class="form-group float-label">
+                            <label for="DisclosureNumber">@Localizer[disclosureNumberLabel]</label>
+                            <input required type="text" class="form-control form-control-sm" asp-for="DisclosureNumber" readonly />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group float-label">
+                            <label asp-for="Recommendation"></label>
+                            <input type="text" class="form-control form-control-sm" asp-for="Recommendation" readonly />
+                            <span asp-validation-for="Recommendation"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group float-label">
+                            <label asp-for="DisclosureStatus"></label>
+                            @if (fullModify)
+                            {
+                                @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                    name: "DisclosureStatus",
+                                    action: "GetDisclosureEditableStatusList",
+                                    labels: new string[] { Localizer["Status"], Localizer["Description"] },
+                                    columns: new string[] { "DisclosureStatus", "Description" },
+                                    defaultValue: Model.DisclosureStatus ?? "",
+                                    validationMessage: Localizer["The Disclosure Status field is required."]
+                                   ))
+                                <span asp-validation-for="DisclosureStatus"></span>
+                            }
+                            else
+                            {
+                                <input type="text" class="form-control form-control-sm" asp-for="DisclosureStatus" readonly />
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group float-label">
+                            <label asp-for="DisclosureStatusDate"></label>
+                            @if (canEditRecord)
+                            {
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DisclosureStatusDate") { Value = addMode ? null : (DateTime?)Model.DisclosureStatusDate })
+                                <span asp-validation-for="DisclosureStatusDate"></span>
+                            }
+                            else
+                            {
+                                <input type="text" class="form-control form-control-sm" disabled value="@(Model.DisclosureStatusDate.FormatToDisplay())" />
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group float-label">
+                            <label asp-for="DisclosureDate"></label>
+                            @if (canEditRecord)
+                            {
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DisclosureDate") { Value = addMode ? null : (DateTime?)Model.DisclosureDate })
+                                <span asp-validation-for="DisclosureDate"></span>
+                            }
+                            else
+                            {
+                                <input type="text" class="form-control form-control-sm" disabled value="@(Model.DisclosureDate.FormatToDisplay())" />
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>            
+            <div class="col-md-6">
+                @if (!addMode)
+                {
+                <div class="form-row">
+                    <div class="col">
+                        <div id="disclosureStatus_stepper"></div>
+                    </div>
+                </div>
+                }
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-6">
+                <div class="form-row">
+                    <div class="col-md-12">
+                        <div class="form-group float-label">
+                            <label asp-for="DisclosureTitle"></label>
+                            <input type="text" class="form-control form-control-sm" asp-for="DisclosureTitle" asp-is-readonly="@isReadOnly"  asp-is-autofocus="@addMode" />
+                            <span asp-validation-for="DisclosureTitle"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-row">
+                    <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4 order-0">
+                        <div class="form-group float-label">
+                            <label for="ClientID" class="@(isClientRequired ? "required" : "")">@clientLabel</label>
+                            @if (canEditRecord)
+                            {
+                                @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientWithLink("ClientID", clientLabel, clientNameLabel, Model.ClientID, Model.ClientCode, true, "", "GetDMSClientList", showLinkButton: showClientLinkBtn))
+                            }
+                            else
+                            {
+                                <div class="d-flex">
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientCode" disabled />
+                                    @if (!string.IsNullOrEmpty(Model.ClientCode))
+                                    {
+                                        <i cpi-button-link url="@Url.Action("DetailLink", "Client", new { Area = "Shared", Id = Model.ClientID })"></i>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                        <div class="form-group float-label">
+                            <label for="ClientID_@(pageId)_Name">@clientNameLabel</label>
+                            <input id="ClientID_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.ClientName) ? "" : Model.ClientName)" disabled="disabled" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="disclosureTab" role="tablist">
+
+        <li class="nav-item">
+            <a class="nav-link active" id="entitiesTab" data-toggle="tab" href="#entitiesTabContent" role="tab" aria-controls="entitiesTabContent" aria-selected="true">@Localizer["Entities"]</a>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link" data-toggle="tab" id="abstractTab" href="#abstractTabContent" role="tab" aria-controls="abstractTabContent" aria-selected="false">@Localizer["Summary of Invention"]</a>
+        </li>
+        @{
+            for (var tabNo = 0; tabNo < questionTabCount; tabNo++)
+            {
+                var groupName = Model.DMSQuestionTabList[tabNo].GroupName;
+                var tabLabel = Model.DMSQuestionTabList[tabNo].TabLabel;
+
+                        <li class="nav-item @(addMode ? "d-none" : null)">
+                            <a class="nav-link" id="@groupName" data-toggle="tab" href="#@(groupName)Content" role="tab" aria-controls="@(groupName)Content" aria-selected="true">@Localizer[tabLabel]</a>
+                        </li>
+            }
+        }
+        @if (!isDraft)
+        {
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" id="disclosureDetailDiscussionsTab" data-toggle="tab" role="tab" aria-controls="disclosureDetailDiscussionsTabContent" aria-selected="false" href="#disclosureDetailDiscussionsTabContent">@Localizer["Discussions"]</a>
+            </li>
+        }
+
+        @if (showPreviews)
+        {
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" data-toggle="tab" id="previewsTab" href="#previewsTabContent" role="tab" aria-controls="previewsTabContent" aria-selected="false">@Localizer["Previews"]</a>
+            </li>
+        }
+
+        @if (showReviews)
+        {
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" data-toggle="tab" id="reviewsTab" href="#reviewsTabContent" role="tab" aria-controls="reviewsTabContent" aria-selected="false">@Localizer["Reviews"]</a>
+            </li>
+        }
+
+        @if (showActions)
+        {
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" data-toggle="tab" id="actionTab" href="#actionTabContent" role="tab" aria-controls="actionTabContent" aria-selected="false">@Localizer["Actions"]</a>
+            </li>
+        }
+
+        <li class="nav-item">
+            <a class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" data-toggle="tab" id="dmsRemarksTab" href="#dmsRemarksTabContent" role="tab" aria-controls="dmsRemarksTabContent" aria-selected="false">@Localizer["Remarks"]</a>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link @(string.IsNullOrEmpty(Model.RemarksPlus) ? null : "has-remarks")" data-toggle="tab" id="remarksPlusTab" href="#remarksPlusTabContent" role="tab" aria-controls="remarksPlusTabContent" aria-selected="false">@Localizer["Remarks+"]</a>
+        </li>
+
+        <li class="nav-item @(addMode ? "d-none" : null)">
+            <a class="nav-link" data-toggle="tab" id="keywordsTab" href="#keywordsTabContent" role="tab" aria-controls="keywordsTabContent" aria-selected="false">@keywordLabel</a>
+        </li>
+
+        <li class="nav-item @(addMode ? "d-none" : null)">
+            <a class="nav-link documents-tab" id="disclosureDetailDocumentsTab" data-toggle="tab" role="tab" aria-controls="disclosureDetailDocumentsTabContent" aria-selected="false" href="#disclosureDetailDocumentsTabContent">@Localizer["Documents"]</a>
+        </li>
+
+        @if(!isDraft)
+        {
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" id="disclosureDetailRelatedDisclosuresTab" data-toggle="tab" role="tab" aria-controls="disclosureDetailRelatedDisclosuresTabContent" aria-selected="false" href="#disclosureDetailRelatedDisclosuresTabContent">@Localizer["Related Disclosures"]</a>
+            </li>
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" data-toggle="tab" id="relatedInventionTab" href="#relatedInventionTabContent" role="tab" aria-controls="relatedInventionTabContent" aria-selected="false">@Localizer["Related Inventions"]</a>
+            </li>
+            <li class="nav-item @(addMode ? "d-none" : null)">
+                <a class="nav-link" data-toggle="tab" id="relatedApplicationTab" href="#relatedApplicationTabContent" role="tab" aria-controls="relatedApplicationTabContent" aria-selected="false">@Localizer["Related Applications"]</a>
+            </li>
+        }               
+    </ul>
+
+
+    <div class="tab-content detail">
+        <div class="tab-pane page-content show active" id="entitiesTabContent" role="tabpanel" aria-labelledby="entitiesTab">
+            <div class="form-row">
+                <div class="col-12 col-md-4 col-lg-5 col-xl-5">
+                    <div class="form-row cpiMainEntry">
+                        <div class="col-12">                            
+                            <div class="form-row">
+                                <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4">
+                                    <div class="form-group float-label">
+                                        <label for="OwnerID" class="@(isOwnerRequired ? "required" : "")">@ownerLabel</label>
+                                        @if (canEditRecord)
+                                        {
+                                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.OwnerWithLink("OwnerID", ownerLabel, ownerNameLabel, Model.OwnerID, Model.OwnerCode, showLinkButton: showOwnerLinkBtn))
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex">
+                                                <input type="text" class="form-control form-control-sm" asp-for="OwnerCode" disabled />
+                                                @if (!string.IsNullOrEmpty(Model.OwnerCode))
+                                                {
+                                                    <i cpi-button-link url="@Url.Action("DetailLink", "Owner", new { Area = "Shared", Id = Model.OwnerID })"></i>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                                    <div class="form-group disabled float-label">
+                                        <div class="form-group float-label">
+                                            <label for="OwnerID_@(pageId)_Name">@ownerNameLabel</label>
+                                            <input id="OwnerID_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.OwnerName) ? "" : Model.OwnerName)" disabled="disabled" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4">
+                                    <div class="form-group float-label">
+                                        <label for="AttorneyID">@attorneyLabel</label>
+                                        @if (canEditRecord)
+                                        {
+                                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("AttorneyID", attorneyLabel, attorneyNameLabel, Model.AttorneyID, Model.AttorneyCode, showLinkButton: showAttyLinkBtn))
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex">
+                                                <input type="text" class="form-control form-control-sm" asp-for="AttorneyCode" disabled />
+                                                @if (!string.IsNullOrEmpty(Model.AttorneyCode))
+                                                {
+                                                    <i cpi-button-link url="@Url.Action("DetailLink", "Attorney", new { Area = "Shared", Id = Model.AttorneyID })"></i>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                                    <div class="form-group disabled float-label">
+                                        <div class="form-group float-label">
+                                            <label for="AttorneyID_@(pageId)_Name">@attorneyNameLabel</label>
+                                            <input id="AttorneyID_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.AttorneyName) ? "" : Model.AttorneyName)" disabled="disabled" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-8 col-lg-7 col-xl-7">
+                    <div class="form-control-grid">
+                        @await Html.PartialAsync("_GridInventors", new GridOptions { ParentId = id, Controller = "DMSInventor" })
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @{
+            for (var tabNo = 0; tabNo < questionTabCount; tabNo++)
+            {
+                var groupName = Model.DMSQuestionTabList[tabNo].GroupName;
+                var groupId = Model.DMSQuestionTabList[tabNo].GroupId;
+                        <div class="tab-pane" id="@(groupName)Content" role="tabpanel" aria-labelledby="@groupName">
+                            @await Html.PartialAsync("_GridQuestions", new DMSQuestionGridOptions { DMSId = id, GroupId = groupId, GroupName = groupName })
+
+                        </div>
+            }
+        }
+
+        @if (!isDraft)
+        {
+            <div class="tab-pane page-content" id="disclosureDetailDiscussionsTabContent" role="tabpanel" aria-labelledby="disclosureDetailDiscussionsTab">
+                @await Html.PartialAsync("_GridDiscussion", new ChildViewModel { Id = id, Code = Model.DisclosureNumber, Permission = detailPagePermission })
+            </div> 
+        }
+       
+        @if (showPreviews)
+        {
+            <div class="tab-pane" id="previewsTabContent" role="tabpanel" aria-labelledby="previewsTab">
+                @await Html.PartialAsync("_GridPreviews", new GridOptions { ParentId = id })
+            </div>
+        }
+
+        @if (showReviews)
+        {
+            <div class="tab-pane" id="reviewsTabContent" role="tabpanel" aria-labelledby="reviewsTab">
+                @await Html.PartialAsync("_GridReviews", new GridOptions { ParentId = id })
+            </div>
+        }
+
+        @if (showActions)
+        {
+            <div class="tab-pane" id="actionTabContent" role="tabpanel" aria-labelledby="actionTab">
+                @await Component.InvokeAsync("GridAction", new ActionGridOptions { ParentId = id, Controller = "DMSDueDate", ActionPagePermission = Model.DMSActionPagePermission, IsIDSAction = true,Area="DMS" })
+            </div>
+        }
+
+        <div class="tab-pane page-content" id="abstractTabContent" role="tabpanel" aria-labelledby="abstractTab">
+            <div class="form-row">
+                <div class="col cpiMainEntry">
+                    <textarea rows="12" class="form-control form-control-sm" asp-for="Abstract" asp-is-readonly="@isReadOnly"></textarea>
+                </div>
+            </div>
+        </div>
+
+        @*DISCLOSURE HAS NO HasLimitedRead*@
+        @*DISCLOSURE REMARKS CAN BE EDITED BY REVIEWERS AND MODIFY USERS AFTER DISCLOSURE IS SUBMITTED BUT ONLY THROUGH REVIEW SCREEN*@
+        @*@if (!detailPagePermission.HasLimitedRead)
+            {*@
+        <div class="tab-pane page-content" id="dmsRemarksTabContent" role="tabpanel" aria-labelledby="dmsRemarksTab">
+            <div class="form-row">
+                <div class="col cpiMainEntry">
+                    <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@isReadOnly"></textarea>
+                    <span asp-validation-for="Remarks"></span>
+                </div>
+            </div>
+        </div>
+        @*  }*@
+
+        <div class="tab-pane page-content" id="remarksPlusTabContent" role="tabpanel" aria-labelledby="remarksPlusTab">
+            <div class="form-row">
+                <div class="col cpiMainEntry">
+                    @(Html.Kendo().Editor()
+                        .Name("RemarksPlus")
+                        .Value(remarksPlus)
+                        .HtmlAttributes(new {style = "height:300px", aria_label = "editor" })
+                        .Resizable(resizable => resizable.Content(true).Toolbar(true))
+                        .Events(events => events
+                            .Change($"{ViewBag.ActivePage}.markDirty")
+                            .Execute($"{ViewBag.ActivePage}.markDirty")
+                            .Paste($"{ViewBag.ActivePage}.markDirty")
+                            )
+                        .Tools(tools => tools.Clear()
+                            .Bold().Italic().Underline().Strikethrough()
+                            .JustifyLeft().JustifyCenter().JustifyRight().JustifyFull().InsertUnorderedList().InsertOrderedList()
+                            .Outdent().Indent().CreateLink().Unlink().InsertImage()
+                            .TableEditing().ViewHtml().Formatting()
+                            .CleanFormatting().FontName().FontSize().ForeColor().BackColor().Print()
+                          )
+                    )
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane" id="keywordsTabContent" role="tabpanel" aria-labelledby="keywordsTab">
+            @await Component.InvokeAsync("GridKeyword", new GridOptions { ParentId = id, Controller = "DMSKeyword",ParentScreen="DMS" })
+        </div>
+
+        <div class="tab-pane page-content documents-tab" id="disclosureDetailDocumentsTabContent" role="tabpanel" aria-labelledby="disclosureDetailDocumentsTab">
+            @await Component.InvokeAsync("Documents", new MainDocumentOptions
+            {
+            SystemType = SystemTypeCode.DMS,
+            ParentKey = "DMSId",
+            ScreenCode = ScreenCode.DMS,
+            ParentValue = id,
+            ChildImageViewModel = childImageViewModel            
+            })
+        </div>
+
+        @if (!isDraft)
+        {
+           <div class="tab-pane page-content" id="disclosureDetailRelatedDisclosuresTabContent" role="tabpanel" aria-labelledby="disclosureDetailRelatedDisclosuresTab">
+                @await Html.PartialAsync("_GridRelatedDisclosures", childViewModel)
+            </div> 
+            <div class="tab-pane" id="relatedInventionTabContent" role="tabpanel" aria-labelledby="relatedInventionTab">
+                @await Html.PartialAsync("_GridRelatedInventions", new GridOptions { ParentId = id })
+            </div>
+
+            <div class="tab-pane" id="relatedApplicationTabContent" role="tabpanel" aria-labelledby="relatedApplicationTab">
+                @await Html.PartialAsync("_GridRelatedApplications", new GridOptions { ParentId = id })
+            </div>
+        }        
+
+@*        <div class="tab-pane" id="disclosureDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="disclosureDetailCorrespondenceTab">
+            @await Component.InvokeAsync("GridDocsOut", new { systemType = "D", parentKey = "DMSId", parentValue = id, screenCode = "dms" })
+        </div>*@
+    </div> @*tab-content end*@
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+
+<script>
+    $(document).ready(function () {
+
+        disclosurePage.editableGrids = [
+            {
+                name: 'inventorsGrid_@pageId', isDirty: false, filter: { parentId: @id}, afterSubmit: disclosurePage.refreshDetail @*REFRESH DETAIL SCREEN TO REFRESH INVENTOR BASED PERMISSIONS*@
+            },
+            {
+                name: 'keywordsGridDMS', isDirty: false, filter: { parentId: @id }, afterSubmit: disclosurePage.updateRecordStamps
+            },
+            {
+                name: 'actionsGrid_@pageId', isDirty: false, filter: { parentId: @id }, afterSubmit: disclosurePage.updateRecordStamps
+            },
+            {
+                name: 'disclosureRelatedDisclosuresGrid', isDirty: false, filter: { parentId: @id }, afterSubmit: disclosurePage.updateRecordStamps
+            }            
+        ];
+
+        const questionTabs = $("#questionTabs").val().split("|");
+        const questionTabIds = $("#questionTabIds").val().split("|");
+        for (let i = 0; i < questionTabs.length; i++) {
+            let objGrid = { name: `${questionTabs[i]}Grid_@pageId`, isDirty: false, filter: { dmsId: @id, groupId: parseInt(questionTabIds[i]) }, afterSubmit: disclosurePage.updateRecordStamps };
+            disclosurePage.editableGrids.push(objGrid);
+        }
+
+        disclosurePage.init('@pageId', @isSharePointIntegrationOnInString);
+        disclosurePage.tabsLoaded = [];
+        disclosurePage.tabChangeSetListener();
+        disclosurePage.setSubmitButton("@submitTitle", "@submitMessage");
+        disclosurePage.setCopyClearanceButton();
+
+        //Disable RemarksPlus editor if readonly
+        if ("@isReadOnly" === "True") {
+            var editor = $("#RemarksPlus").data("kendoEditor");
+            editor.body.style.backgroundColor = "#e9ecef";
+            //$($('#RemarksPlus').data().kendoEditor.body).attr('contenteditable', false);
+            $(editor.body).attr('contenteditable', false);
+        }
+
+        //var steps = [{ label: "draft", icon: "user", enabled: false }, { label: "filed", selected: true }];
+        var steps = [];
+        var statusList = @Html.Raw(Json.Serialize(Model.StatusStepperList));
+
+        //console.log(statusList.length);
+        if (statusList && statusList.length > 0) {
+            for (let i = 0; i < statusList.length; i++) {
+                var step = statusList[i];
+                steps.push({
+                    label: step.Label,
+                    icon: step.Icon,
+                    enabled: false,
+                    selected: step.Selected
+                })
+            }
+            $("#disclosureStatus_stepper").kendoStepper({
+                label: true,
+                indicator: true,
+                steps: steps
+            })
+        }
+
+    });    
+</script>
+@if (showClearanceLink)
+{
+    <script>
+        var clearanceUrl = "@Url.Action("DetailLink", "Clearance", new { area = "PatClearance", id = Model.PacId })";
+        disclosurePage.showClearanceLink('@pageId', '@Localizer["Patent Clearance"]', clearanceUrl);
+    </script>
+}
+
+@if (showRating)
+{    
+    <script>disclosurePage.showAverageRating('@pageId', '@Localizer["Average Rating"]', @id, @averageRating.ToString("N1"))</script>
+}
+@if (showRevertPendingSignatureBtn)
+{
+    <script>disclosurePage.setRevertPendingSignatureBtn()</script>
+}

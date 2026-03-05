@@ -1,0 +1,31 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PatIRValorizationRule>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.Point).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: ValorizationRuleId#", fromSearch = true }), "Point")).Width(200);
+                    columns.Bound(m => m.Ratio);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("ValorizationRuleList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "ValorizationRule")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("patIRValorizationRulePage.searchResultGridError"))
+                .Events(events => events.RequestEnd("patIRValorizationRulePage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "ValorizationRule")
+                .Data("patIRValorizationRulePage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.Point))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

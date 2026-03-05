@@ -1,0 +1,228 @@
+﻿@model PageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<ConflictOppResource> Localizer
+@inject IAuthorizationService AuthService
+
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var isFullReadUser = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.FullRead)).Succeeded;
+}
+
+<div class="tab-content search page-content">
+
+    <div class="tab-pane show active" id="tmkConflictSearchCaseInfoTabContent" role="tabpanel" aria-labelledby="tmkConflictSearchCaseInfoTab">
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@Localizer[caseNumberLabel]</label>
+                    @*@await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "tmkConflictPage.caseNumberSearchValueMapper" })*@
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("Country", countryLabel, countryNameLabel))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="TmkCountry.CountryName">@Localizer["Country Name"]</label>
+                    @* @await Component.InvokeAsync("ComboBox", new { name = "TmkCountry.CountryName", textProperty = "CountryName", action = "GetCountryList" }) *@
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("MultiSelect_TmkCountry.CountryName", allowCustom: true, action: "GetCountryList", textProperty: "CountryName"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="SubCase">@Localizer["Sub Case"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "SubCase" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CaseTypeOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CaseTypeOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="TmkTrademark.CaseType">@Localizer["Case Type"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("TmkTrademark.CaseType") { DataTextProperty = "CaseType", Action = "GetCaseTypeList" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="TmkTrademark.TrademarkName">@Localizer["Trademark Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "TmkTrademark.TrademarkName", textProperty = "TrademarkName", action = "GetTrademarkNameList" })
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane" id="tmkConflictSearchInvoiceTabContent" role="tabpanel" aria-labelledby="tmkConflictSearchInvoiceTab">
+
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ConflictOppNumber">@Localizer["Conflict/Opposition No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ConflictOppNumber" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Direction">@Localizer["Direction"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Direction" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group">
+                    <label for="ActiveSwitch1">@Localizer["Status Codes"]</label>
+                    <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                        <label class="btn btn-outline">
+                            <input type="radio" name="TmkConflictStatus.ActiveSwitch" class="form-control" value="true" data-role="option"> @Localizer["Active"]
+                        </label>
+                        <label class="btn btn-outline">
+                            <input type="radio" name="TmkConflictStatus.ActiveSwitch" class="form-control" value="false" data-role="option"> @Localizer["Inactive"]
+                        </label>
+                        <label class="btn btn-outline active">
+                            <input type="radio" name="TmkConflictStatus.ActiveSwitch" class="form-control" value="" data-role="option"> @Localizer["All"]
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="TrademarkStatus">@Localizer["Status"]</label>
+                    @* @await Component.InvokeAsync("ComboBox", new { name = "ConflictStatus" }) *@
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("ConflictStatus", allowCustom: true))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="StatusDateFrom">@Localizer["Status Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("StatusDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="StatusDateTo">@Localizer["Status Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("StatusDateTo"))
+                </div>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="OtherParty">@Localizer["Other Party"]</label>
+                    @* @await Component.InvokeAsync("ComboBox", new { name = "OtherParty" }) *@
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("OtherParty", allowCustom: true))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="OtherPartyMark">@Localizer["Other Party Mark"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "OtherPartyMark" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row group">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="OPAppNumber">@Localizer["Other Party Application No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "OPAppNumber" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row group">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="OPPubNumber">@Localizer["Other Party Publication No."]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "OPPubNumber" })
+                </div>
+            </div>
+        </div>
+
+        <div class="form-row group">
+            <div class="col">
+                <div class="form-group float-label">
+                    <div class="form-group float-label">
+                        <label for="OPRegNumber">@Localizer["Other Party Registration No."]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "OPRegNumber" })
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane" id="tmkConflictSearchOtherInfoTabContent" role="tabpanel" aria-labelledby="tmkConflictSearchOtherInfoTab">
+        @if (isFullReadUser)
+        {
+            <div class="form-row">
+                <div class="col-md">
+                    <div class="form-group float-label">
+                        <label for="Remarks">@Localizer["Remarks"]</label>
+                        <input type="text" class="form-control" id="Remarks" name="Remarks" />
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CreatedBy">@Localizer["Created By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DateCreatedFrom">@Localizer["Date Created From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateCreatedFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DateCreatedTo">@Localizer["Date Created To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateCreatedTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="UpdatedBy">@Localizer["Updated By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "UpdatedBy" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="LastUpdateFrom">@Localizer["Last Update From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastUpdateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="LastUpdateTo">@Localizer["Last Update To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastUpdateTo"))
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

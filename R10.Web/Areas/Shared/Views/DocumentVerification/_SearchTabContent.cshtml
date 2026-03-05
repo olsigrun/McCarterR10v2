@@ -1,0 +1,343 @@
+﻿@model PageViewModel
+@inject ISystemSettings<DefaultSetting> Settings
+@inject ISystemSettings<PatSetting> PatSettings
+@inject ISystemSettings<TmkSetting> TmkSettings
+@inject ISystemSettings<GMSetting> GmSettings
+@inject IStringLocalizer<SharedResource> Localizer
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+    var patSettings = await PatSettings.GetSetting();
+    var tmkSettings = await TmkSettings.GetSetting();
+    var gmSettings = await GmSettings.GetSetting();
+
+    var isPatDocVerificationOn = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessDocumentVerification)).Succeeded;
+    var isTmkDocVerificationOn = (await AuthorizationService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CanAccessDocumentVerification)).Succeeded; ;
+    var isGmDocVerificationOn = (await AuthorizationService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.CanAccessDocumentVerification)).Succeeded; ;
+
+    var attorneyLabel = Localizer["Attorney(s)"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var screen = "dvCriteria";
+    var additionalData = "function() {return documentVerificationPage.getSystems(documentVerificationPage.refineSearchContainer);}";
+
+    var defaultResponsibleId = ViewData["DefaultResponsibleId"] == null ? "" : (string)ViewData["DefaultResponsibleId"];
+}
+
+
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="documentVerificationSearchCaseInfoTabContent" role="tabpanel"
+         aria-labelledby="documentVerificationSearchCaseInfoTab">        
+        <div class="form-row" id="systemFilter">
+            <div class="col">
+                <input type="hidden" name="FromSystem" value="@Model.SystemType" />
+                <input id="SortCol" type="text" hidden name="SortCol" value="" />
+                <input id="SortOrder" type="text" hidden name="SortOrder" value="ASC" />
+                <div class="system-types">
+                    <div class="pb-1"><label>@Localizer["System"]</label></div>
+                    <div class="border rounded px-2 py-2 d-flex">                        
+                        @if (isPatDocVerificationOn)
+                        {
+                            <div class="form-check form-check-inline" style="width:40%">
+                                <input class="form-check-input" type="checkbox" name="Patent" @(Model.SystemType != null && Model.SystemType.Contains("P") ? "checked" : "") value="P" onclick="documentVerificationPage.refreshCriteriaDS();">
+                                <label class="form-check-label" for="Patent">@Localizer["Patent"]</label>
+                            </div>
+                        }
+                        @if (isTmkDocVerificationOn)
+                        {
+                            <div class="form-check form-check-inline" style="width:40%">
+                                <input class="form-check-input" type="checkbox" name="Trademark" @(Model.SystemType != null && Model.SystemType.Contains("T") ? "checked" : "") value="T" onclick="documentVerificationPage.refreshCriteriaDS();">
+                                <label class="form-check-label" for="Trademark">@Localizer["Trademark"]</label>
+                            </div>
+                        }
+                        @if (isGmDocVerificationOn)
+                        {
+                            <div class="form-check form-check-inline" style="width:40%">
+                                <input class="form-check-input" type="checkbox" name="GeneralMatter" @(Model.SystemType != null && Model.SystemType.Contains("G") ? "checked" : "") value="G" onclick="documentVerificationPage.refreshCriteriaDS();">
+                                <label class="form-check-label" for="GeneralMatter">@Localizer["General Matter"]</label>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div id="OrphanDocSystem" class="d-none">
+                    <label class="option-name" for="showOrphanage">@Localizer["Show New Documents"]</label>
+                    <span>
+                        <label class="toggle-switch">
+                            <input name="showOrphanage" type="checkbox" checked class="toggle-option">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row" id="docNameFilter">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label>@Localizer["Document"]</label>                    
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("DocNames") { 
+                        DataTextProperty = "DocName",                        
+                        Controller = "DocumentVerification",
+                        Action = "GetDocumentName",
+                        Area = "Shared",
+                        Data = @additionalData,
+                        EnablePaging = true,
+                        ValueMapper = "documentVerificationPage.caseNumberDetailValueMapper"
+                    })
+                </div>
+            </div>
+        </div>
+        <div class="form-row" id="createdByFilter">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label>@Localizer["Created By"]</label>
+                    @(Html.Kendo().MultiSelect()
+                        .Name("DocCreatedBys")
+                        .DataTextField("CreatedBy")
+                        .DataValueField("CreatedBy")
+                        .AutoBind(false)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetDocumentCreatedBy", "DocumentVerification", new { Area = "Shared" }).Data(additionalData);
+                            })
+                            .ServerFiltering(false);
+                        })
+                        )                   
+                </div>
+            </div>
+        </div>
+        <div class="form-row" id="uploadedDateFilter">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label>@Localizer["Uploaded Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromUploadedDate"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label>@Localizer["Uploaded Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToUploadedDate"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row" id="actionTypeFilter">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label>@Localizer["Action Type"]</label>
+                    @(Html.Kendo().MultiSelect()
+                        .Name("ActionTypes")
+                        .DataTextField("ActionType")
+                        .DataValueField("ActionType")
+                        .AutoBind(false)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetDocVerificationActionType", "DocumentVerification", new { Area = "Shared" }).Data(additionalData);
+                            })
+                            .ServerFiltering(false);
+                        })
+                        )                    
+                </div>
+            </div>
+        </div>
+        <div class="form-row" id="responsibleFilter">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label>@Localizer["Responsible"]</label>
+                    @(Html.Kendo().MultiSelect()
+                        .Name("Responsibles")
+                        .DataTextField("Responsible")
+                        .DataValueField("ResponsibleId")
+                        .AutoBind(false)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetResponsibleList", "DocumentVerification", new { Area = "Shared" }).Data(additionalData);
+                            })
+                            .ServerFiltering(false);
+                        })                        
+                        )
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group">
+                    <label for="ResponsibleSwitch">@Localizer["Has Responsible(s)?"]</label>
+                    <div>
+                        <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                            <label class="btn btn-outline">
+                                <input type="radio" name="HasResponsible" class="form-control" value="true" data-role="option"> @Localizer["Yes"]
+                            </label>
+                            <label class="btn btn-outline">
+                                <input type="radio" name="HasResponsible" class="form-control" value="false" data-role="option"> @Localizer["No"]
+                            </label>
+                            <label class="btn btn-outline active">
+                                <input type="radio" name="HasResponsible" checked class="form-control" value="" data-role="option"> @Localizer["All"]
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row" id="checkActFilter">
+            <div class="col">
+                <div class="form-group">
+                    <label for="CheckActSwitch">@Localizer["Check Action(s)?"]</label>
+                    <div>
+                        <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                            <label class="btn btn-outline active">
+                                <input type="radio" name="CheckAct" checked class="form-control" value="true" data-role="option"> @Localizer["Yes"]
+                            </label>
+                            <label class="btn btn-outline">
+                                <input type="radio" name="CheckAct" class="form-control" value="false" data-role="option"> @Localizer["No"]
+                            </label>
+                            <label class="btn btn-outline">
+                                <input type="radio" name="CheckAct" class="form-control" value="" data-role="option"> @Localizer["All"]
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="actionFilter" class="d-none">
+            <div class="form-row">
+                <div class="col">
+                    <div class="form-group">
+                        <label for="VerifiedSwitch">@Localizer["Verified?"]</label>
+                        <div>
+                            <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                                <label class="btn btn-outline">
+                                    <input type="radio" name="IsVerified" class="form-control" value="true" data-role="option"> @Localizer["Yes"]
+                                </label>
+                                <label class="btn btn-outline active">
+                                    <input type="radio" name="IsVerified" checked class="form-control" checked value="false" data-role="option"> @Localizer["No"]
+                                </label>
+                                <label class="btn btn-outline">
+                                    <input type="radio" name="IsVerified" class="form-control" value="" data-role="option"> @Localizer["All"]
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label>@Localizer["Action Created By"]</label>
+                        @(Html.Kendo().MultiSelect()
+                            .Name("ActCreatedBys")
+                            .DataTextField("CreatedBy")
+                            .DataValueField("CreatedBy")
+                            .AutoBind(false)
+                            .DataSource(source =>
+                            {
+                                source.Read(read =>
+                                {
+                                    read.Action("GetActionCreatedBy", "DocumentVerification", new { Area = "Shared" }).Data(additionalData);
+                                })
+                                .ServerFiltering(false);
+                            })
+                            )                       
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label>@Localizer["Action Date Created From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromActDateCreated"))
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label>@Localizer["Action Date Created To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToActDateCreated"))
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label>@Localizer["Due Date From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromDueDate"))
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label>@Localizer["Due Date To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToDueDate"))
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label>@attorneyLabel</label>
+                        @(Html.Kendo().MultiSelect()
+                            .Name("Attorneys")
+                            .DataTextField("Attorney")
+                            .DataValueField("Attorney")
+                            .AutoBind(false)
+                            .DataSource(source =>
+                            {
+                                source.Read(read =>
+                                {
+                                    read.Action("GetAttorneyList", "QuickDocketLookup", new { Area = "Shared" }).Data(additionalData);
+                                })
+                                .ServerFiltering(false);
+                            })
+                            .HeaderTemplate(ComboBoxHelper.GetHeaderTemplate(new Dictionary<string, int>() { { attorneyLabel, 250 }, { attorneyNameLabel, 500 } }))
+                            .ItemTemplate(ComboBoxHelper.GetItemTemplate(new Dictionary<string, int>() { { "Attorney", 250 }, { "AttorneyName", 500 } }))
+                            .AutoWidth(true)
+                            )                       
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="form-check form-check-inline">
+                        <label class="form-check-label mr-1" for="AttorneyFilter1">@Localizer["[1]"]</label>
+                        <input class="form-check-input" type="checkbox" name="AttorneyFilter1" id="AttorneyFilter1" checked value="A1">
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <label class="form-check-label mr-1" for="AttorneyFilter2">@Localizer["[2]"]</label>
+                        <input class="form-check-input" type="checkbox" name="AttorneyFilter2" id="AttorneyFilter2" checked value="A2">
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <label class="form-check-label mr-1" for="AttorneyFilter3">@Localizer["[3]"]</label>
+                        <input class="form-check-input" type="checkbox" name="AttorneyFilter3" id="AttorneyFilter3" checked value="A3">
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <label class="form-check-label mr-1" for="AttorneyFilter4">@Localizer["[4]"]</label>
+                        <input class="form-check-input" type="checkbox" name="AttorneyFilter4" id="AttorneyFilter4" checked value="A4">
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <label class="form-check-label mr-1" for="AttorneyFilter5">@Localizer["[5]"]</label>
+                        <input class="form-check-input" type="checkbox" name="AttorneyFilter5" id="AttorneyFilter5" checked value="A5">
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <label class="form-check-label mr-1" for="AttorneyFilterR">@Localizer["[Responsible]"]</label>
+                        <input class="form-check-input" type="checkbox" name="AttorneyFilterR" id="AttorneyFilterR" value="AR">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    documentVerificationPage.defaultResponsibleId = "@defaultResponsibleId";
+    documentVerificationPage.defaultSystems = "@Model.SystemType";
+</script>
+<style>
+    #documentVerificationSearchCaseInfoTabContent .form-check-label,
+    #documentVerificationSearchCaseInfoTabContent .btn-outline {
+        font-size: .8rem !important;
+    }
+</style>

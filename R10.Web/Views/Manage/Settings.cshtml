@@ -1,0 +1,549 @@
+﻿@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@model SettingsViewModel
+@{
+    var settings = await Settings.GetSetting();
+    var searchResultsPageSizeOptions = new List<SelectListItem>() { new SelectListItem() { Text = "Default", Value = "0" } };
+
+    foreach(var pageSize in settings.SearchResultsPageSizeOptions)
+    {
+        searchResultsPageSizeOptions.Add(new SelectListItem() { Text = pageSize.ToString(), Value = pageSize.ToString() });
+    }
+
+    var themeColors = Model.Theme.Colors.Select(c => new SelectListItem() { Value = c.Key, Text = c.Value }).ToList();
+    var isSystemUser = (await AuthorizationService.AuthorizeAsync(User, CPiAuthorizationPolicy.SystemUser)).Succeeded;
+}
+
+<div class="page-content">
+    <div id="userSettingStatus" class="alert alert-dismissible mt-4" role="alert" style="display: none;">
+        <button type="button" class="close" aria-label="Close" onclick="$('#userSettingStatus').hide()"><span aria-hidden="true">&times;</span></button>
+        <span class="status-message"></span>
+    </div>
+    <div class="row user-settings">
+        <div class="col-lg-6 col-xl-5">
+            <h5>@SharedLocalizer["Display Options"]</h5>
+            <ul class="list-group">
+                @if (Model.DefaultPage != null)
+                {
+                    @if (isSystemUser)
+                    {
+                        <li class="d-flex justify-content-between ">
+                            <label for="DefaultPageId">@SharedLocalizer["Default page"]</label>
+                            <span>
+                                @(Html.Kendo().DropDownList()
+                                    .Name("DefaultPageId").AutoWidth(true)
+                                    .DataTextField("Name")
+                                    .DataValueField("Id")
+                                    .OptionLabel(" ")
+                                    .Value(Model.DefaultPage.DefaultPageId.ToString())
+                                    .AutoBind(true)
+                                    .DataSource(source =>
+                                    {
+                                        source.Read(read =>
+                                        {
+                                            read.Action("GetDefaultPageList", "Manage");
+                                        })
+                                        .ServerFiltering(true);
+                                    })
+                                    .Events(e =>
+                                    {
+                                        e.Change("saveDefaultPage");
+                                    })
+                                    .HtmlAttributes(new { @class = "k-control", style = "min-width: 150px;" })
+                                    )
+                            </span>
+                        </li>
+                    }
+                }
+                @if (Model.UserPreferences != null)
+                {
+                    <li class="d-flex justify-content-between">
+                        <label for="Theme">@SharedLocalizer["Color theme"]</label>
+                        <span>
+                            @(Html.Kendo().DropDownList()
+                                                            .Name("Theme")
+                                                            .DataTextField("Text")
+                                                            .DataValueField("Value")
+                                                            .ValueTemplate("<i class='fas fa-square-full pr-2' style='color: #= data.Text #'></i><span class='theme-name'> #= data.Value #</span>")
+                                                            .Template("<i class='fas fa-square-full pr-2' style='color: #= data.Text #'></i><span class='theme-name'> #= data.Value #</span>")
+                                                            .Events(e => e.Change("saveTheme"))
+                                                            .Value(Model.UserPreferences.Theme)
+                                                            .BindTo(themeColors)
+                                                            .HtmlAttributes(new { @class = "k-control", style="min-width: 150px;" })
+                            )
+                        </span>
+                    </li>
+                    @if (isSystemUser)
+                    {
+                        <li class="d-flex justify-content-between">
+                            <label for="SearchResultsPageSize">@SharedLocalizer["Search results page size"]</label>
+                            <span>
+                                @(Html.Kendo().DropDownList()
+                                    .Name("SearchResultsPageSize")
+                                    .DataTextField("Text")
+                                    .DataValueField("Value")
+                                    .Events(e => e.Change("saveSearchResultsPageSize"))
+                                    .Value(Model.UserPreferences.SearchResultsPageSize.ToString())
+                                    .BindTo(searchResultsPageSizeOptions)
+                                    .HtmlAttributes(new { @class = "k-control" })
+                                    )
+                            </span>
+                        </li>
+                    }
+                }
+            </ul>
+
+        </div>
+    </div>
+    @if (Model.UserNotificationSettings != null)
+    {
+        <div class="row">
+            @if(User.IsInSystems(SystemType.HasQuickEmail))
+            {
+                <div class="col-lg-6 col-xl-5">
+                        <h5 class="pt-4">@SharedLocalizer["Quick Email"]</h5>
+                        <ul class="list-group">
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceiveQuickEmail">@SharedLocalizer["Receive Quick Emails"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceiveQuickEmail" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveQuickEmail" data-setting="ReceiveQuickEmail" class="toggle-option" onclick="saveEmailSetting(this, 'quick-email');">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                            <li class="d-flex justify-content-between">
+                                <label for="QuickEmailCopyToSelf">@SharedLocalizer["Send copy to myself"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="QuickEmailCopyToSelf" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailCopyToSelf" data-setting="QuickEmailCopyToSelf" class="notification-setting quick-email toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                            @if(User.IsInSystem(SystemType.Patent)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailPatent">@SharedLocalizer["Receive Patent emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailPatent" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('P')" data-setting="QuickEmailSystems" data-value="P" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.PatClearance)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailPatClearance">@SharedLocalizer["Receive Patent Clearance emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailPatClearance" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('E')" data-setting="QuickEmailSystems" data-value="E" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInRoles(SystemType.AMS, CPiPermissions.RegularUser)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailAMS">@SharedLocalizer["Receive Annuity Management emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailAMS" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('A')" data-setting="QuickEmailSystems" data-value="A" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.DMS)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailDMS">@SharedLocalizer["Receive Invention Disclosure emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailDMS" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('D')" data-setting="QuickEmailSystems" data-value="D" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.Trademark)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailTrademark">@SharedLocalizer["Receive Trademark emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailTrademark" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('T')" data-setting="QuickEmailSystems" data-value="T" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.SearchRequest)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailSearchRequest">@SharedLocalizer["Receive Trademark Request emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailSearchRequest" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('C')" data-setting="QuickEmailSystems" data-value="C" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.GeneralMatter)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveQuickEmailGeneralMatter">@SharedLocalizer["Receive General Matter emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveQuickEmailGeneralMatter" type="checkbox" checked="@Model.UserNotificationSettings.QuickEmailSystems.Contains('G')" data-setting="QuickEmailSystems" data-value="G" class="quick-email system-type toggle-option" @(Model.UserNotificationSettings.ReceiveQuickEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                </div>  
+            }
+            @if(User.IsInSystems(SystemType.HasWorkflow))
+            {
+                <div class="col-lg-6 col-xl-5">
+                        <h5 class="pt-4">@SharedLocalizer["Workflow"]</h5>
+                        <ul class="list-group">
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceiveWorkflowEmail">@SharedLocalizer["Receive Workflow emails"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceiveWorkflowEmail" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveWorkflowEmail" data-setting="ReceiveWorkflowEmail" class="toggle-option" onclick="saveEmailSetting(this, 'workflow');">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                            @if(User.IsInSystem(SystemType.Patent)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveWorkflowEmailPatent">@SharedLocalizer["Receive Patent emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveWorkflowEmailPatent" type="checkbox" checked="@Model.UserNotificationSettings.WorkflowSystems.Contains('P')" data-setting="WorkflowSystems" data-value="P" class="workflow system-type toggle-option" @(Model.UserNotificationSettings.ReceiveWorkflowEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.PatClearance)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveWorkflowEmailPatClearance">@SharedLocalizer["Receive Patent Clearance emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveWorkflowEmailPatClearance" type="checkbox" checked="@Model.UserNotificationSettings.WorkflowSystems.Contains('E')" data-setting="WorkflowSystems" data-value="E" class="workflow system-type toggle-option" @(Model.UserNotificationSettings.ReceiveWorkflowEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.DMS)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveWorkflowEmailDMS">@SharedLocalizer["Receive Invention Disclosure emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveWorkflowEmailDMS" type="checkbox" checked="@Model.UserNotificationSettings.WorkflowSystems.Contains('D')" data-setting="WorkflowSystems" data-value="D" class="workflow system-type toggle-option" @(Model.UserNotificationSettings.ReceiveWorkflowEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.Trademark)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveWorkflowEmailTrademark">@SharedLocalizer["Receive Trademark emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveWorkflowEmailTrademark" type="checkbox" checked="@Model.UserNotificationSettings.WorkflowSystems.Contains('T')" data-setting="WorkflowSystems" data-value="T" class="workflow system-type toggle-option" @(Model.UserNotificationSettings.ReceiveWorkflowEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.SearchRequest)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveWorkflowEmailSearchRequest">@SharedLocalizer["Receive Trademark Request emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveWorkflowEmailSearchRequest" type="checkbox" checked="@Model.UserNotificationSettings.WorkflowSystems.Contains('C')" data-setting="WorkflowSystems" data-value="C" class="workflow system-type toggle-option" @(Model.UserNotificationSettings.ReceiveWorkflowEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInSystem(SystemType.GeneralMatter)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveWorkflowEmailGeneralMatter">@SharedLocalizer["Receive General Matter emails"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveWorkflowEmailGeneralMatter" type="checkbox" checked="@Model.UserNotificationSettings.WorkflowSystems.Contains('G')" data-setting="WorkflowSystems" data-value="G" class="workflow system-type toggle-option" @(Model.UserNotificationSettings.ReceiveWorkflowEmail ? "" : "disabled")>
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                </div>
+            }
+            @if(User.IsInUserType(CPiUserType.User) && (
+                User.IsInRoles(SystemType.AMS, CPiPermissions.CanReceiveInstructionsNotifications) ||
+                User.IsInRoles(SystemType.RMS, CPiPermissions.CanReceiveInstructionsNotifications) ||
+                User.IsInRoles(SystemType.ForeignFiling, CPiPermissions.CanReceiveInstructionsNotifications) ||
+                User.IsInRoles(SystemType.Patent, CPiPermissions.CanReceiveInstructionsNotifications) ||
+                User.IsInRoles(SystemType.Trademark, CPiPermissions.CanReceiveInstructionsNotifications) ||
+                User.IsInRoles(SystemType.GeneralMatter, CPiPermissions.CanReceiveInstructionsNotifications)))
+            {
+                <div class="col-lg-6 col-xl-5">
+                        <h5 class="pt-4">@SharedLocalizer["Portfolio Review"]</h5>
+                        <ul class="list-group">
+                            @if(User.IsInRoles(SystemType.AMS, CPiPermissions.CanReceiveInstructionsNotifications)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveAMSInstructionNotification">@SharedLocalizer["Receive Annuity instruction notification"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveAMSInstructionNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveAMSInstructionNotification" data-setting="ReceiveAMSInstructionNotification" class="notification-setting toggle-option">
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInRoles(SystemType.ForeignFiling, CPiPermissions.CanReceiveInstructionsNotifications)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveFFInstructionNotification">@SharedLocalizer["Receive Foreign Filing instruction notification"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveFFInstructionNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveFFInstructionNotification" data-setting="ReceiveFFInstructionNotification" class="notification-setting toggle-option">
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if(User.IsInRoles(SystemType.RMS, CPiPermissions.CanReceiveInstructionsNotifications)) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveRMSInstructionNotification">@SharedLocalizer["Receive Renewal instruction notification"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveRMSInstructionNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveRMSInstructionNotification" data-setting="ReceiveRMSInstructionNotification" class="notification-setting toggle-option">
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                            @if((User.IsModuleEnabled(CPiModule.PatDeDocket) && User.IsInRoles(SystemType.Patent, CPiPermissions.CanReceiveInstructionsNotifications)) ||
+                                (User.IsModuleEnabled(CPiModule.TmkDeDocket) && User.IsInRoles(SystemType.Trademark, CPiPermissions.CanReceiveInstructionsNotifications)) ||
+                                (User.IsModuleEnabled(CPiModule.GMDeDocket) && User.IsInRoles(SystemType.GeneralMatter, CPiPermissions.CanReceiveInstructionsNotifications))) {
+                                <li class="d-flex justify-content-between">
+                                    <label for="ReceiveDeDocketInstructionNotification">@SharedLocalizer["Receive DeDocket instruction notification"]</label>
+                                    <span>
+                                        <label class="toggle-switch">
+                                            <input id="ReceiveDeDocketInstructionNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveDeDocketInstructionNotification" data-setting="ReceiveDeDocketInstructionNotification" class="notification-setting toggle-option">
+                                            <span class="slider round"></span>
+                                        </label>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                </div>
+            }   
+            @if(User.IsInUserType(CPiUserType.User) && User.IsInRoles(SystemType.Patent, CPiPermissions.FullRead))
+            {
+                <div class="col-lg-6 col-xl-5">
+                        <h5 class="pt-4">@SharedLocalizer["Patent Watch"]</h5>
+                        <ul class="list-group">
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceivePatentWatchEmail">@SharedLocalizer["Receive Patent Watch update emails"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceivePatentWatchEmail" type="checkbox" checked="@Model.UserNotificationSettings.ReceivePatentWatchEmail" data-setting="ReceivePatentWatchEmail" class="notification-setting toggle-option">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                        </ul>
+                </div>
+            }  
+            @if(User.IsInRoles(SystemType.DMS, CPiPermissions.Inventor) ||
+                User.IsInRoles(SystemType.DMS, CPiPermissions.CanAccessReview))
+            {
+                <div class="col-lg-6 col-xl-5">
+                        <h5 class="pt-4">@SharedLocalizer["Invention Disclosure"]</h5>
+                        <ul class="list-group">
+                        @if(User.IsInRoles(SystemType.DMS, CPiPermissions.CanAccessReview))
+                        {
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceiveDMSNewDisclosureNotification">@SharedLocalizer["Receive new disclosure notification"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceiveDMSNewDisclosureNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveDMSNewDisclosureNotification" data-setting="ReceiveDMSNewDisclosureNotification" class="notification-setting toggle-option">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li> 
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceiveDMSNewDiscussionNotification">@SharedLocalizer["Receive new discussion notification"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceiveDMSNewDiscussionNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveDMSNewDiscussionNotification" data-setting="ReceiveDMSNewDiscussionNotification" class="notification-setting toggle-option">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceiveDMSDiscussionReplyNotification">@SharedLocalizer["Receive discussion reply notification"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceiveDMSDiscussionReplyNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveDMSDiscussionReplyNotification" data-setting="ReceiveDMSDiscussionReplyNotification" class="notification-setting toggle-option">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                        }
+                        @if(User.IsInRoles(SystemType.DMS, CPiPermissions.Inventor))
+                        {
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceiveDMSInventorChangeNotification">@SharedLocalizer["Receive inventor change notification"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceiveDMSInventorChangeNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceiveDMSInventorChangeNotification" data-setting="ReceiveDMSInventorChangeNotification" class="notification-setting toggle-option">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                        }
+                        </ul>
+                </div>
+            }
+            @if(User.IsAdmin())
+            {
+                <div class="col-lg-6 col-xl-5">
+                        <h5 class="pt-4">@SharedLocalizer["Administration"]</h5>
+                        <ul class="list-group">
+                            <li class="d-flex justify-content-between">
+                                <label for="ReceivePendingRegistrationNotification">@SharedLocalizer["Receive pending registration notification"]</label>
+                                <span>
+                                    <label class="toggle-switch">
+                                        <input id="ReceivePendingRegistrationNotification" type="checkbox" checked="@Model.UserNotificationSettings.ReceivePendingRegistrationNotification" data-setting="ReceivePendingRegistrationNotification" class="notification-setting toggle-option">
+                                        <span class="slider round"></span>
+                                    </label>
+                                </span>
+                            </li>
+                        </ul>
+                </div>
+            } 
+        </div>
+    }
+</div>
+<style>
+    .user-settings .list-group li {
+        padding: 2px 0 2px 0;
+    }
+
+    .theme-name {
+        text-transform: capitalize;
+    }
+</style>
+
+<script>
+    function saveDefaultPage(e) {
+        saveSetting("@CPiSettings.DefaultPage", `{ DefaultPageId: ${this.selectedIndex > 0 ? this.dataItem(this.selectedIndex).Id : 0} }`, true);
+    }
+    function saveTheme(e) {
+        const theme = this.dataItem(this.selectedIndex).Value;
+        saveUserPreference(`{ Theme: "${theme.replace(" ", "-")}" }`, function () {
+            location.reload();
+        });
+    }
+    function saveSearchResultsPageSize(e) {
+        saveUserPreference(`{ SearchResultsPageSize: "${this.dataItem(this.selectedIndex).Value}" }`);
+    }
+    function saveUserPreference(setting, callback) {
+        saveSetting("@CPiSettings.UserPreferences", setting, true, callback);
+    }
+    function saveUserNotificationSettings(setting, callback) {
+        saveSetting("@CPiSettings.UserNotificationSettings", setting, false, callback);
+    }
+    function saveEmailSetting(e, group) {
+        const el = $(e);
+        const options = $(`.${group}.toggle-option`);
+        let setting = {};
+
+        setting[el.data("setting")] = el.is(':checked');
+        if (!el.is(':checked')) {
+            options.prop( "checked", false );   
+            options.attr("disabled", true);
+            options.each(function(index) {                
+                setting[$(this).data("setting")] = $(this).data("value") ? "" : false;
+            });
+        }
+        else {
+            options.removeAttr("disabled");
+        }
+
+        saveUserNotificationSettings(JSON.stringify(setting))
+    }
+    function saveSystemType(e) {
+        const settingName = $(e).data("setting");
+        const options = $(`.system-type[data-setting='${settingName}']`);
+        let setting = {};
+        let systems = [];
+
+        options.each(function(index) {
+            if ($(this).is(':checked'))
+                systems.push($(this).data("value"));
+        });
+
+        setting[settingName] = systems.join("");
+        saveUserNotificationSettings(JSON.stringify(setting))
+    }
+
+    function saveSetting(settingName, setting, refresh, callback) {
+        cpiLoadingSpinner.show();
+        $.ajax({
+            type: "POST",
+            url: "@Url.Action("SaveSetting", "Manage")",
+            data: { settingName: settingName, setting: setting, refresh: refresh },
+            dataType: "json",
+            success: function (data) {
+                cpiLoadingSpinner.hide();
+                if (callback !== undefined)
+                    callback();
+            },
+            error: function (data) {
+                cpiLoadingSpinner.hide();
+                cpiAlert.warning(data.responseText, function () {
+                    location.reload();
+                });
+            }
+        });
+    };
+
+    function showStatus(message, success) {
+        var $status = $("#userSettingStatus");
+
+        if (success) {
+            $status.addClass("alert-success");
+            $status.removeClass("alert-danger");
+        }
+        else {
+            $status.removeClass("alert-success");
+            $status.addClass("alert-danger");
+        }
+        $status.children(".status-message").text(message)
+        $status.show()
+    }
+
+    $(document).ready(function () {
+        $(document).off("click", ".user-settings .toggle-option");
+        $(document).on("click", ".user-settings .toggle-option", function (e) {
+            saveUserPreference(`{ ${$(this).data("setting")}: ${$(this).is(':checked')} }`);
+        });
+        $(document).off("click", ".notification-setting.toggle-option");
+        $(document).on("click", ".notification-setting.toggle-option", function (e) {
+            saveUserNotificationSettings(`{ ${$(this).data("setting")}: ${$(this).is(':checked')} }`);
+        });
+        $(document).off("click", ".system-type.toggle-option");
+        $(document).on("click", ".system-type.toggle-option", function (e) {
+            saveSystemType(e.target);
+        });
+    });
+</script>

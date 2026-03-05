@@ -1,0 +1,316 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PacSetting> Settings
+@{ 
+    var settings = await Settings.GetSetting();
+    int id = Model;
+    bool addMode = id == 0;
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var controller = "Questionnaire";     
+}
+
+@(Html.Kendo().Grid<PacQuestionGuide>()
+                    .Name("pacQuestionGuideGrid")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(p => p.OrderOfEntry)
+                                            .ClientTemplate($"<i class='fal fa-grip-lines sort-handler questionGuide-item-handler' title='{Localizer["Sort"]}'></i>")
+                                            .ClientHeaderTemplate("&nbsp;")
+                                            .Visible(fullModify)
+                                            .Width(5);
+                        columns.Bound(ma => ma.Question)
+                                            .Width(650)
+                                            .Title(Localizer["Question"])
+                                            .Editable("pacQuestionnairePage.isGridColumnEditable")
+                                            .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                        columns.Bound(ma => ma.Placeholder)
+                                            .Width(250)
+                                            .Title(Localizer["Placeholder"])
+                                            .Editable("pacQuestionnairePage.isGridColumnEditable")                                            
+                                            .Editable($"function (e) {{ var answerType = e.AnswerType.toLowerCase(); return answerType == 'string' || answerType == ''; }}")
+                                            .HtmlAttributes(new { @class = "placeholder-field " });
+                        columns.Bound(r => r.AnswerType)
+                                            .Title(Localizer["Answer Type"])
+                                            .ClientTemplate("#= (AnswerType == null) ? '': kendo.htmlEncode(AnswerType)#")
+                                            .EditorTemplateName("DropDownList")
+                                            .EditorViewData(new { 
+                                                action = "GetQuestionAnswerTypeData", 
+                                                controller = "Questionnaire", 
+                                                area = "PatClearance", 
+                                                property = "",
+                                                onSelect = "onSelect_AnswerType"
+                                            })
+                                            .Width(50)
+                                            .Editable($"function (e) {{ return e.QuestionId == 0 || e.CanEdit; }}")
+                                            .HtmlAttributes(new { @class = "answertype-field " });
+                        columns.Bound(c => c.ActiveSwitch)
+                                            .ClientTemplate("<i class='fa fal #: ActiveSwitch ? 'fa-check' : '' #'></i>").HtmlAttributes(new { @class = "text-center" })
+                                            .EditorTemplateName("CheckBox")
+                                            .HeaderHtmlAttributes(new { @class = "text-center" })
+                                            .Width(50);
+                        columns.Bound(c => c.RequiredOnSubmission)
+                                            .ClientTemplate("<i class='fa fal #: RequiredOnSubmission ? 'fa-check' : '' #'></i>").HtmlAttributes(new { @class = "text-center" })
+                                            .EditorTemplateName("CheckBox")
+                                            .HeaderHtmlAttributes(new { @class = "text-center" })
+                                            .Width(50);
+                        columns.Bound(c => c.AddToFuture)
+                                            .ClientTemplate("<i class='fa fal #: AddToFuture ? 'fa-check' : '' #'></i>").HtmlAttributes(new { @class = "text-center" })
+                                            .EditorTemplateName("CheckBox")
+                                            .HeaderHtmlAttributes(new { @class = "text-center" })
+                                            .Width(50);
+                        columns.Bound(c => c.AddCurrent)
+                                            .ClientTemplate("<i class='fa fal #: AddCurrent ? 'fa-check' : '' #'></i>").HtmlAttributes(new { @class = "text-center" })
+                                            .EditorTemplateName("CheckBox")
+                                            .HeaderHtmlAttributes(new { @class = "text-center" })
+                                            .Width(50);
+                        
+
+                        columns.Command(command =>
+                        {
+                            //if (detailPagePermission.CanDeleteRecord)
+                                command.Custom("Delete")
+                                        .Click("function(e) {pacQuestionnairePage.deleteGridRow(e,this)}")
+                                        .IconClass("k-icon fal fa-trash-alt")
+                                        .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                        .HtmlAttributes(new { @class = "grid-action" })
+                                        .Visible($"function(e) {{ return e.CanEdit; }}");
+
+                        }).Width(10);
+                    })
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .ToolBar(toolbar =>
+                    {
+                        if (detailPagePermission.CanAddRecord && !addMode)
+                        {
+                            toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                        }
+                        if (detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                        {
+                            toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                            toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                        }
+                    })
+                    .Editable(editable => editable
+                        .Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                        .Mode(GridEditMode.InCell)
+                        .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false)
+                        )
+
+                    .Pageable()
+                    .ClientDetailTemplateId("guideChildTemplate")
+                    .AutoBind(true)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Batch(true)
+                        .PageSize(settings.SubFormPageSize)
+                        .ServerOperation(false)
+                        .Model(model =>
+                        {
+                            model.Id(opt => opt.QuestionId);
+                            model.Field(opt => opt.Question).Editable(fullModify);
+                            model.Field(opt => opt.AnswerType).Editable(fullModify);
+                            model.Field(opt => opt.OrderOfEntry).Editable(false);
+                        })
+                        .Read(read => read.Action("QuestionGuideRead", controller, new { parentId = id }))
+                        .Update(update => update.Action("QuestionGuideUpdate", controller, new { parentId = id }))
+                        .Destroy(destroy => destroy.Action("QuestionGuideDelete", controller))
+                        .Events(events =>
+                        {
+                            events.Error("pageHelper.onGridError");
+                        })
+                    )
+                    .Events(events =>
+                    {
+                        @*events.DataBound("pacQuestionnairePage.onQuestionGuideDataBound");*@
+                    })
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+@(Html.Kendo().Sortable()
+    .For("#pacQuestionGuideGrid")
+    .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+    .Ignore(".guideChildGrid *") @*TO IGNORE SORTABLE ON CHILD GRIDS*@
+    .Cursor("grabbing")
+    .Handler(".questionGuide-item-handler")
+    .HintHandler("pageHelper.hint")
+    .PlaceholderHandler("pageHelper.placeholder")
+    .ContainerSelector("#pacQuestionGuideGrid tbody")
+    .Events(events => events.Change($"function (e) {{ pacQuestionnairePage.onGridReorder(e, '{Url.Action("QuestionGuideReorder", "Questionnaire")}') }}"))
+)
+<script id="guideChildTemplate" type="text/kendo-tmpl">
+    @(Html.Kendo().Grid<PacQuestionGuideChild>()
+            .Name("pacQuestionGuideChildGrid_#=QuestionId#")
+            .Columns(columns =>
+            {
+                columns.Bound(p => p.OrderOfEntry)
+                            .ClientTemplate($"<i class='fal fa-grip-lines sort-handler guideChild-item-handler' title='{Localizer["Sort"]}'></i>")
+                            .ClientHeaderTemplate("&nbsp;")
+                            .Visible(fullModify)
+                            .Width(2);
+                columns.Bound(ma => ma.Description)
+                    .Width(650)
+                    .Title(Localizer["Description"]);
+
+                columns.Command(command =>
+                    {
+                        command.Edit().UpdateText("Save").CancelText("Close");
+                        command.Destroy().IconClass("k-icon fal fa-trash-alt");
+                    }).Width(250);
+            })
+            .ToolBar(toolbar =>
+                {
+                    if (detailPagePermission.CanAddRecord && !addMode)
+                    {
+                        toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add New Question Child"]).HtmlAttributes(new { @class = "grid-action guideChildGrid" });
+                    }
+                })
+            .Editable(editable => editable
+                .Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                .Mode(GridEditMode.PopUp)
+                .TemplateName("GuideChildEditTemplate").Window(w => w.Title("New Question Child"))
+                .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(true)
+            )
+            .Events(events =>
+            {
+                events.DataBound("guideChildDataBound");
+                events.Edit("guideChildEdit");
+                events.Save("guideChildSave");
+            })
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .PageSize(settings.SubFormPageSize)
+                .Model(model =>
+                {
+                    model.Id(opt => opt.ChildId);
+                    model.Field(opt => opt.Description).Editable(fullModify);
+                    model.Field(opt => opt.OrderOfEntry).Editable(false);
+                })
+                .Read(read => read.Action("QuestionGuideChildRead", controller, new { parentId = "#=QuestionId#" }))
+                .Update(update => update.Action("QuestionGuideChildUpdate", controller, new { isUpdate = true, parentId = "#=QuestionId#" }))
+                .Create(create => create.Action("QuestionGuideChildUpdate", controller, new { isUpdate = false, parentId = "#=QuestionId#" }))
+                .Destroy(destroy => destroy.Action("QuestionGuideChildDelete", controller))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                    events.RequestEnd("guideChildRequestEnd");
+                })
+            )
+            .HtmlAttributes(new { @class = "guideChildGrid" })
+            .Pageable()
+            .ToClientTemplate()
+        )
+    @(Html.Kendo().Sortable()
+            .For("#pacQuestionGuideChildGrid_#=QuestionId#")
+            .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+            .Cursor("grabbing")
+            .Handler(".guideChild-item-handler")
+            .HintHandler("pageHelper.hint")
+            .PlaceholderHandler("pageHelper.placeholder")
+            .ContainerSelector("#pacQuestionGuideChildGrid_#=QuestionId#")
+            .Events(events =>
+            {
+                events.Change($"function (e) {{ pacQuestionnairePage.onGridReorder(e, '{Url.Action("QuestionGuideChildReorder", "Questionnaire")}') }}");
+            })
+            .ToClientTemplate()
+        )
+</script>
+<script>
+    var parentGridExpandedRows;
+
+    $(document).ready(function () {
+        var grid = $("#pacQuestionGuideGrid").data("kendoGrid");        
+        grid.bind("dataBound", guideDataBound);  
+    });
+
+    function guideDataBound(e) {
+        var grid = this;
+        var columns = e.sender.columns;        
+        grid.tbody.find("tr[role='row']").each(function () {
+            var row = grid.dataItem(this);
+            var rowTr = $('tr[data-uid="' + row.uid + '"] ');
+
+            if (row.QuestionId == 0 || row.CanEdit) {
+                $(rowTr).find(".answertype-field").addClass("editable-cell");
+            }
+
+            if (row.AnswerType.toLowerCase() == "string" || row.QuestionId == 0) {
+                $(rowTr).find(".placeholder-field").addClass("editable-cell");
+            }
+            else {
+                $(rowTr).find(".placeholder-field").removeClass("editable-cell");
+            }
+
+            //Disable hierachy grid
+            if (row.AnswerType != "Selection") {
+                $(rowTr).find(".k-hierarchy-cell a").remove();
+            }
+
+            //Persist expanded rows
+
+            if (parentGridExpandedRows) {                
+                if (row) {                    
+                    if ($.inArray(row.QuestionId, parentGridExpandedRows) >= 0) {                        
+                        grid.expandRow($('tr[data-uid=' + $(this).data('uid') + ']'));
+                    }
+                }
+            }
+        });
+    }
+
+    function onSelect_AnswerType(e) {
+        if (e.item) {
+            const row = $(`#${e.sender.element[0].id}`).closest("tr");
+            const grid = $("#pacQuestionGuideGrid").data("kendoGrid");
+            const dataItem = grid.dataItem(row);
+
+            if (e.dataItem.toLowerCase() != "string") {
+                dataItem.Placeholder = null;
+                $(row).find(".placeholder-field").html("");
+                $(row).find(".placeholder-field").removeClass("editable-cell");
+            }
+            else {
+                $(row).find(".placeholder-field").addClass("editable-cell");
+            }
+        }
+    }
+
+    //GUIDE CHILD GRID
+    function guideChildRequestEnd(e) {
+        if (e.type == 'update' || e.type == 'create' || e.type == 'destroy') {
+            pacQuestionnairePage.updateRecordStamps();
+            this.read();
+            pageHelper.showSuccess(e.response.success);
+
+            var parentGrid = $('#pacQuestionGuideGrid').data('kendoGrid');
+            parentGrid.dataSource.read();
+        }
+    }
+
+    function guideChildEdit(e) {
+        var arg = e;
+        arg.container.data('kendoWindow').bind('activate', function () {
+            arg.container.find("textarea[name='Description']").focus();
+        })
+    }
+
+    function guideChildSave(e) {        
+        //Keep parent row id (QuestionId) to persist expanded rows
+        var parentGrid = $("#pacQuestionGuideGrid").data("kendoGrid");
+        parentGridExpandedRows = $.map(parentGrid.tbody.children(':has(> .k-hierarchy-cell .k-i-collapse)'), function (row) {
+            var rowData = parentGrid.dataItem($(row));
+            return rowData.QuestionId;
+        });
+    }
+
+    function guideChildDataBound(e) {
+        var grid = this;
+        var columns = e.sender.columns;        
+        grid.tbody.find("tr[role='row']").each(function () {
+            var row = grid.dataItem(this);
+            if (!row.CanEdit) {                
+                $(this).find(".k-grid-edit").attr("hidden", true);
+                $(this).find(".k-grid-delete").attr("hidden", true);
+            }           
+        });
+    }
+</script>

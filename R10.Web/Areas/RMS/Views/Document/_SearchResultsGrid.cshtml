@@ -1,0 +1,32 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<RMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<RMSDoc>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.Name).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: DocId#", fromSearch = true }), "Name"));
+                    columns.Bound(m => m.Description);
+                    columns.Bound(m => m.IsEnabled).ClientTemplate("<i class='small fa fal #: IsEnabled ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(100);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("RenewalDocumentList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Document")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("rmsDocumentPage.searchResultGridError"))
+                .Events(events => events.RequestEnd("rmsDocumentPage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "Document")
+                .Data("rmsDocumentPage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.Name))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

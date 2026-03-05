@@ -1,0 +1,46 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<InventionResource> Localizer
+@model PatOfficeActionPrintViewModel
+
+@{
+    Layout = "";
+    var isDMSOn = User.IsSystemEnabled(SystemType.DMS);
+    var isGMOn = User.IsSystemEnabled(SystemType.GeneralMatter);
+}
+
+<form method="post"
+      id="ReportCriteriaForm"
+      data-url="@ViewBag.Url">
+    <div class="col-sm-12" hidden>
+        <div class="row">
+            <div class="col-sm-6" style="text-align:left">
+                <div class="form-group">
+                    <label for="IDs">@Localizer["Action Options"]</label>
+                    <input id="ActionsOption" asp-for="ActionsOption" type="text" value="0" />
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12" hidden>
+        <div class="form-group">
+            <label for="ReportFormat">@Localizer["Report Format"]</label>
+            <input id="ReportFormat" asp-for="ReportFormat" />
+        </div>
+        <div class="form-group">
+            <label for="IDs">@Localizer["IDs"]</label>
+            <input id="IDs" asp-for="IDs" type="text" value="" />
+        </div>
+        <div class="form-group">
+            <input id="DownloadName" type="text" value="@ViewBag.DownloadName" />
+        </div>
+    </div>
+</form>
+
+<script>
+    $(document).ready(function () {
+        var option = document.getElementById("rtsPublicDataTabAction_ActionDisplayOption_PLAct");
+        //if (option != null) {
+            document.getElementById("ActionsOption").value = option.value;
+        //}
+    });
+</script>

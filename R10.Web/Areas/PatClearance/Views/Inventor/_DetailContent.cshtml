@@ -1,0 +1,341 @@
+﻿@model PatInventorDetailViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ICountryLookupViewModelService CountryLookupService
+@*@inject ISystemSettings<PatSetting> Settings*@
+@{
+    var id = Model.InventorID;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    //var settings = await Settings.GetSetting();
+    //var isInventorAwardOn = settings.IsInventorAwardOn;
+
+    var childViewModel = new ChildViewModel { Id = id, Permission = detailPagePermission };
+}
+
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="InventorID" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label asp-for="LastName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="LastName" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="LastName"></span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label asp-for="FirstName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="FirstName" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="FirstName"></span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label asp-for="MiddleInitial"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="MiddleInitial" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="MiddleInitial"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="inventorDetailMainTab" data-toggle="tab" role="tab" aria-controls="inventorDetailMainTabContent" aria-selected="true" href="#inventorDetailMainTabContent">@Localizer["Inventor Info"] </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="inventorDetailAddressTab" data-toggle="tab" role="tab" aria-controls="inventorDetailAddressTabContent" aria-selected="false" href="#inventorDetailAddressTabContent">@Localizer["Address"]</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="inventorDetailPOBoxAddressTab" data-toggle="tab" role="tab" aria-controls="inventorDetailPOBoxAddressTabContent" aria-selected="false" href="#inventorDetailPOBoxAddressTabContent">@Localizer["PO Box"]</a>
+        </li>
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" id="inventorDetailRemarksTab" data-toggle="tab" role="tab" aria-controls="inventorDetailRemarksTabContent" aria-selected="false" href="#inventorDetailRemarksTabContent">@Localizer["Remarks"]</a>
+            </li>
+        }
+        @*@if (isInventorAwardOn)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="inventorAppAwardTab" data-toggle="tab" role="tab" aria-controls="inventorAppAwardTabContent" aria-selected="false" href="#inventorAppAwardTabContent">@Localizer["Awards"]</a>
+            </li>
+        }*@
+    </ul>
+    <div class="tab-content">
+        <div class="tab-pane page-content cpiMainEntry show active" id="inventorDetailMainTabContent" role="tabpanel" aria-labelledby="inventorDetailMainTab">
+            <div class="form-row">
+                <div class="col-sm-6 col-md-6 col-lg-3 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="Greeting"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="Greeting" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="Greeting"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-sm-6 col-md-6 col-lg-3 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="Language"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="Language" readonly />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.LanguageWithLink("Language", Model.Language))
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="form-row mt-4">
+                <div class="col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="PhoneNumber"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="PhoneNumber" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="PhoneNumber"></span>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="FaxNumber"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="FaxNumber" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="FaxNumber"></span>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="MobileNumber"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="MobileNumber" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="MobileNumber"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="EMail"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="EMail" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="EMail"></span>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="WebSite"></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control form-control-sm" asp-for="WebSite" asp-is-readonly="@isReadOnly" />
+                            @if (!string.IsNullOrEmpty(Model.WebSite))
+                            {
+                                <div class="input-group-append">
+                                    <button class="btn btn-outline-secondary p-0 pl-2 pr-2" type="button" onClick="window.open('@Model.WebSite')" title="@Localizer["Open website in new window."]"><i class="fal fa-external-link"></i></button>
+                                </div>
+                            }
+                        </div>
+                        <span asp-validation-for="WebSite"></span>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="EmployeeID"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="EmployeeID" asp-is-readonly="@isReadOnly" />
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="tab-pane page-content cpiMainEntry" id="inventorDetailAddressTabContent" role="tabpanel" aria-labelledby="inventorDetailAddressTab">
+            <div class="form-row">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="Address1"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="Address1" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="Address1"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <input type="text" class="form-control form-control-sm" asp-for="Address2" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Address2"></span>
+                </div>
+            </div>
+            <div class="form-row pt-1">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <input type="text" class="form-control form-control-sm" asp-for="Address3" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Address3"></span>
+                </div>
+            </div>
+            <div class="form-row pt-1 pb-1">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <input type="text" class="form-control form-control-sm" asp-for="Address4" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Address4"></span>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="City"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="City" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="City"></span>
+                    </div>
+                </div>
+                <div class="col-md-5 col-lg-4 col-xl-3">
+                    <div class="form-group float-label">
+                        <label asp-for="State"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="State" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="State"></span>
+                    </div>
+                </div>
+                <div class="col-md-4 col-lg-2 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="ZipCode"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="ZipCode" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="ZipCode"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-4 col-lg-3 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="Country"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="Country" disabled />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CountryWithLink("Country", countryLabel, countryNameLabel, Model.Country, showLinkButton: User.IsInSystem(CountryLookupService.CountrySource)))
+                            <span asp-validation-for="Country"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-8 col-lg-9 col-xl-7">
+                    <div class="form-group float-label">
+                        <label for="Country_@(ViewData["PageId"])_Name">@Localizer["Country Name"]</label>
+                        <input type="text" class="form-control form-control-sm" id="Country_@(ViewData["PageId"])_Name" readonly="readonly" asp-for="CountryName" />
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane page-content cpiMainEntry" id="inventorDetailPOBoxAddressTabContent" role="tabpanel" aria-labelledby="inventorDetailPOBoxAddressTab">
+            <div class="form-row">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="POAddress1"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="POAddress1" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="POAddress1"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <input type="text" class="form-control form-control-sm" asp-for="POAddress2" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="POAddress2"></span>
+                </div>
+            </div>
+            <div class="form-row pt-1">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <input type="text" class="form-control form-control-sm" asp-for="POAddress3" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="POAddress3"></span>
+                </div>
+            </div>
+            <div class="form-row pt-1 pb-1">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <input type="text" class="form-control form-control-sm" asp-for="POAddress4" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="POAddress4"></span>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-7 col-lg-6 col-xl-4">
+                    <div class="form-group float-label">
+                        <label asp-for="POCity"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="POCity" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="POCity"></span>
+                    </div>
+                </div>
+                <div class="col-md-5 col-lg-4 col-xl-3">
+                    <div class="form-group float-label">
+                        <label asp-for="POState"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="POState" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="POState"></span>
+                    </div>
+                </div>
+                <div class="col-md-4 col-lg-2 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="POZipCode"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="POZipCode" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="POZipCode"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-4 col-lg-3 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="POCountry"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="POCountry" disabled />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CountryWithLink("POCountry", countryLabel, countryNameLabel, Model.POCountry, showLinkButton: User.IsInSystem(CountryLookupService.CountrySource)))
+                            <span asp-validation-for="POCountry"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-8 col-lg-9 col-xl-7">
+                    <div class="form-group float-label">
+                        <label for="POCountry_@(ViewData["PageId"])_Name">@Localizer["Country Name"]</label>
+                        <input type="text" class="form-control form-control-sm" id="POCountry_@(ViewData["PageId"])_Name" readonly="readonly" asp-for="POCountryName" />
+                    </div>
+                </div>
+            </div>
+        </div>
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane page-content cpiMainEntry" id="inventorDetailRemarksTabContent" role="tabpanel" aria-labelledby="inventorDetailRemarksTab">
+                <div class="form-row">
+                    <div class="col">
+                        <textarea class="form-control form-control-sm" rows="12" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks">Remarks</textarea>
+                    </div>
+                </div>
+            </div>
+        }
+        @*@if (isInventorAwardOn)
+        {
+            <div class="tab-pane page-content @(addMode ? null : "show")" id="inventorAppAwardTabContent" role="tabpanel" aria-labelledby="inventorAppAwardTab">
+                <div class="col-sm-12">
+                    <div class="form-control-grid">
+                        @await Html.PartialAsync("_InventorAppAwards", childViewModel)
+                    </div>
+
+                </div>
+            </div>
+        }*@
+    </div>
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<div class="cpiContainerPopup"></div>
+<script>
+    @*patInventorPage.editableGrids = [
+            {
+            title: '@Localizer["Inventor App Awards"]', name: 'inventorAppAwardsGrid', isDirty: false, filter: { inventorId: @id},
+            afterSubmit: patInventorPage.updateRecordStamps
+            }
+    ];*@
+</script>

@@ -1,0 +1,21 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["Invention"];
+    ViewData["ActivePage"] = "inventionPage"; //js filename
+}
+
+@if (Model.Page == PageType.Search)
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+
+    <script>
+        $(document).ready(function () {
+            inventionPage.caseNumberSearchValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "Invention")";
+        });
+    </script>
+}
+else
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+}

@@ -1,0 +1,43 @@
+﻿@model List<RTSLSDEventOutput>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@*@if (Model.Count > 0)
+    {
+        <div class="d-flex">
+            <div style="width:100px">@Localizer["Event Date"]</div>
+            <div style="width:80px">@Localizer["Kind Code"]</div>
+            <div>@Localizer["Description"]</div>
+        </div>
+        foreach (var item in Model)
+        {
+            <div class="d-flex">
+                <div style="width:100px">@item.EventDate.FormatToDisplay()</div>
+                <div style="width:50px">@item.EventCode</div>
+                <div>@item.EventDesc</div>
+            </div>
+        }
+    }*@
+<div>
+    @(Html.Kendo().Grid(Model)
+                .Name($"patentWatchLSDEvents-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(e => e.EventDate).Format("{0:dd-MMM-yyyy}");
+                    columns.Bound(e => e.EventCode);
+                    columns.Bound(e => e.EventDesc);
+                })
+                //.ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(true)
+               // .Pageable(page => page.PageSizes(true).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .DataSource(dataSource => dataSource
+                .Ajax()
+                .PageSize(settings.SubFormPageSize).ServerOperation(false).Sort(sort => sort.Add(e => e.EventDate).Descending())
+                )
+                .HtmlAttributes(new { @class = "k-grid-border mb-3" })
+                )
+</div>

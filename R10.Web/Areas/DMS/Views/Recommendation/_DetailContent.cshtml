@@ -1,0 +1,74 @@
+﻿@model DMSRecommendation
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var id = Model.RecommendationId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="RecommendationId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Recommendation"></label>
+                    <input class="form-control form-control-sm" asp-for="Recommendation" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="Recommendation"></span>
+                </div>
+            </div>
+            <div class="col col-sm-3 col-md-3 col-lg-3 col-xl-3">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="IsGenInvention" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="IsGenInvention" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="IsGenInvention"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="DisclosureStatus"></label>
+                    @if (fullModify)
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                            name: "DisclosureStatus",
+                            action: "GetDisclosureEditableStatusList",
+                            labels: new string[] { Localizer["Status"], Localizer["Description"] },
+                            columns: new string[] { "DisclosureStatus", "Description" },
+                            defaultValue: Model.DisclosureStatus
+                           ))
+                        <span asp-validation-for="DisclosureStatus"></span>
+                    }
+                    else
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="DisclosureStatus" readonly />
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>

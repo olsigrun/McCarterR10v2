@@ -1,0 +1,167 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = "tmkDelegationUtility";
+}
+
+<style>
+    .k-multiselect-wrap {
+        max-height: 200px !important;
+        overflow: auto !important;
+    }
+</style>
+<form id="delUtilUpdateCriteriaForm" data-confirm="@Localizer["Please Confirm"]"
+      data-clear-task-msg="@Localizer["This action will clear the delegated tasks using the criteria you entered. Do you want to continue?"]" 
+      data-delegate-task-msg="@Localizer["This action will delegate tasks using the criteria you entered. Do you want to continue?"]"
+      data-delegate-to-msg="@Localizer["Delegate To is required"]"
+      data-completed-msg="@Localizer["Update Completed"]"
+      data-greater-date-msg="@Localizer["To Date should be later than From Date"]" 
+      data-less-date-msg="@Localizer["From Date should be earlier than To Date"]"> 
+
+    <div class="container-fluid">
+        <div class="clear-criteria">
+           <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="FilDateFrom">@Localizer["Due Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFrom"))
+                    <span data-for="DueDateFrom" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="FilDateTo">@Localizer["To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateTo"))
+                    <span data-for="DueDateTo" class="k-invalid-msg"></span>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="DelegatedUser">@Localizer["Delegated User"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "DelegatedUser", textProperty = "DelegatedUser", valueProperty="UserId", controller = "TmkDelegationUtility", action = "GetDelegatedUserPicklistData", area = "Trademark", listWidth=450, screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="DelegatedGroup">@Localizer["Delegated Group"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "DelegatedGroup", textProperty = "DelegatedGroup", valueProperty="GroupId", controller = "TmkDelegationUtility", action = "GetDelegatedGroupPicklistData", area = "Trademark", screen = screen })
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="ActionType">@Localizer["Action Type"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionType", textProperty = "ActionType", controller = "TmkDelegationUtility", action = "GetDelegatedActionTypePicklistData", area = "Trademark", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="ActionDue">@Localizer["Action Due"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionDue", textProperty = "ActionDue", controller = "TmkDelegationUtility", action = "GetDelegatedActionDuePicklistData", area = "Trademark", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Indicator">@Localizer["Indicator"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Indicator", textProperty = "Indicator", controller = "TmkDelegationUtility", action = "GetDelegatedIndicatorPicklistData", area = "Trademark", screen = screen })
+                </div>
+             </div>
+        </div>
+
+        <div class="delegate-criteria d-none">
+            <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="FilDateFrom">@Localizer["Due Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFromDelegate"))
+                    <span data-for="DueDateFrom" class="k-invalid-msg"></span>
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="FilDateTo">@Localizer["To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateToDelegate"))
+                    <span data-for="DueDateTo" class="k-invalid-msg"></span>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="ActionType">@Localizer["Action Type"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionTypeDelegate", textProperty = "ActionType", controller = "TmkDelegationUtility", action = "GetDelegateToActionTypePicklistData", area = "Trademark", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="ActionDue">@Localizer["Action Due"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionDueDelegate", textProperty = "ActionDue", controller = "TmkDelegationUtility", action = "GetDelegateToActionDuePicklistData", area = "Trademark", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="Indicator">@Localizer["Indicator"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "IndicatorDelegate", textProperty = "Indicator", controller = "TmkDelegationUtility", action = "GetDelegateToIndicatorPicklistData", area = "Trademark", screen = screen })
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-4">
+                    <label for="DelegatedUser">@Localizer["Delegated User"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "DelegatedUserDelegate", textProperty = "DelegatedUser", valueProperty="UserId", controller = "PatDelegationUtility", action = "GetDelegatedUserPicklistData", area = "Patent", listWidth=450, screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-4">
+                    <label for="DelegatedGroup">@Localizer["Delegated Group"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "DelegatedGroupDelegate", textProperty = "DelegatedGroup", valueProperty="GroupId", controller = "PatDelegationUtility", action = "GetDelegatedGroupPicklistData", area = "Patent", screen = screen })
+                </div>
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-4 reassign">
+                    @Html.Kendo().CheckBox().Name($"ReassignDelegate_{screen}").Checked(true).Label(@Localizer["Reassign?"])
+                </div>
+
+            </div>
+            <div class="form-row">
+                <div class="form-group float-label col-xl-3 col-lg-3 col-md-4 col-8">
+                    <label for="DelegatedTo" class="required">@Localizer["Delegate To"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("DelegateTo") {DataTextProperty="Name",DataValueProperty="Id",Action="GetAvailableGroupAndUser",Screen = screen})
+                </div>
+            </div>
+        </div>
+    </div>
+
+</form>
+
+<style>
+    .k-invalid {
+        border-color: var(--bg-danger) !important;
+    }
+
+    .btn {
+        font-size: 0.75rem;
+    }
+      .reassign label {
+        padding-left:10px;
+    }
+</style>
+
+<script>
+    $(function () {
+        var container = $("#delUtilUpdateCriteriaForm");
+        var validator = container.kendoValidator().data("kendoValidator");
+
+        $("#DueDateFrom_").attr("data-lessdate-field", "DueDateTo_");
+        $("#DueDateTo_").attr("data-greaterdate-field", "DueDateFrom_");
+
+        $("#DueDateFromDelegate_").attr("data-lessdate-field", "DueDateToDelegate_");
+        $("#DueDateToDelegate_").attr("data-greaterdate-field", "DueDateFromDelegate_");
+
+        container.kendoValidator({
+            rules: {
+                lessThanDate: function (input) {
+                    if (input.is("[data-lessdate-field]") && input.val() != "") {
+                        var date = new Date(input.val()),
+                            otherDate = $("[id='" + input.data("lessdateField") + "']");
+                        if (otherDate.val() != "") {
+                            validator.validateInput(otherDate);
+                            return date == null || new Date(otherDate.val()) > date;
+                        }
+                    }
+                    return true;
+                },
+                greaterdate: function (input) {
+                    if (input.is("[data-greaterdate-field]") && input.val() != "") {
+                        var date = new Date(input.val()),
+                            otherDate = new Date($("[id='" + input.data("greaterdateField") + "']").val());
+                        validator.validateInput($("[id='" + input.data("greaterdateField") + "']"));
+                        return otherDate == null || otherDate < date;
+                    }
+                    return true;
+                }
+            },
+            messages: {
+                greaterdate: container.data("greater-date-msg"),
+                lessThanDate: container.data("less-date-msg")
+            }
+        });
+
+    });
+
+</script>

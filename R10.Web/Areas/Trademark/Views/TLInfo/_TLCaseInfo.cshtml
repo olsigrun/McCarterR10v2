@@ -1,0 +1,124 @@
+﻿@model TLSearchBiblioDTO
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var imageFile = (int)ViewBag.ImageFile;
+    var imageTitle = Localizer["Image from PTO"];
+}
+
+    <div class="row">
+        <div class="col-md-6">
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="AppNo"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="AppNo" readonly />
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="FilDate"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="FilDate" value="@Model.FilDate.FormatToDisplay()" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="RegNo"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="RegNo" readonly />
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="RegDate"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="RegDate" value="@Model.RegDate.FormatToDisplay()" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="PubNo"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="PubNo" readonly />
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="PubDate"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="PubDate" value="@Model.PubDate.FormatToDisplay()" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="AllowanceDate"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="AllowanceDate" value="@Model.AllowanceDate.FormatToDisplay()" readonly />
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                    <label asp-for="NextRenewalDate"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="NextRenewalDate" value="@Model.NextRenewalDate.FormatToDisplay()" readonly />
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="Owner"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="Owner" readonly />
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label asp-for="OwnerAddress"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="OwnerAddress" readonly />
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md">
+                    <div class="form-group float-label">
+                        <label asp-for="TrademarkName"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="TrademarkName" readonly />
+                    </div>
+                </div>
+            </div>
+
+
+        </div>
+        <div class="col-md-4">
+            <div class="default-image">
+                <div class="content">
+                    @if (imageFile > 0)
+                    {
+                        @*<img class="type-image" title="@imageTitle" src="@Url.ImageLink("Trademark", $"{imageFile.ToString()}.jpg")">*@
+                        <img class="type-image" title="@imageTitle" src="@Url.Content($"~/FileViewer/GetImage?system=Trademark&filename={imageFile.ToString()}.jpg&screenCode=tl&key={Model.TLTmkId}")">
+                        <div class="title">@imageTitle</div>
+                    }
+                    else
+                    {
+                        <span class="no-image" title="@Localizer["Image not found"]"><i class="fas fa-image fa-3x"></i></span>
+                    }
+
+                </div>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(Model.AppNo))
+        {
+            <div class="col-md-2">
+                <a class="nav-link d-flex justify-content-end to-record-clear" href="#" title="@Localizer["Clear PTO data"]" data-message="@Localizer["This action will delete the downloaded Trademark Office data and data update history for this record."]" role="button"><i class="fal fa-trash-alt pr-2"></i><span>@Localizer["Clear PTO data"]</span></a>
+            </div>
+        }
+
+    </div>
+<style>
+    .to-record-clear {
+        font-size: .9rem;
+    }
+</style>

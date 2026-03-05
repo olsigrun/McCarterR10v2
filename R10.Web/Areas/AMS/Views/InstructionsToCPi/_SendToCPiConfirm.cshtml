@@ -1,0 +1,43 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var hasConfirmationLetter = settings.HasConfirmation;
+    var hasAgentResponsibilityLetter = settings.HasAgentResp;
+    var hasStatusUpdate = User.IsAMSIntegrated() && settings.HasStatusUpdate;
+
+    var isConfirmChecked = settings.IsConfirmChecked;
+    var isAgentRespChecked = settings.IsAgentRespChecked;
+    var isStatusUpdateChecked = settings.IsStatusUpdateChecked;
+    var isSendRemindersToAttorney = settings.IsSendRemindersToAttorney;
+}
+    <form id="SendInstructionsToCPi" method="post" >
+        <input type="hidden" name="Token" value="" />
+        <ul class="list-group pb-4 options">
+            @if (hasConfirmationLetter)
+            {
+                <li class="d-flex justify-content-between">
+                    <label for="SendConfirmationLetter">@Localizer[isSendRemindersToAttorney ? "Send Attorney Confirmation" : $"Send {settings.LabelClient} Confirmation"]</label>
+                    <span><label class="toggle-switch"><input id="SendConfirmationLetter" name="SendConfirmationLetter" type="checkbox" class="toggle-option" @checked(isConfirmChecked ? "checked" : "")><span class="slider round"></span></label></span>
+                </li>
+            }
+            @if (hasAgentResponsibilityLetter)
+            {
+                <li class="d-flex justify-content-between">
+                    <label for="SendAgentResponsibilityLetter">@Localizer[$"Send {settings.LabelAgent} Responsibility"]</label>
+                    <span><label class="toggle-switch"><input id="SendAgentResponsibilityLetter" name="SendAgentResponsibilityLetter" type="checkbox" class="toggle-option" @checked(isAgentRespChecked ? "checked" : "")><span class="slider round"></span></label></span>
+                </li>
+            }
+            @*Option to show status update screen is in success confirmation popup*@
+            @*@if (hasStatusUpdate)
+            {
+                <li class="d-flex justify-content-between">
+                    <label for="ShowStatusUpdate">@Localizer["Show Status Update"]</label>
+                    <span><label class="toggle-switch"><input id="ShowStatusUpdate" name="ShowStatusUpdate" type="checkbox" class="toggle-option" @checked(isStatusUpdateChecked ? "checked" : "")><span class="slider round"></span></label></span>
+                </li>
+            }*@
+        </ul>
+        <div class="message">
+            @Localizer["Instructions will be sent to CPI. Please click Instruct CPI to continue."]
+        </div>
+    </form>

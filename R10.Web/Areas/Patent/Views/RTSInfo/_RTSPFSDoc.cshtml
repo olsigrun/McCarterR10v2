@@ -1,0 +1,26 @@
+﻿@model List<RTSSearchPFSDocDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchPFSDocGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(p => p.KD);
+                      columns.Bound(p => p.AppNo);
+                      columns.Bound(p => p.AppDate).Format("{0:dd-MMM-yyyy}");
+                      columns.Bound(p => p.DocumentNo);
+                      columns.Bound(p => p.PubDate).Format("{0:dd-MMM-yyyy}");
+                      columns.Bound(p => p.ApplicantName);
+                  })
+               //   .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

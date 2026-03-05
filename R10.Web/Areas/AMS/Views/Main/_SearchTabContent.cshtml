@@ -1,0 +1,509 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject ISystemSettings<PatSetting> PatSettings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var patSettings = await PatSettings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var agentLabel = Localizer[settings.LabelAgent];
+    var agentNameLabel = Localizer[settings.LabelAgentName];
+    var agentRefLabel = Localizer[settings.LabelAgentRef];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+    var ownerLabel = Localizer[settings.LabelOwner];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var showClientRef = settings.HasClientRef;
+
+    var isAMSIntegrated = User.IsAMSIntegrated();
+    var isProductsOn = settings.IsProductsOn && (isAMSIntegrated ?
+                        patSettings.IsProductsOn && (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessProducts)).Succeeded :
+                        (await AuthService.AuthorizeAsync(User, AMSAuthorizationPolicy.CanAccessProducts)).Succeeded);
+    var isLicenseesOn = isAMSIntegrated ? settings.IsLicenseesOn && patSettings.IsLicenseesOn : settings.IsLicenseesOn;
+}
+
+<div class="tab-content search page-content">
+
+    <div class="tab-pane show active" id="amsMainSearchCaseInfoTabContent" role="tabpanel" aria-labelledby="amsMainSearchCaseInfoTab">
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@caseNumberLabel</label>
+                    @*@await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = $"{ViewBag.ActivePage}.caseNumberSearchValueMapper" })*@
+                    @*TODO value mapper*@
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("Country", countryLabel, countryNameLabel))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CountryName">@Localizer["Country Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryName", action = "GetCountryList" })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="SubCase">@Localizer["Sub Case"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "SubCase" })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CPITitle">@Localizer["Title"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPITitle", action = "GetCPITitleList", listWidth = 500 })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CPIClientCode">@Localizer["CPI Code"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIClientCode" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CaseTypeOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CaseTypeOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="CPICaseType">@Localizer["Case Type"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("CPICaseType") { DataTextProperty = "CPICaseType", Controller = "Main" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CPIStatusOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CPIStatusOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="CPIStatus">@Localizer["Status"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("CPIStatus") { DataTextProperty = "CPIStatus", Controller = "Main" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CPIStatusOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CPITaxScheduleOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="CPIStatus">@Localizer["Tax Schedule"]</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("CPITaxSchedule") { DataTextProperty = "CPITaxSchedule", Controller = "Main" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group">
+                    <label for="PatApplicationStatus.ActiveSwitch">@Localizer["Status Type"]</label>
+                    <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                        <label class="btn btn-outline">
+                            <input type="radio" name="PatApplicationStatus.ActiveSwitch" class="form-control" value="true" data-role="option"> @Localizer["Active"]
+                        </label>
+                        <label class="btn btn-outline">
+                            <input type="radio" name="PatApplicationStatus.ActiveSwitch" class="form-control" value="false" data-role="option"> @Localizer["Inactive"]
+                        </label>
+                        <label class="btn btn-outline active">
+                            <input type="radio" name="PatApplicationStatus.ActiveSwitch" class="form-control" value="" data-role="option"> @Localizer["All"]
+                        </label>
+                    </div>
+                </div>
+                @if (isAMSIntegrated)
+                {
+                    <div class="form-row">
+                        <div class="col-md-4">
+                            <div class="form-group d-flex justify-content-between">
+                                <label class="label" for="OrphanOnly">@Localizer["Show Orphan Records Only?"]</label>
+                                <label class="toggle-switch">
+                                    <input id="OrphanOnly" name="OrphanOnly" type="checkbox" class="toggle-option">
+                                    <span class="slider round"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="tab-pane show active" id="amsMainSearchEntitesTabContent" role="tabpanel" aria-labelledby="amsMainSearchEntitesTab">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIClient">@clientLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("CPIClient", clientLabel, clientNameLabel))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Client.ClientName">@clientNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Client.ClientName", textProperty = "ClientName", action = "GetClientNameList" })
+                </div>
+            </div>
+            @if (showClientRef)
+            {
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ClientRef">@clientRefLabel</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "ClientRef", action = "GetClientRefList" })
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIAgent">@agentLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AgentCode("CPIAgent", agentLabel, agentNameLabel))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Agent.AgentName">@agentNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Agent.AgentName", textProperty = "AgentName", action = "GetAgentNameList", })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ClientRef">@agentRefLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIAgentRef" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIAttorney">@attorneyLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyCode("CPIAttorney", attorneyLabel, attorneyNameLabel))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Attorney.AttorneyName">@attorneyNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney.AttorneyName", textProperty = "AttorneyName", action = "GetAttorneyNameList", })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIOwner">@ownerLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIOwner", action = "GetOwnerNameList", })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIInventors">@Localizer["Inventor"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIInventors", action = "GetInventorNameList", })
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="tab-pane show active" id="amsMainSearchBiblioInfoTabContent" role="tabpanel" aria-labelledby="amsMainSearchBiblioInfoTab">
+        <div class="form-row">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CPIAppNo">@Localizer["Application No"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIAppNo" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIFilDateFrom">@Localizer["Filing Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIFilDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIFilDateTo">@Localizer["Filing Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIFilDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CPIPubNo">@Localizer["Publication No"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIPubNo" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIPubDateFrom">@Localizer["Publication Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIPubDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIPubDateTo">@Localizer["Publication Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIPubDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CPIPatNo">@Localizer["Patent No"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CPIPatNo" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIIssDateFrom">@Localizer["Issue Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIIssDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIIssDateTo">@Localizer["Issue Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIIssDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIExpireDateFrom">@Localizer["Expiration Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIExpireDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CPIExpireDateTo">@Localizer["Expiration Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CPIExpireDateTo"))
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="amsMainSearchAnnuitiesInfoTabContent" class="tab-pane">
+        <div class="form-row">
+            <div class="col-md-4">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="AMSDue.OutstandingOnly">@Localizer["With Outstanding Annuities Only"]</label>
+                    <label class="toggle-switch">
+                        <input id="AMSDue.OutstandingOnly" name="AMSDue.OutstandingOnly" type="checkbox" class="toggle-option">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.AnnuityYear">@Localizer["Annuity Year"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSDue.AnnuityYear", textProperty = "AnnuityYear", controller = "AnnuitiesDue" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.AnnuityDueDateFrom">@Localizer["Due Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.AnnuityDueDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.AnnuityDueDateTo">@Localizer["Due Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.AnnuityDueDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.CPIPaymentDateFrom">@Localizer["Payment Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.CPIPaymentDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.CPIPaymentDateTo">@Localizer["Payment Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.CPIPaymentDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.CPIReceiptPostDateFrom">@Localizer["Receipt Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.CPIReceiptPostDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.CPIReceiptPostDateTo">@Localizer["Receipt Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.CPIReceiptPostDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.CPIInvoiceNo">@Localizer["Invoice Number"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "AMSDue.CPIInvoiceNo", textProperty = "CPIInvoiceNo", controller = "AnnuitiesDue" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.ClientInstructionSentToCPIFrom">@Localizer["Sent to CPI Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.ClientInstructionSentToCPIFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="AMSDue.ClientInstructionSentToCPITo">@Localizer["Sent to CPI Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AMSDue.ClientInstructionSentToCPITo"))
+                </div>
+            </div>
+        </div>
+    </div>
+    @if (isLicenseesOn)
+    {
+        <div class="tab-pane" id="amsMainSearchLicenseesTabContent" role="tabpanel" aria-labelledby="amsMainSearchLicenseesTab">
+            <div class="form-row">
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.Licensor">@Localizer["Licensor"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "Licensees.Licensor", textProperty = "Licensor", controller = isAMSIntegrated ? "PatLicensee" : "AMSLicensee", area = isAMSIntegrated ? "Patent" : "AMS", requiredRelation = isAMSIntegrated ? "CountryApplication.AMSMain" : "" })
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.Licensee">@Localizer["Licensee"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "Licensees.Licensee", textProperty = "Licensee", controller = isAMSIntegrated ? "PatLicensee" : "AMSLicensee", area = isAMSIntegrated ? "Patent" : "AMS", requiredRelation = isAMSIntegrated ? "CountryApplication.AMSMain" : "" })
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.LicenseNo">@Localizer["License No"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "Licensees.LicenseNo", textProperty = "LicenseNo", controller = isAMSIntegrated ? "PatLicensee" : "AMSLicensee", area = isAMSIntegrated ? "Patent" : "AMS", requiredRelation = isAMSIntegrated ? "CountryApplication.AMSMain" : "" })
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.LicenseStartFrom">@Localizer["License Start From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Licensees.LicenseStartFrom"))
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.LicenseStartTo">@Localizer["License Start To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Licensees.LicenseStartTo"))
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.LicenseExpireFrom">@Localizer["License Expire From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Licensees.LicenseExpireFrom"))
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label for="Licensees.LicenseExpireTo">@Localizer["License Expire To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Licensees.LicenseExpireTo"))
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    <div id="amsMainSearchOtherInfoTabContent" class="tab-pane">
+        <div class="form-row">
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label for="AMSAbstract.Abstract">@Localizer["Abstract"]</label>
+                    <input type="text" class="form-control" id="AMSAbstract.Abstract" name="AMSAbstract.Abstract" />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label for="Remarks">@Localizer["Remarks"]</label>
+                    <input type="text" class="form-control" id="Remarks" name="Remarks" />
+                </div>
+            </div>
+        </div>
+        @if (isProductsOn)
+        {
+            <div class="form-row">
+                <div class="col-md">
+                    <div class="form-group float-label">
+                        <label for="ImagesLinks">@Localizer["Products"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "Product.ProductName", textProperty = "ProductName", controller = isAMSIntegrated ? "PatProduct" : "AMSProduct", action = isAMSIntegrated ? "GetPicklistData" : "GetProductList", area = isAMSIntegrated ? "Patent" : "AMS", requiredRelation = isAMSIntegrated ? "CountryApplication.AMSMain" : "" })
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CreatedBy">@Localizer["Created By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DateCreatedFrom">@Localizer["Date Created From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateCreatedFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DateCreatedTo">@Localizer["Date Created To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateCreatedTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="UpdatedBy">@Localizer["Updated By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "UpdatedBy" })
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="LastUpdateFrom">@Localizer["Last Update From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastUpdateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="LastUpdateTo">@Localizer["Last Update To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastUpdateTo"))
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

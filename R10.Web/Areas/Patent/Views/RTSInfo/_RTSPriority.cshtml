@@ -1,0 +1,24 @@
+﻿@model List<RTSSearchPriorityDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchPriorityGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(p => p.PrioCountry);
+                      columns.Bound(p => p.PrioNo);
+                      columns.Bound(p => p.PrioDate).Format("{0:dd-MMM-yyyy}");
+                  })
+              //    .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

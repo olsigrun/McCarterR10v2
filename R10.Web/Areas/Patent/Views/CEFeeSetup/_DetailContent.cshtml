@@ -1,0 +1,67 @@
+﻿@model PatCEFee
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CostEstimatorResource> SharedLocalizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.FeeSetupId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord;
+    bool isReadOnly = !fullModify;
+    var screen = ViewData["PageId"];
+}
+
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="FeeSetupId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="CEFeeSetupName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CEFeeSetupName" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="CEFeeSetupName"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+            <li class="nav-item">
+                <a id="ceFeeDetailTab" href="#ceFeeDetailTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="ceFeeDetailTabContent" title="@SharedLocalizer["Fees"]">@SharedLocalizer["Fees"]</a>
+            </li>
+        </ul>
+        <div class="tab-content detail">
+            <div class="tab-pane active show" id="ceFeeDetailTabContent" role="tabpanel" aria-labelledby="ceFeeDetailTab">
+                @await Html.PartialAsync("_GridFeeDetail", Model.CEFeeSetupName, new ViewDataDictionary(this.ViewData) { { "FeeSetupId", Model.FeeSetupId } })
+            </div>
+        </div>
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<script>
+    @(ViewBag.ActivePage).editableGrids = [
+        {
+            name: 'ceFeeDetail', isDirty: false, filter: { feeSetupId: "@Model.FeeSetupId"},
+            afterSubmit: @(ViewBag.ActivePage).updateRecordStamps
+        }
+    ];
+</script>
+

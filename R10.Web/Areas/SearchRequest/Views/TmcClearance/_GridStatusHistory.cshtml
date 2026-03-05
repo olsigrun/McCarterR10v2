@@ -1,0 +1,34 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmcSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+
+@(Html.Kendo().Grid<TmcClearanceStatusHistory>()
+            .Name("statusHistoryGrid")
+            .Columns(columns =>
+            {
+                columns.Bound(d => d.OldStatus);
+                columns.Bound(d => d.NewStatus);
+                columns.Bound(d => d.Remarks);                    
+                columns.Bound(d => d.DateChanged).ClientTemplate("#= (DateChanged == null) ? '' : kendo.toString(DateChanged,'dd-MMM-yyyy hh:mm tt')#");
+                columns.Bound(d => d.CreatedBy).MinScreenWidth(992);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .Pageable(page => page.Responsive(false))
+            .Sortable(s => s.AllowUnsort(false))
+            .AutoBind(false)
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .PageSize(settings.SubFormPageSize)
+                .Model(model =>
+                {
+                    model.Id(d => d.LogID);
+                })
+                .Read(read => read.Action("StatusHistoryGridRead", "TmcClearance", new { tmcId = Model }))
+                .Sort(sort => sort.Add(d => d.DateChanged))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

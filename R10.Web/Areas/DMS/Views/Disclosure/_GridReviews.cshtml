@@ -1,0 +1,65 @@
+﻿@model GridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject IEntityService<DMSRating> RatingService
+@inject ISystemSettings<DMSSetting> Settings
+@using Microsoft.EntityFrameworkCore
+@using Newtonsoft.Json
+@{
+    var settings = await Settings.GetSetting();
+    var ratings = await RatingService.QueryableList.Select(r => new DMSRatingViewModel()
+    {
+        RatingId = r.RatingId,
+        Rating = r.Rating,
+        RatingValue = r.RatingValue
+    }).OrderBy(r => r.RatingValue).ToListAsync();
+
+    var showRating = settings.IsRatingOn;
+}
+
+<div id="reviewerContainer" data-rating-url="@Url.Action("GetRatingCaption", "Rating")">
+    @(Html.Kendo().Grid<DMSReviewViewModel>()
+            .Name("reviewsGrid")
+            .Columns(columns =>
+            {
+                //columns.Bound(c => c.DMSReviewerID).ClientTemplate("<input type='checkbox' disabled #if(IsDefaultReviewer) {# checked #}# />").Title("Default?").Width(100)
+                //        .HtmlAttributes(new { style = "text-align: center;" });
+                columns.Bound(c => c.ReviewerName)
+                        .ClientTemplate($"#=kendo.htmlEncode(ReviewerName)# <span class='ml-2 badge badge-pill badge-info #=IsDefaultReviewer ? '' : 'd-none'#' title='{Localizer["Default Reviewer"]}'>{Localizer["Default"]}</span>")
+                        //.Width(500)
+                        ;
+
+                if(showRating) {
+                    columns.Bound(c => c.RatingValue).ClientTemplate("<input type='text' class='star-rating' value='#=RatingValue#' itle=''>"); //.Width(200);
+                    columns.Bound(c => c.Remarks);
+                }                
+            })
+            .Editable(e => e.Enabled(false))
+            .Sortable(s => s.Enabled(true))
+            .Pageable(page => page.Responsive(false))
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .AutoBind(false)
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .PageSize(settings.SubFormPageSize)
+                .Model(model =>
+                {
+                    model.Id(r => r.DMSReviewId);
+                })
+                .Read(read => read.Action("ReviewsGridRead", "Disclosure", new { dmsId = Model.ParentId }))
+                .Events(events =>
+                {
+                    events.Error("page.gridErrorHandler");
+                })
+            )
+            .Events(e => e.DataBound($"{ViewBag.ActivePage}.reviewsGridDataBound"))
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>
+<script>
+    $(function () {
+        disclosureReviewPage.ratings = @Html.Raw(JsonConvert.SerializeObject(ratings));
+    });
+</script>
+
+
+

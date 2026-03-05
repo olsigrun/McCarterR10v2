@@ -1,0 +1,163 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@model AMSDecisionManagementConflictReportCriteriaViewModel
+@{
+    var title = Localizer["Decision Management Instruction Conflict"];
+    ViewData["Title"] = title;
+    ViewData["ActivePage"] = "ReportCriteriaPage";
+
+    var screen = "aMSDecisionManagementConflict";
+    ViewBag.PageId = "AMSDecisionManagementConflict";
+    //var settings = await Settings.GetSetting();
+
+    //var caseNumberLabel = settings.LabelCaseNumber;
+    //var ownerLabel = settings.LabelOwner;
+    //var ownerNameLabel = settings.LabelOwnerName;
+    //var clientLabel = settings.LabelClient;
+    //var clientNameLabel = settings.LabelClientName;
+    //var clientRefLabel = settings.LabelClientRef;
+    //var agentLabel = settings.LabelAgent;
+    //var agentNameLabel = settings.LabelAgentName;
+    //var agentRefLabel = settings.LabelAgentRef;
+    //var attorneyLabel = "Attorney";
+    //var attorneyNameLabel = "Attorney Name";
+
+    //var enableComboPaging = settings.EnableComboBoxPaging;
+    //var comboPagingSize = settings.ComboBoxPagingSize;
+
+    //var hasServiceFee = settings.HasServiceFee && !settings.IsCorporation;
+    //var hasVAT = settings.HasVAT && !settings.IsCorporation;
+
+    //var partialViewModel = new ReportPartialLookUpViewModel { Controller = "AMSDecisionManagementConflictLookUp", Area = "AMS" };
+    var reportPageOption = new ReportPageOption { CanPrint = true, CanEmail = true, CanSave = false, CanLoad = false, CanClear = false, Url = ViewBag.Url };
+}
+
+<style>
+    .input-validation-error {
+        border-color: red;
+    }
+</style>
+
+<div class="page-main">
+    <form method="post"
+          id="ReportCriteriaForm"
+          data-url="@ViewBag.Url"
+          data-token-url="@Url.TokenEndpointLink()"
+          data-username="@User.Identity.Name"
+          data-email-report-url="@Url.Action("EmailAMSDecisionManagementConflict","Report", new { Area = "AMS", subjectTitle = title})"
+          >
+        <input asp-for="token" type="hidden" />
+        <div class="container-fluid page-header">
+            <div class="row">
+                <div class="row col-md-6 col-lg-7" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                    <h2>@title</h2>
+                    <div class="col-1"></div>
+                    <div>
+                        <div class="form-group vertical-center">
+                            <label for="ReportFormat">@Localizer["Report Format"]</label>
+                            @(Html.Kendo().DropDownList()
+                            .Name("ReportFormat")
+                            .HtmlAttributes(new { style = "width: 100px" })
+                            .BindTo(Html.GetEnumSelectList<ReportOutputType>())
+                            .Events(events => events.Open("function() {this.element.getKendoDropDownList().list.find('li.k-item').first().hide();}"))
+                            )
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-5" style="padding:0px 15px 0px 0px; margin:0px 0px 0px 0px">
+                    @await Component.InvokeAsync("ReportPageNavLinks", reportPageOption)
+                </div>
+            </div>
+        </div>
+
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="container-fluid">
+            <div class="row col-sm-12">
+                <div class="col-md-auto">
+                </div>
+            </div>
+
+            @* <hr /> *@
+
+
+            <div class="container-fluid">
+                <div class="row">
+                    
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+<script type="text/javascript">
+    $(document).ready(function () {
+        const formName = "#ReportCriteriaForm";
+        ReportCriteriaPage.initialize(formName);
+        const form = $(formName);
+
+        const reportPageId = 'AMSDecisionManagementConflict';
+
+        $(document).off("change", "#ReportFormat");
+        $(document).on("change", "#ReportFormat", function (e) {
+            ReportCriteriaPage.ReportFormatChange();
+        });
+        form.find(".email-report").on("click", function (e) { ReportCriteriaPage.emailReport(form) });
+
+        form.find(".search-save").on("click", function () {
+            CombineFields();
+            pageHelper.getSearchCriteriaScreen(formName, reportPageId, true);
+        })
+        form.find(".search-load").on("click", function () {
+            pageHelper.getSearchCriteriaScreen(formName, reportPageId, false, function (response) {
+                form.clearSearch();
+                pageHelper.loadSearchCriteria(response, { refineSearchContainer: formName });
+                setTimeout(function () { ReportCriteriaPage.showMultiWhenNotEmpty(); }, 1000);
+                ReportCriteriaPage.ReportFormatChange();
+            });
+        })
+        if(@ViewBag.LoadDefault.ToString().ToLower()){
+            pageHelper.loadDefaultSearchCriteria(formName, reportPageId, { refineSearchContainer: formName });
+            setTimeout(function () { ReportCriteriaPage.showMultiWhenNotEmpty(); }, 1000);
+            ReportCriteriaPage.ReportFormatChange();
+        }
+    })
+
+    function printReport(form) {
+        const tokenUrl = form.data("token-url");
+        const username = form.data("username");
+
+        cpiLoadingSpinner.show();
+
+        //get token
+        $.ajax({
+            url: tokenUrl,
+            data: { username: username, password: "_", grant_type: "password" },
+            type: "POST",
+            contentType: "application/x-www-form-urlencoded",
+            success: function (result) {
+                cpiLoadingSpinner.hide();
+
+                //set token value
+                form.find("#token").val(result.access_token);
+
+                CombineFields()
+
+                ReportCriteriaPage.submitFormWithToken(form, "@title");
+            },
+            error: function (error) {
+                cpiLoadingSpinner.hide();
+                pageHelper.showErrors(error);
+            }
+        });
+    }
+
+    //function printReport(form) {
+    //    cpiLoadingSpinner.show();
+    //    CombineFields();
+    //    ReportCriteriaPage.submitForm(form, "@title");
+    //}
+
+    function CombineFields() {
+        ReportCriteriaPage.combineMultiSelect();
+    }
+</script>

@@ -1,0 +1,103 @@
+﻿@model InstructionPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var canCloseAction = Model.CanSendInstruction;
+    var settings = await Settings.GetSetting();
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var mainDetailsUrl = Url.Action("DetailLink", "CountryApplication", new { area = "Patent", id = "#: AppId#", fromSearch = false, singleRecord = true });
+    var dueDetailsUrl = Url.Action("DetailLink", "ActionDue", new { area = "Patent", id = "#: ActId#", fromSearch = false, singleRecord = true });
+    var clientDetailsUrl = Url.Action("DetailLink", "Client", new { area = "shared", code = "#: ClientCode#" });
+    var sendToCPiLink = canCloseAction ?
+                    $"<a class=\"k-button action-close no-results-hide\" " +
+                    $"data-url=\"{Url.Action("CloseAction", "ActionClose")}\" " +
+                    $"data-token-url=\"{Url.TokenEndpointLink()}\"" +
+                    $"data-username=\"{User.Identity.Name}\"" +
+                    $"data-message-url=\"{Url.Action("ActionCloseConfirm", "ActionClose")}\" " +
+                    $"data-title=\"{Localizer["Action Closing"]}\" " +
+                    $"data-label-send=\"{Localizer["Close Actions"]}\" " +
+                    $"data-label-cancel=\"{Localizer["Cancel"]}\" " +
+                    $"href=\"\\#\"><i class=\"fal fa-share-square pr-2\"></i>{Localizer["Close Actions"]}</a>" : "";
+    var printLink = $"<a class=\"k-button get-report no-results-hide\" " +
+                    $"data-url=\"{Url.Action("GetReport")}\" " +
+                    $"data-download-name=\"{Model.Title}\" " +
+                    $"data-token-url=\"{Url.TokenEndpointLink()}\" data-username=\"{ User.Identity.Name}\"" +
+                    $" href=\"\\#\"><i class=\"fal fa-print pr-2\"></i>{Localizer["Print"]}</a>";
+    var viewLogLink = $"<a class=\"k-button show-sent-logs\" data-url=\"{Url.Action("Index", "ActionCloseLog")}\" href=\"\\#\"><i class=\"fal fa-list-alt pr-2\"></i>{Localizer["View Action Closing Log"]}</a>";
+
+    var canAccessPatent = (await AuthorizationService.AuthorizeAsync(User, ForeignFilingAuthorizationPolicy.CanAccessPatent)).Succeeded;
+    var canAccessShared = (await AuthorizationService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+}
+<form method="post"
+      data-save-update-option-url="@(canCloseAction ? Url.Action("SaveUpdateOption") : "")"
+      data-show-countries-url="@Url.Action("ShowCountries")"      
+      data-show-history-url="@Url.Action("GetInstructionHistory", "Instructions")">
+    @(Html.Kendo().Grid<FFActionCloseViewModel>
+    ()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(m => m.ClientCode).Title(clientLabel)
+                    .ClientTemplate(canAccessShared ?
+                        "#if (ClientCode) {#" +
+                        $"<a href='{clientDetailsUrl}' class='details-link'>#: ClientCode#</a>" +
+                        "#} else {#" +
+                        $"<span class='text-muted'></span>" +
+                        "#}#" : "#: ClientCode#")
+                    .HtmlAttributes(new { @class = "text-nowrap" }).MinScreenWidth(992);
+        columns.Bound(m => m.CaseNumber).Title(caseNumberLabel)
+                    .ClientTemplate(canAccessPatent ? $"<a href='{mainDetailsUrl}' class='details-link' data-id='#: AppId#'>#: CaseNumber#</a>" : "#: CaseNumber#")
+                    .HtmlAttributes(new { @class = "text-nowrap" }).MinScreenWidth(576);
+        columns.Bound(m => m.Country).MinScreenWidth(576);
+        columns.Bound(m => m.SubCase).MinScreenWidth(992);
+        columns.Bound(m => m.Title).MinScreenWidth(1200);
+        columns.Bound(m => m.ActionDue);
+        columns.Bound(m => m.DueDate)
+                    .ClientTemplate(canAccessPatent ? $"<a href='{dueDetailsUrl}' class='details-link' data-id='#: ActId#'><span class='due-date #:DueDate < new Date() ? 'past-due' : ''#'>#: kendo.format('{{0:dd-MMM-yyyy}}', DueDate)#</span></a>" : "#: kendo.format('{0:dd-MMM-yyyy}', DueDate)#")
+                    .HtmlAttributes(new { @class = "text-nowrap" });
+        columns.Bound(m => m.ClientInstruction);
+        columns.Bound(m => m.ClientInstructionDate).Format("{0:dd-MMM-yyyy}").MinScreenWidth(768)
+                    .HtmlAttributes(new { @class = "text-nowrap" });
+        columns.Bound(m => m.Exclude)
+                .ClientTemplate(canCloseAction ? $"<i style='cursor: pointer;' data-option='{ActionCloseOption.Exclude}' class=\'update-option fal fa#= Exclude ? '-check' : ''#-square\'>" : "<i class='#: Exclude ? 'fal fa-check' : ''#' />")
+                .HtmlAttributes(new { @class = "text-center" })
+                .HeaderHtmlAttributes(new { @class = "text-center" });
+        columns.Template(
+                    "<div class='pr-2 text-right d-none d-md-block'>" +
+                    "#if (DesCountries) {#" +
+                    $"<i class='pl-2 view-countries action far fa-globe' title='{Localizer["View Countries"]}'></i>" +
+                    "#}#" +                    
+                    $"<i class='pl-2 view-history action far fa-history' title='{Localizer["View History"]}'></i>" +
+                    "</div>")                    
+                    .HtmlAttributes(new { @class = "text-right text-nowrap", style = "padding-left: 0; padding-right: 0;" })
+                    .HeaderHtmlAttributes(new { style = "padding-left: 0; padding-right: 0;" });
+        columns.Bound(m => m.DesCountries)
+                    .HtmlAttributes(new { @class = "d-none" })
+                    .HeaderHtmlAttributes(new { @class = "d-none" });
+    })
+    .ToolBar(tools => tools.ClientTemplate($"<nav class='nav nav-left sidebar-link'>{sendToCPiLink}{viewLogLink}{Model.ExportToExcelButton(Localizer["Export to Excel"])}{printLink}</nav>"))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("ActionCloseList.xlsx").AllPages(true))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+        .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+        .Read(read => read.Action("PageRead", "ActionClose")
+            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters"))
+        .Sort(sort => sort.Add(d => d.DueDate))
+      )
+    .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+    .HtmlAttributes(new { @class = "kendo-Grid annuities" }))
+</form>
+<script>
+    $(function () {
+        @(ViewBag.ActivePage).searchResultsInit("@User.GetLocale()");
+    });
+</script>

@@ -1,0 +1,59 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<RMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+<li class="nav-item">
+    <a id="actionCloseLogSearchMainTab" href="#actionCloseLogSearchMainTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="actionCloseLogSearchMainTabContent" title="@Localizer["Filter Close Date List"]">@Localizer["Filter Close Date List"]</a>
+    <div class="tab-pane active" id="actionCloseLogSearchMainTabContent" aria-labelledby="actionCloseLogSearchMainTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CloseDateFrom">@Localizer["Close Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CloseDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CloseDateTo">@Localizer["Close Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("CloseDateTo"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CreatedBy">@Localizer["User Id"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy", textProperty = "CreatedBy" })
+                </div>
+            </div>
+        </div>
+    </div>
+</li>
+<li class="nav-item">
+    <div class="search-criteria-grid-header">Select date to view</div>
+    @(Html.Kendo().Grid<RMSActionCloseLogViewModel>()
+            .Name($"{Model.PageId}-Headers")
+            .Columns(columns =>
+            {
+                columns.Bound(m => m.CloseDate).ClientTemplate($"<span class='close-date'>#: kendo.format('{{0:dd-MMM-yyyy hh:mm:ss tt}}', CloseDate)#</span>");
+                columns.Bound(m => m.CreatedBy);
+            })
+            .AutoBind(true)
+            .Pageable(page => page.PageSizes(settings.SubFormPageSizeOptions).Refresh(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .Selectable()
+            .Events(e => e.Change($"{ViewBag.ActivePage}.logHeaderGridRowSelect"))
+            .Events(e => e.DataBound($"{ViewBag.ActivePage}.logHeaderGridDataBound"))
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                .PageSize(settings.SubFormPageSize)
+                .Read(read => read
+                    .Action("GetLogHeaders", "ActionCloseLog")
+                    .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                    )
+                .Sort(sort => sort.Add(l => l.CloseDate).Descending())
+              )
+            .HtmlAttributes(new { @class = "search-criteria-grid selectable" })
+        )
+</li>

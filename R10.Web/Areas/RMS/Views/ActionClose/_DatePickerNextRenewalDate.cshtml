@@ -1,0 +1,48 @@
+﻿@model RMSActionCloseViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = "nextRenewalDateEditor";
+}
+
+<div class="mb-2">
+    <div><span class="h2">@Model.CaseNumber</span><span class="ml-2 h3">@Model.Country</span><span class="ml-2 h3">@Model.SubCase</span></div>
+    <div><span class="h4">@Model.ClientCode</span><span class="ml-2 h4">@Model.ClientName</span></div>
+    <div><span class="h4">@Model.TrademarkName</span></div>
+</div>
+<div class="form-row">
+    <div class="col-6">
+        <div class="form-group float-label">
+            <label for="ActionDue_@screen">@Localizer["Action Due"]</label>
+            <input id="ActionDue_@screen" type="text" class="form-control form-control-sm" disabled value="@Model.ActionDue" />
+        </div>
+    </div>
+    <div class="col-6">
+        <div class="form-group float-label">
+            <label for="DueDate_@screen">@Localizer["Due Date"]</label>
+            <input id="DueDate_@screen" type="text" class="form-control form-control-sm" value="@(((DateTime?)Model.DueDate).FormatToDisplay())" disabled />
+        </div>
+    </div>
+</div>
+<div class="form-row">
+    <div class="col-6">
+        <div class="form-group float-label">
+            <label for="ClientInstruction_@screen">@Localizer["Instruction"]</label>
+            <input type="text" class="form-control form-control-sm" value="@Model.ClientInstruction" disabled />
+        </div>
+    </div>
+    <div class="col-6">
+        <div class="form-group float-label">
+            <label for="ClientInstructionDate_@screen">@Localizer["Instruction Date"]</label>
+            <input id="ClientInstructionDate_@screen" type="text" class="form-control form-control-sm" value="@((Model.ClientInstructionDate).FormatToDisplay())" disabled />
+        </div>
+    </div>
+</div>
+
+<div class="form-row">
+    <div class="col">
+        <div class="form-group float-label">
+            <label for="NextRenewalDate_@screen">@Localizer["Next Renewal Date"]</label>
+            @await Component.InvokeAsync("DatePicker", new DatePickerOptions($"NextRenewalDate") { Value = Model.NextRenewalDate, Screen = screen })
+        </div>
+    </div>
+</div>

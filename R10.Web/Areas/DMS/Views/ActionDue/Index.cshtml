@@ -1,0 +1,22 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["Action Due"];
+    ViewData["ActivePage"] = "dmsActionDuePage"; //js filename
+}
+
+@if (Model.Page == PageType.Search)
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+
+    <script>
+        $(document).ready(function () {
+            dmsActionDuePage.disclosureNumberSearchValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "DisclosureLookup")";
+            dmsActionDuePage.disclosureNumberDetailValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "DisclosureLookup")";
+        });
+    </script>
+}
+else
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+}

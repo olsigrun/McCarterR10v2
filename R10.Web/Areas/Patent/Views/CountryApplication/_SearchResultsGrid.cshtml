@@ -1,0 +1,56 @@
+﻿@model PageViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsLinkTemplate = Model.DetailsLinkTemplate(Url.Action("Detail", "CountryApplication", new { id = "#: AppId#", fromSearch = true }), "CaseNumber");
+    var toolbarTemplate = Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"],true,Localizer["Export Settings"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-server");
+    var exportToExcelUrl = Url.Action("ExportToExcel");
+    var exportToExcelSettingsUrl = Url.Action("GetExportSettings");
+}
+
+
+@(Html.Kendo().Grid<CountryApplicationSearchResultViewModel>()
+                  .Name($"{Model.PageId}-Grid")
+                                            .Columns(columns =>
+                                            {
+                                                columns.Bound(a => a.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).HtmlAttributes(new { @class = "text-nowrap"});
+                                                columns.Bound(a => a.Country);
+                                                columns.Bound(a => a.SubCase);
+                                                columns.Bound(a => a.CaseType);
+                                                columns.Bound(a => a.ApplicationStatus);
+                                                columns.Bound(a => a.AppNumber);
+                                                columns.Bound(a => a.FilDate).Format("{0:dd-MMM-yyyy}");
+                                                columns.Bound(a => a.PatNumber);
+                                                columns.Bound(a => a.IssDate).Format("{0:dd-MMM-yyyy}");
+                                                columns.Bound(a => a.PubNumber).Hidden();
+                                                columns.Bound(a => a.PubDate).Format("{0:dd-MMM-yyyy}").Hidden();
+                                                columns.Bound(a => a.AppTitle).Hidden();
+                                                columns.Bound(a => a.CreatedBy).Hidden();
+                                                columns.Bound(a => a.UpdatedBy).Hidden();
+                                                columns.Bound(a => a.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                                                columns.Bound(a => a.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                                            })
+
+                                            //.ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                                            .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+                                            .AutoBind(false)
+                                            .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                                            .Sortable(sort => sort.AllowUnsort(false))
+                                            //.Selectable(selectable=>selectable.Mode(GridSelectionMode.Single))
+                                            .ColumnMenu()
+                                            .Excel(excel => excel.FileName("CountryApplicationList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CountryApplication")))
+                                            .DataSource(dataSource => dataSource
+                                                .Ajax()
+                                                .Events(events => events.Error(settings.IsSharePointIntegrationOn ? "patCountryAppPage.searchResultGridSharePointError" : "patCountryAppPage.searchResultGridError"))
+                                                .Events(events => events.RequestEnd("patCountryAppPage.searchResultGridRequestEnd"))
+                                                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                                                .Read(read => read.Action("PageRead", "CountryApplication")
+                                                .Data("patCountryAppPage.gridMainSearchFilters"))
+                                                .Sort(sort => sort.Add(a => a.CaseNumber))
+    )
+                                    .HtmlAttributes(new { @class = $"kendo-Grid {(settings.ShowSearchButtonInMainScreens ? "no-refine-search" : "")}", data_export_excel_url = @exportToExcelUrl, data_export_excel_settings_url = @exportToExcelSettingsUrl })
+)

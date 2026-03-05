@@ -1,0 +1,130 @@
+﻿@model PatTaxScheduleDetailViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.TaxBID;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord;
+    bool isReadOnly = !fullModify;
+    var screen = ViewData["PageId"];
+
+    var countryLabel = SharedLocalizer["Country"];
+    var countryNameLabel = SharedLocalizer["Country Name"];
+    var agentLabel = SharedLocalizer[settings.LabelAgent];
+    var agentNameLabel = SharedLocalizer[settings.LabelAgentName];
+}
+
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="TaxBID" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="TaxSchedule"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="TaxSchedule" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="TaxSchedule"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Country" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CountryWithLink("Country", countryLabel, countryNameLabel, Model.Country, validationMessage: SharedLocalizer["The Country field is required."]))
+                        <span asp-validation-for="Country"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label for="Country_@(screen)_Name">@SharedLocalizer["Country Name"]</label>
+                    <input type="text" class="form-control form-control-sm" id="Country_@(screen)_Name" disabled="disabled" asp-for="CountryName" />
+                </div>
+            </div>
+            <div class="w-100 d-xl-none"></div>
+            <div class="col-md-4  col-lg-3 col-xl-2 offset-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="CurrencyType"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="CurrencyType" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CurrencyWithLink("CurrencyType", SharedLocalizer["Currency Type"], SharedLocalizer["Description"], Model.CurrencyType))
+                        <span asp-validation-for="CurrencyType"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="ExchangeRate"></label>
+                    @(Html.Kendo().NumericTextBox<double>().Name("ExchangeRate").Value(Model.ExchangeRate).HtmlAttributes(new { style = "width: 100%", id = $"ExchangeRate_{ViewBag.PageId}" }))
+                    <span asp-validation-for="ExchangeRate"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row mt-lg-4">
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="AgentID">@agentLabel</label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="AgentCode" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AgentWithLink("AgentID", agentLabel, agentNameLabel, Model.AgentID, Model.AgentCode,true, SharedLocalizer["City"].ToString(), SharedLocalizer["Country"].ToString()))
+                        <span asp-validation-for="AgentID"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label for="AgentID_@(screen)_Name">@agentNameLabel</label>
+                    <input id="AgentID_@(screen)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.AgentName) ? "" : Model.AgentName)" disabled="disabled" />
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    @if (!addMode)
+    {
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+            <li class="nav-item">
+                <a id="patTaxScheduleDetailTaxYearTab" href="#patTaxScheduleDetailTaxYearTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="patTaxScheduleDetailTaxYearTabContent" title="@SharedLocalizer["Tax Schedule"]">@SharedLocalizer["Tax Schedule"]</a>
+            </li>
+        </ul>
+        <div class="tab-content detail">
+            <div class="tab-pane active show" id="patTaxScheduleDetailTaxYearTabContent" role="tabpanel" aria-labelledby="patTaxScheduleDetailTaxYearTab">
+                @await Html.PartialAsync("_GridTaxYear", id, new ViewDataDictionary(this.ViewData) { { "ExchangeRate", Model.ExchangeRate } })
+            </div>
+        </div>
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<script>
+    patTaxSchedulePage.editableGrids = [
+        {
+            title: '@SharedLocalizer["Tax Year"]', name: 'patTaxYearsGrid', isDirty: false, filter: { taxBId: @id},
+            afterSubmit: patTaxSchedulePage.updateRecordStamps
+        }
+    ];
+</script>
+

@@ -1,0 +1,59 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+<li class="nav-item">
+    <a id="sentInstrxLogSearchMainTab" href="#sentInstrxLogSearchMainTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="sentInstrxLogSearchMainTabContent" title="@Localizer["Filter Sent Date List"]">@Localizer["Filter Sent Date List"]</a>
+    <div class="tab-pane active" id="sentInstrxLogSearchMainTabContent" aria-labelledby="sentInstrxLogSearchMainTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="SendDateFrom">@Localizer["Sent Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("SendDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="SendDateTo">@Localizer["Sent Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("SendDateTo"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CreatedBy">@Localizer["Sent By"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CreatedBy", textProperty = "CreatedBy" })
+                </div>
+            </div>
+        </div>
+    </div>
+</li>
+<li class="nav-item">
+    <div class="search-criteria-grid-header">@Localizer["Select date to view"]</div>
+    @(Html.Kendo().Grid<AMSInstrxCPiLogViewModel>()
+            .Name($"{Model.PageId}-Headers")
+            .Columns(columns =>
+            {
+                columns.Bound(m => m.SendDate).ClientTemplate($"<span class='sent-date'>#: kendo.format('{{0:dd-MMM-yyyy hh:mm:ss tt}}', SendDate)#</span>");
+                columns.Bound(m => m.CreatedBy);
+            })
+            .AutoBind(true)
+            .Pageable(page => page.PageSizes(settings.SubFormPageSizeOptions).Refresh(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .Selectable()
+            .Events(e => e.Change($"{ViewBag.ActivePage}.logHeaderGridRowSelect"))
+            .Events(e => e.DataBound($"{ViewBag.ActivePage}.logHeaderGridDataBound"))
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                .PageSize(settings.SubFormPageSize)
+                .Read(read => read
+                    .Action("GetLogHeaders", "InstructionsToCPiLog")
+                    .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                    )
+                .Sort(sort => sort.Add(l => l.SendDate).Descending())
+              )
+            .HtmlAttributes(new { @class = "search-criteria-grid selectable" })
+        )
+</li>

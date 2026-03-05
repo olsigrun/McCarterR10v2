@@ -1,0 +1,255 @@
+﻿@model TLUpdatePageViewModel
+@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    string formId = $"{Model.PageId}-RefineSearch";
+    var grid = $"{Model.PageId}-Grid";
+
+    var trademarkDetailUrl = Url.Action("Detail", "TmkTrademark");
+    var updateRecordLabel = Localizer["Update this record"].ToString();
+}
+<div id="tlBiblioContainer">
+    <table id="tlBiblioTable">
+        <thead id="tlBiblioHeader" class="k-grid-header k-listview-header tl-grid-header">
+            <tr>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSCaseNumber">@caseNumberLabel</span>
+                    <span class="k-link" data-field="TMSCountry"> @Localizer["Country/SCase"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TrademarkName">@Localizer["Trademark Name"]</span>
+                    <a href="#" class="k-link">
+                        @Localizer["Exclude"]
+                    </a>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSAppNo">@Localizer["TMS App No"]</span>
+                    <span class="k-link" data-field="TLAppNo">@Localizer["PTO App No"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSFilDate">@Localizer["TMS File Date"]</span>
+                    <span class="k-link" data-field="TLFilDate">@Localizer["PTO File Date"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSPubNo">@Localizer["TMS Pub No"]</span>
+                    <span class="k-link" data-field="TLPubNo">@Localizer["PTO Pub No"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSPubDate">@Localizer["TMS Pub Date"]</span>
+                    <span class="k-link" data-field="TLPubDate">@Localizer["PTO Pub Date"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSRegNo">@Localizer["TMS Reg No"]</span>
+                    <span class="k-link" data-field="TLRegNo">@Localizer["PTO Reg No"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSRegDate">@Localizer["TMS Reg Date"]</span>
+                    <span class="k-link" data-field="TLRegDate">@Localizer["PTO Reg Date"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSAllowanceDate">@Localizer["TMS Allow. Date"]</span>
+                    <span class="k-link" data-field="TLAllowanceDate">@Localizer["PTO Allow. Date"]</span>
+                </th>
+                <th class="k-header">
+                    <span class="k-link" data-field="TMSAllowanceDate">@Localizer["TMS Next Renewal"]</span>
+                    <span class="k-link" data-field="TLAllowanceDate">@Localizer["PTO Next Renewal"]</span>
+                </th>
+
+                <th><br />@Localizer["Goods"]</th>
+                <th>
+                    @if (Model.PagePermission.CanEditRecord)
+                    {
+                        @Html.Raw(@Localizer["Per Record <br>Update"])
+                    }
+                </th>
+            </tr>
+        </thead>
+            @(Html.Kendo().ListView<TLBiblioUpdate>()
+              .Name(grid)
+              .TagName("tbody")
+              .ContentElement("")
+              .ClientTemplateId("tlBiblioTemplate")
+              .AutoBind(false)
+              .Events(e =>
+                      e.DataBound($"function() {{ tmkPTOUpdateMainPage.stripeTableRows('{grid}')}}")
+              )
+              .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .Read(read => read.Action("BiblioUpdateRead", "TLUpdate").Data("tmkPTOUpdateBiblioPage.gridMainSearchFilters"))
+                      .ServerOperation(true)
+                      .Sort(sort => sort.Add(t => t.TMSCaseNumber))
+                  )
+                  .Pageable(pageable => pageable
+                      .Refresh(true)
+                      .ButtonCount(5)
+                      .PageSizes(new[] { 10, 15, 20, 30, 50 })
+                  )
+              .HtmlAttributes(new { @class = "kendo-listView" })
+            )
+    </table>
+
+    <script type="text/x-kendo-tmpl" id="tlBiblioTemplate">
+        <tr class="item" data-id="#=TLTmkId#" data-stamp="#=tStamp#">
+            <td>
+                <a href='@(trademarkDetailUrl)/#=TMSTmkId#' target='_blank' class='details-link'>#: TMSCaseNumber#</a>
+            </td>
+            <td>
+@*                 <div class='col col-3' style='padding-right: 0; padding-left: 0;'>
+                    <div class="row">
+                        <div class="col"> *@
+                            <div class='tmkNameSearchResult-collapsible' style='padding-right: 0; padding-left: 0;'>#=(TrademarkName == null) ? '' : TrademarkName#</div>
+@*                         </div>
+                    </div>
+                </div> *@
+            </td>
+            <td>
+                <span>#=(TMSAppNo == null) ? '' : TMSAppNo#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(TMSFilDate)#</span>
+            </td>
+            <td>
+                <span>#=(TMSPubNo == null) ? '' : TMSPubNo#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(TMSPubDate)#</span>
+            </td>
+            <td>
+                <span>#=(TMSRegNo == null) ? '' : TMSRegNo#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(TMSRegDate)#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(TMSAllowanceDate)#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(TMSNextRenewalDate)#</span>
+            </td>
+            <td rowspan="2">
+                #if (UpdateGoodsCount > 0) {#
+                <div class="d-flex justify-content-around">
+                    <a href="##" class="goods-compare"><span class="badge badge-light p-2">#=UpdateGoodsCount#</span></a>
+                    <input type="checkbox" class="mt-2" data-id="#=TLTmkId#" name="UpdateGoods" #=UpdateGoods ? checked="checked" : "" #>
+                </div>
+                #}#
+            </td>
+            <td rowspan="2">
+                @if (Model.PagePermission.CanEditRecord)
+                {
+                    <a href="##" class="update-indiv">
+                        <i class="fal fa-save" style="font-size:1rem; cursor:pointer" title="#=getTLUpdateLabel('updateRecordLabel')#"></i>
+                    </a>
+                }
+            </td>
+        </tr>
+        <tr class="item" data-stamp="#=tStamp#">
+            <td>
+                <span>#=TMSCountry#</span>&nbsp;
+                <span>#=TMSSubCase#</span>
+            </td>
+            <td>
+                <input type="checkbox" data-id="#=TLTmkId#" name="Exclude" #=Exclude ? checked="checked" : "" #>
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLAppNo == null) ? '' : TLAppNo#</span>
+                    #if(MarkAppNo > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdateAppNo" #=UpdateAppNo ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLFilDate == null) ? '' : kendo.toString(TLFilDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkFilDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdateFilDate" #=UpdateFilDate ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLPubNo == null) ? '' : TLPubNo#</span>
+                    #if(MarkPubNo > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdatePubNo" #=UpdatePubNo ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLPubDate == null) ? '' : kendo.toString(TLPubDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkPubDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdatePubDate" #=UpdatePubDate ? checked="checked" : "" #>#}#
+                </div>
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLRegNo == null) ? '' : TLRegNo#</span>
+                    #if(MarkRegNo > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdateRegNo" #=UpdateRegNo ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLRegDate == null) ? '' : kendo.toString(TLRegDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkRegDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdateRegDate" #=UpdateRegDate ? checked="checked" : "" #>
+                    #}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLAllowanceDate == null) ? '' : kendo.toString(TLAllowanceDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkAllowanceDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdateAllowanceDate" #=UpdateAllowanceDate ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(TLNextRenewalDate == null) ? '' : kendo.toString(TLNextRenewalDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkNextRenewalDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=TLTmkId#" name="UpdateNextRenewalDate" #=UpdateNextRenewalDate ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+        </tr>
+    </script>
+
+</div>
+
+<script>
+        tmkPTOUpdateMainPage.initializeBiblioUpdate();
+</script>
+<script>
+    function getTLUpdateLabel(type) {
+
+        switch (type) {
+        case 'updateRecordLabel': return '@updateRecordLabel';
+            
+
+        }
+        return "";
+    }
+</script>
+<style>
+    .k-grid-header .k-header {
+        background-color: var(--bg-main);
+    }
+    .k-grid-header .k-header .k-link {
+        color: var(--link-label);
+    }
+</style>
+
+
+
+
+
+
+
+

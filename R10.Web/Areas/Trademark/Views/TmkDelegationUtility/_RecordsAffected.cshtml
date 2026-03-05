@@ -1,0 +1,57 @@
+﻿@using R10.Core.DTOs
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var label1 = "Below are the records that satisfy the criteria. Please click 'Run Update' to apply update.";
+    var caseNumberLabel = settings.IsClientMatterOn ? SharedLocalizer[settings.LabelClientMatter] : SharedLocalizer[settings.LabelCaseNumber];
+}
+
+
+<div class="container-fluid global-update">
+    <div class="form-row form-group">
+        <div class="text-md-left col-xl-6 col-lg-13 col-md-12 col-12">
+            <span>@SharedLocalizer[label1]</span>
+        </div>
+        <div class="nav nav-right k-grid col-xl-6 col-lg-13 col-md-12 col-12">
+            @*<a href="#" id="printUpdateLink" class="k-button k-button-icontext"><i class="fal fa-file-excel pr-2"></i>@SharedLocalizer["Export to Excel"]</a>*@
+            <a href="#" id="delUtilRunUpdate" class="k-button k-button-icontext"><i class="far fa-eraser pr-2"></i>@SharedLocalizer["Run Update"]</a>
+        </div>
+    </div>
+
+    <div id="updatePreviewContainer" class="pt-2">
+            @(Html.Kendo().Grid<DelegationUtilityPreviewDTO>()
+                .Name("delegationUtilityGrid")
+                .Columns(columns =>
+                {
+                    columns.Bound(c => c.Selected).ClientHeaderTemplate("<input class='k-checkbox k-checkbox-md k-rounded-md page-update' data-role='checkbox' checked='checked' type='checkbox'>").Sortable(false)
+                           .ClientTemplate("<input class='k-checkbox k-checkbox-md k-rounded-md' data-id='#=Id#' data-role='checkbox' #=Selected ? checked='checked' : ''# type='checkbox'>");
+                    columns.Bound(c => c.DueDate).Format("{0:dd-MMM-yyyy}");
+                    columns.Bound(c => c.ActionType);
+                    columns.Bound(c => c.ActionDue);
+                    columns.Bound(c => c.Indicator);
+                    columns.Bound(a => a.CaseNumber).Title(caseNumberLabel).HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(a => a.Country);
+                    columns.Bound(a => a.SubCase);
+                    columns.Bound(c => c.DelegatedUser);
+                    columns.Bound(c => c.DelegatedGroup);
+                })
+                .AutoBind(false)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .ServerOperation(false) //because of selection checkbox
+                    .Read(read => read.Action("ReadPreviewList", "TmkDelegationUtility").Data("function() { return tmkDelegationUtility.getCriteria(); }"))
+                    .PageSize(10)
+                     .Sort(sort => sort.Add(a => a.DueDate))
+                    .Events(events => events.Error("pageHelper.onGridError"))
+                           )
+                 .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true).Responsive(false))
+                 .Sortable(sort => sort.AllowUnsort(false))
+                 .HtmlAttributes(new { @class = "kendo-Grid" })
+                )
+
+    </div>
+</div>
+
+
+

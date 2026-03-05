@@ -1,0 +1,32 @@
+﻿@using  R10.Web.Areas.Patent.ViewModels.Report
+@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@model PLActionCompareExceptionViewModel
+@{
+    var title = "E-mailed Reports";
+    ViewData["Title"] = title;
+
+    var screen = "PLEmailedReports";
+
+    ViewBag.PageId = "PLEmailedReports";
+
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Patent);
+}
+
+<style>
+    .input-validation-error {
+        border-color: red;
+    }
+</style>
+
+
+<div class="page-main">
+    <form method="post"
+          id="ReportCriteriaForm"
+          data-url="@ViewBag.Url">
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="container-fluid">
+            @await Html.PartialAsync("_PLEmailedReportsResult")
+        </div>
+    </form>
+</div>

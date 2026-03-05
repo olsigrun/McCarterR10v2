@@ -1,0 +1,48 @@
+﻿@model RTSCountryAppUpdHistoryViewModel
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="form-group float-label">
+            <label asp-for="BatchId"></label>
+            <input type="text" class="form-control form-control-sm" asp-for="BatchId" value="@Model.BatchId" readonly />
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="form-group float-label">
+            <label asp-for="UserId"></label>
+            <input type="text" class="form-control form-control-sm" asp-for="UserId" value="@Model.UserId" readonly />
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="form-group float-label">
+            <label asp-for="LastUpdate"></label>
+            <input type="text" class="form-control form-control-sm" asp-for="UserId" value="@Model.LastUpdate.FormatToDisplay()" readonly />
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        @(Html.Kendo().Grid(Model.UpdatedFields).Name("rtsCtryAppUpdHistoryGrid")
+                      .Columns(columns =>
+                      {
+                          columns.Bound(f => f.FieldName);
+                          columns.Bound(f => f.OldValue);
+                          columns.Bound(f => f.NewValue);
+                          columns.Bound(f => f.Reverted);
+                      })
+                      .Sortable(sort => sort.AllowUnsort(false))
+                      .AutoBind(true)
+                      .DataSource(dataSource => dataSource
+                          .Ajax()
+                          .PageSize(10)
+                          .ServerOperation(false)
+                          .Events(events =>
+                          {
+                              events.Error("pageHelper.onGridError");
+                          })
+                      )
+                      .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+</div>

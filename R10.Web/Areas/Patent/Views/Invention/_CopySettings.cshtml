@@ -1,0 +1,56 @@
+﻿@model List<InventionCopySetting>
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var clientLabel = settings.LabelClient;
+    var clientRefLabel = settings.LabelClientRef;
+
+}
+
+<div class="row">
+    @{
+        foreach (var setting in Model)
+        {
+            var id = setting.CopySettingId;
+            var fieldDesc = setting.FieldDesc;
+
+            switch (fieldDesc)
+            {
+                case "Client":
+                    fieldDesc = Localizer[clientLabel];
+                    break;
+                case "Client Reference":
+                    fieldDesc = Localizer[clientRefLabel];
+                    break;
+                case "Attorney 1":
+                    fieldDesc = Localizer[settings.LabelAttorney1];
+                    break;
+                case "Attorney 2":
+                    fieldDesc = Localizer[settings.LabelAttorney2];
+                    break;
+                case "Attorney 3":
+                    fieldDesc = Localizer[settings.LabelAttorney3];
+                    break;
+                case "Attorney 4":
+                    fieldDesc = Localizer[settings.LabelAttorney4];
+                    break;
+                case "Attorney 5":
+                    fieldDesc = Localizer[settings.LabelAttorney5];
+                    break;
+                default:
+                    fieldDesc = Localizer[fieldDesc].ToString();
+                    break;
+            }
+            
+            <div class="col-md-4">
+                <input type="checkbox" class="k-checkbox" id="inventionCopy_@id" name="@id" @(setting.Copy ? "checked" : "")>
+                <label class="k-checkbox-label" for="inventionCopy_@id">
+                    @fieldDesc
+                </label>
+            </div>
+
+        }
+    }
+</div>

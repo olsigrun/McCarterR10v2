@@ -1,0 +1,132 @@
+﻿@model PatInventorAwardCriteria
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = "InventorAwardGenerate";
+
+}
+
+
+<div class="modal fade" id="patInventorAwardCriteriaDetailDialog" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="Generate" id="InventorAwardGenerateForm"
+                  data-save-message="@Localizer["Criteria has been saved successfully."]"
+                  data-generate-url="@Url.Action("GenerateInventorAwards","InventorAwardCriteriaDetail", new { Area = "Patent" })">
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Generate For Existing Records?"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body" id="inventorAwardGenerateBody" data-url-generate="@Url.Action("GenerateInventorAwards", "InventorAwardCriteriaDetail")">
+                    <input type="hidden" asp-for="AwardCriteriaId" />
+                    <!--<div class="container-fluid">
+                        <input type="hidden" asp-for="AwardCriteriaId" />
+                        <input type="hidden" asp-for="AwardTypeId" />
+                        <div class="row">
+                            <label>@Localizer["Generated Case Information:"]</label>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="Country" asp-is-readonly="true" />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="CaseType"></label>
+                                    @if (Model.CaseType != null)
+                                    {
+                                        <input type="text" class="form-control form-control-sm" asp-for="CaseType" asp-is-readonly="true" />
+                                    }
+                                    else
+                                    {
+                                        @await Component.InvokeAsync("ComboBox", new { name = "CaseType", controller = "CaseType", action = "GetCaseTypeList", area = "Patent", screen = screen })
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <label>@Localizer["Generated Date Range:"]</label>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="EffStartDate">@Localizer["Start Date"]</label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromDate") { Value = Model.EffStartDate })-->
+                                    @*<input type="date" class="form-control form-control-sm" asp-for="FromDate" />*@
+                                <!--</div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="EffEndDate">@Localizer["End Date"]</label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToDate") { Value = Model.EffEndDate })-->
+                                    @*<input type="date" class="form-control form-control-sm" asp-for="ToDate" />*@
+                                <!--</div>
+                            </div>
+                        </div>
+
+                    </div>-->
+                    </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary" data-dismiss="modal" id="inventorAwardGenerateButton"><i class="fa fa-check pr-2"></i>@Localizer["Generate"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        showGenerateScreen();
+    });
+
+    function showGenerateScreen() {
+        const popupContainer = $(".cpiContainerPopup").last();
+        //const popupContainer = $(".site-content .popup").last();
+        const dialogContainer = popupContainer.find("#patInventorAwardCriteriaDetailDialog");
+        let entryForm = dialogContainer.find("form")[0];
+        dialogContainer.modal("show");
+        const self = this;
+
+        $(dialogContainer.find("#inventorAwardGenerateButton")).click(function () { self.generateInventorAwards(); });
+
+
+        entryForm = $(entryForm);
+        const afterSubmit = function (result) {
+            const dataContainer = $('#' + self.mainDetailContainer).find(".cpiDataContainer");
+            if (dataContainer.length > 0) {
+                setTimeout(function () {
+                    dataContainer.empty();
+                    dataContainer.html(result);
+                }, 1000);
+            }
+        };
+        entryForm.cpiPopupEntryForm({ dialogContainer: dialogContainer, afterSubmit: afterSubmit });
+    }
+
+    function generateInventorAwards() {
+        cpiLoadingSpinner.show();
+        var form = $("#InventorAwardGenerateForm");
+        const criteriaData = new FormData(form[0]);
+
+        $.ajax({
+            type: "POST",
+            url: form.data("generate-url"),
+            data: criteriaData,
+            contentType: false,
+            processData: false,
+            success: function (result) {
+                pageHelper.showSuccess(result.success);
+                cpiLoadingSpinner.hide();
+            },
+            error: function (e) {
+                pageHelper.showErrors(e);
+                cpiLoadingSpinner.hide();
+            }
+        });
+    }
+</script>

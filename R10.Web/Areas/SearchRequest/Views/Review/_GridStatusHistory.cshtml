@@ -1,0 +1,45 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmcSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@*<ul class="nav nav-tabs nav-tabs-horizontal" role="tablist">
+    <li class="nav-item">
+        <a class="nav-link active" id="statusHistoryTab" data-toggle="tab" href="#statusHistoryTabContent" role="tab" aria-controls="statusHistoryTabContent" aria-selected="true">@Localizer["Disclosure Status History"]</a>
+    </li>
+</ul>
+<div class="tab-content detail">
+</div>*@
+    @*<div>
+        @Localizer["Disclosure Status History"]
+    </div>*@
+    <div class="tab-pane show active" id="statusHistoryTabContent" role="tabpanel" aria-labelledby="statusHistoryTab">
+        @(Html.Kendo().Grid<TmcClearanceStatusHistory>()
+                    .Name("statusHistoryGrid")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(d => d.NewStatus);
+                        columns.Bound(d => d.DateChanged).ClientTemplate("#= (DateChanged == null) ? '' : kendo.toString(DateChanged,'dd-MMM-yyyy hh:mm tt')#");
+                        columns.Bound(d => d.Remarks);
+                        columns.Bound(d => d.CreatedBy).MinScreenWidth(992);
+
+                    })
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .Pageable()
+                    .Sortable(s => s.AllowUnsort(false))
+                    .AutoBind(true)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .PageSize(settings.SubFormPageSize)
+                        .Model(model =>
+                        {
+                            model.Id(d => d.LogID);
+                        })
+                        .Read(read => read.Action("StatusHistoryGridRead", "Review", new { tmcId = Model }))
+                        .Sort(sort => sort.Add(d => d.DateChanged))
+                    )
+                    .HtmlAttributes(new { @class = "kendo-Grid k-grid-popup" })
+        )
+    </div>

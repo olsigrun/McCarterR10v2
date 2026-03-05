@@ -1,0 +1,172 @@
+﻿@model InventorFRRemunerationValuationMatrixViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+<div class="col-sm-12" id="MatrixDataContainer">
+<div id="FormulaFactors">
+    <div class="form-row">
+        @foreach(var factor in Model.FormulaFactors)
+        {
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label>@factor.Name</label>
+                    <input type="number" class="form-control form-control-sm matrix-data" id="@("FactorId~"+factor.FactorId.ToString())" name="@("FactorId~"+factor.FactorId.ToString())" value="@(factor.ActualValue)" readonly="@(!factor.AllowManualEntry)"/>
+                </div>
+
+                    @if (factor.AllowManualEntry)
+                    {
+                        <div>
+                            @if (factor.UseManualEntry)
+                            {
+                                <input type="checkbox" class="matrix-data" id="@("FactorManualId~"+factor.FactorId.ToString())" name="@("FactorManualId~"+factor.FactorId.ToString())" checked/>
+                            }
+                            else
+                            {
+                                <input type="checkbox" class="matrix-data" id="@("FactorManualId~"+factor.FactorId.ToString())" name="@("FactorManualId~"+factor.FactorId.ToString())"/>
+                            }
+                            &nbsp;&nbsp;
+                            <label>@Localizer["Use Override Value"]</label>
+                        </div>
+                    }
+                    </div>
+        }
+    </div>
+</div>
+<div id="MatrixMenu">
+    <nav class="nav">
+            @{
+                var counter = 0;
+                foreach (var matrix in Model.ValuationMatrixes.OrderBy(c=>c.Variable))
+                {
+                                <a id="@("MatrixId-"+matrix.MatrixId.ToString()+"-nav")" class="matrix-menu nav-link ml-@(counter==0 ? '1' : 0) @(counter==0 ? "active" : "")" href="#" style="padding: .3rem .6rem" data-value="@matrix.ActualValue" onclick="patInventionFRRemunerationPage.MenuOnChange(this)">@matrix.Name</a>
+                    counter++;
+                }
+            }
+        </nav>
+</div>
+
+@foreach (var matrix in Model.ValuationMatrixes.OrderBy(c=>c.Variable))
+{
+    <div id="@("MatrixId-"+matrix.MatrixId.ToString()+"-nav-content")" hidden>
+         <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+        <div class="form-group float-label">
+                    <label>@matrix.Name</label>
+                    <input type="number" class="form-control form-control-sm matrix-data" id="@("MatrixId~"+matrix.MatrixId.ToString())" name="@("MatrixId~"+matrix.MatrixId.ToString())" value="@matrix.ActualValue" readonly="@(!matrix.AllowManualEntry)" MatrixType="@matrix.MatrixType" MaxValue="@matrix.MaxValue" MinValue = "@matrix.MinValue" UseManualEntry = "@(matrix.UseManualEntry?1:0)"/>
+                </div>
+                @if (matrix.AllowManualEntry)
+                    {
+                        <div>
+                            @if (matrix.UseManualEntry)
+                            {
+                                <input type="checkbox" class="matrix-data" id="@("MatrixManualId~"+matrix.MatrixId.ToString())" name="@("MatrixManualId~"+matrix.MatrixId.ToString())" checked/>
+                            }
+                            else
+                            {
+                                <input type="checkbox" class="matrix-data" id="@("MatrixManualId~"+matrix.MatrixId.ToString())" name="@("MatrixManualId~"+matrix.MatrixId.ToString())"/>
+                            }
+                            &nbsp;&nbsp;
+                            <label>@Localizer["Use Override Value"]</label>
+                        </div>
+                    }
+                </div>
+            <div>
+                @foreach(var criteria in matrix.ValuationMatrixCriteria){
+                    if (matrix.IRFRMatrixType.MatrixTypeComponent.Equals("CheckBox"))
+                    {
+                        <div>
+                            @if (criteria.ActualValue == 1)
+                            {
+                                <input type="checkbox" name="@("MatrixId~"+criteria.MatrixId.ToString())" class="matrix-data" id="@("CriteriaId~"+criteria.CriteriaId.ToString())" CriteriaValue="@criteria.Value" checked/>
+                            }
+                            else
+                            {
+                                <input type="checkbox" name="@("MatrixId~"+criteria.MatrixId.ToString())" class="matrix-data" id="@("CriteriaId~"+criteria.CriteriaId.ToString())" CriteriaValue="@criteria.Value" />
+                            }
+                            @criteria.Category
+                        </div>
+                    }else if (matrix.IRFRMatrixType.MatrixTypeComponent.Equals("RadioBox"))
+                    {
+                        <div>
+                            @if (criteria.ActualValue == 1)
+                            {
+                                <input type="radio" name="@("MatrixId~"+criteria.MatrixId.ToString())" class="matrix-data" id="@("CriteriaId~"+criteria.CriteriaId.ToString())" CriteriaValue="@criteria.Value" checked/>
+                            }
+                            else
+                            {
+                                <input type="radio" name="@("MatrixId~"+criteria.MatrixId.ToString())" class="matrix-data" id="@("CriteriaId~"+criteria.CriteriaId.ToString())" CriteriaValue="@criteria.Value" />
+                            }
+                            @criteria.Category
+                        </div>
+                    }
+                    else if (matrix.IRFRMatrixType.MatrixTypeComponent.Equals("TextBox"))
+                    {
+                        <div>
+                            @criteria.Category
+                            <input type="number" name="@("MatrixId~"+criteria.MatrixId.ToString())" class="matrix-data" id="@("CriteriaId~"+criteria.CriteriaId.ToString())" value="@criteria.ActualValue"/>
+                        </div>
+                    }
+                }
+            </div>
+    </div>
+}
+</div>
+
+<script>
+    $(document).ready(function () { patInventionFRRemunerationPage.InitMatrix(); });
+</script>
+
+<style>
+    #MatrixMenu nav {
+        background-color: var(--tab-child-horizontal-background);
+    }
+
+    .matrix-menu {
+        font-size: .85rem;
+        color: #000;        
+        border-right: 1px solid #fff;
+        margin-top: 2px;
+    }
+
+        .matrix-menu.active {
+            background-color: var(--bg-main);
+            margin-top: 3px;
+            margin-left: 5px;
+            font-weight: bold;
+        }
+
+            /*.matrix-menu.active:hover {
+                color: #5e5656;
+            }*/
+
+        /*.matrix-menu:hover {
+            color: #fff;
+        }*/
+
+    #MatrixDataContainer {
+        border: 1px solid var(--separator) !important;
+        border-top: none !important;
+    }
+    /*#rtsPublicDataInfo nav {
+       background-color: var(--tab-child-horizontal-background);
+    }
+
+    .rts-menu {
+        font-size: .85rem;
+        color: #000;        
+        border-right: 1px solid #fff;
+        margin-top: 2px;
+    }
+
+        .rts-menu.active {
+            background-color: var(--bg-main);
+            margin-top: 3px;
+            margin-left: 5px;
+        }
+
+    #rtsPublicDataInfoContainer {
+        border: 1px solid var(--separator) !important;
+        border-top: none !important;
+    }*/
+</style>

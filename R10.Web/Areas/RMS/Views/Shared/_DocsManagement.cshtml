@@ -1,0 +1,67 @@
+﻿@model List<RMSDueDocViewModel>
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var canManageDocs = true;
+}
+
+<div class="doc-management" data-save-url="@(canManageDocs ? Url.Action("SaveDocument", new { area = "RMS" }) : "")">
+    <div class="form-row due-doc-header">
+        <div class="col-7 doc-name">@Localizer["Document"]</div>
+        <div class="col-2 is-required text-center">@Localizer["Required"]</div>
+        <div class="col-2 is-uploaded text-center">@Localizer["Uploaded"]</div>
+        <div class="col-1 upload text-right">
+        </div>
+    </div>
+@foreach(var dueDoc in Model)
+{
+    <div class="form-row due-doc" data-due-id="@dueDoc.DDId" data-doc-id="@dueDoc.DocId" data-tstamp="@(dueDoc.tStamp == null ? "" : Convert.ToBase64String(dueDoc.tStamp))">
+        <div class="col-7 doc-name">@dueDoc.DocName</div>
+        <div class="col-2 is-required text-center">
+            <span>
+                <label class="toggle-switch">
+                    <input type="checkbox" checked="@dueDoc.IsRequired" class="doc-is-required toggle-option" @(canManageDocs ? "" : "disabled")>
+                    <span class="slider round"></span>
+                </label>
+            </span>
+        </div>
+        <div class="col-2 is-uploaded text-center">
+            <span>
+                <label class="toggle-switch">
+                    <input type="checkbox" checked="@dueDoc.IsUploaded" class="doc-is-uploaded toggle-option" @(canManageDocs ? "" : "disabled")>
+                    <span class="slider round"></span>
+                </label>
+            </span>
+        </div>
+        <div class="col-1 upload text-right">
+            <i class="doc-upload fal fa-upload fa-fixed-width" title="@Localizer["Upload document"]" style="display: @(dueDoc.IsRequired && !dueDoc.IsUploaded ? "" : "none")"></i>
+        </div>
+    </div>
+}
+</div>
+<style>
+    .doc-management {
+        font-size: .9rem;
+    }
+
+        .doc-management .due-doc-header {
+            font-weight: bold;
+        }
+
+        .doc-management .form-row {
+            margin: 0;
+            padding: 5px 15px 5px 15px;
+        }
+
+        .doc-management .due-doc-header {
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .doc-management .doc-upload {
+            cursor: pointer;
+        }
+
+    .rms-modal-status {
+        font-weight: 400;
+        padding: 10px 0 0 0;
+    }
+</style>

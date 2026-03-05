@@ -1,0 +1,74 @@
+﻿@model DueDateDeDocket
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = $"{Model.System}_{Model.DDId}";
+    var systemType = "";
+    if (Model.System == "P")
+        systemType = SystemType.Patent;
+    else if (Model.System == "T")
+        systemType = SystemType.Trademark;
+    else if (Model.System == "G")
+        systemType = SystemType.GeneralMatter;
+
+    var formId = $"ddd-form-{Model.DDId}";
+}
+<div id="@formId" class="form-row ddd-form">
+    <div class="col-md-4 mr-3">
+        <div class="form-group float-label">
+            <label asp-for="Instruction"></label>
+            @if (Model.CanDeDocket)
+            {
+                @await Component.InvokeAsync("ComboBox", new
+           {
+               name = "Instruction",
+               controller = "DeDocketInstruction",
+            action = "GetQDDeDocketInstructionList",
+               property = "Instruction",
+               validationMessage = Localizer["The Instruction field is required."].ToString(),
+               defaultValue = Model.Instruction,
+               screen = screen,
+               width = 100,
+               limitToList=true,
+            data=$"{{systemType:'{systemType}',indicator: '{Model.Indicator}'}}"
+           })
+                if (Model.CanUploadDocument)
+                {
+                    <a href="#" class="upload-dd-doc" data-id="@Model.DDId"><span class="pt-3"><i class='fal fa-file-upload pt-3 pr-2'></i>@Localizer["Upload Document"]</span></a>
+                    <input type="file" id="DocFile" name="DocFile" style="display:none" />
+                    <span class="pl-2 upload-dd-doc-filename"></span>
+                }
+            }
+            else
+            {
+                <input type="text" class="form-control form-control-sm" asp-for="Instruction" readonly style="height:35px" />
+            }
+        </div>
+        @if (Model.CanCompleteInstruction)
+        {
+            <div class="d-flex justify-content-end">
+                @(Html.Kendo().CheckBoxFor(m => m.InstructionCompleted).Label(Localizer["Instruction Completed?"]).HtmlAttributes(new {@id=$"{screen}_InstrxCompleted"}))
+            </div>
+        }
+        else
+        {
+            <input type="hidden" asp-for="InstructionCompleted" />
+        }
+    </div>
+    <div class="col-md">
+        <div class="form-group float-label pr-3">
+            <label asp-for="Remarks"></label>
+            <textarea class="form-control form-control-sm" rows="3" asp-for="Remarks" asp-is-readonly="@(!Model.CanDeDocket)" ></textarea>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="pl-5">
+            <div class="dd-save-icon pt-3" title="@Localizer["Save"]"><i class="fas fa-check" style="cursor:pointer"></i></div>
+            <div class="dd-cancel-icon pt-3" title="@Localizer["Cancel"]"><i class="fal fa-times" style="cursor:pointer"></i></div>
+        </div>
+    </div>
+</div>
+<script>
+  quickDocket.initializeFormFileUpload("#@formId");
+</script>
+
+

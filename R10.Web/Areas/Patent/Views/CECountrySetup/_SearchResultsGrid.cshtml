@@ -1,0 +1,44 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PatCECountrySetupSearchViewModel>()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(c => c.CountryName)            
+            .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: CECountryId#", fromSearch = true }), "CountryName"));
+        columns.Bound(c => c.CaseType).Width(250);
+        columns.Bound(c => c.EntityStatus).Width(250);
+        columns.Bound(m => m.IsDefault)
+            .ClientTemplate("<i class='small fa fal #: IsDefault ? 'fa-check' : ''#'></i>")
+            .HtmlAttributes(new { @class = "text-center" })
+            .HeaderHtmlAttributes(new { @class = "text-center" })
+            .Width(150);
+        columns.Bound(c => c.CurrencyType).Width(250);
+        columns.Bound(c => c.CreatedBy).Hidden();
+        columns.Bound(c => c.UpdatedBy).Hidden();
+        columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+        columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+    })
+    .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("CECountrySetupList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CECountrySetup")))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error("patCECountrySetupPage.searchResultGridError"))
+        .Events(events => events.RequestEnd("patCECountrySetupPage.searchResultGridRequestEnd"))
+        .PageSize(settings.SearchResultsPageSize)
+        .Read(read => read.Action("PageRead", "CECountrySetup")
+        .Data("patCECountrySetupPage.gridMainSearchFilters")
+        )
+    .Sort(sort => sort.Add(c => c.CountryName))
+)
+.HtmlAttributes(new { @class = "kendo-Grid" })
+)

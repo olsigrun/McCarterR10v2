@@ -1,0 +1,131 @@
+﻿@model DMSPreviewPageViewModel
+@using Newtonsoft.Json
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    var detailsUrl = Url.Action("DetailLink", "Disclosure", new { id = "#: DMSId#", area = "DMS" });
+    // var detailsLinkTemplate = string.Format("<a href='{0}' target='_blank' class='details-link' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+    var detailsLinkTemplate = string.Format("<a href='{0}' target='_blank' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+
+    var showRating = settings.IsRatingOn;
+    var canRateDisclosure = (Model.IsPreviewer || Model.IsFullModify) && showRating;
+    var canChangeRemarks = Model.IsPreviewer || Model.IsFullModify; //DMS has no remarks-only role. Inventors can no longer edit remarks  when disclosure is for review.
+    var canChangeRecommendation = Model.IsPreviewer || Model.IsFullModify;
+    var canPreview = Model.IsPreviewer || Model.IsFullModify;
+
+    var gridId = $"{Model.PageId}-Grid";
+
+    var isPreviewer = Model.IsPreviewer;
+    var fullModify = Model.IsFullModify;
+
+    var toolbarTemplate = Model.ToolbarTemplate(null, null, Localizer["Export to Excel"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-server");
+    var exportToExcelUrl = Url.Action("ExportToExcel", "Preview", new { area = "DMS" });
+}
+<div id="disclosurePreviewParameters"
+     data-auto-email-url="@Url.Action("SendAutoEmail", "Preview", new { area = "DMS" })">
+</div>
+<div class="k-grid">
+    <div class="k-header k-grid-toolbarcpiButtonsDetail">
+        <nav class="nav nav-left sidebar-link ">
+            @if (ViewBag.IsSidebarPageLayout == true) {                    
+                @Html.Raw(Model.ClearFiltersButton(Localizer["Clear Filters"]))
+            }
+            <a class="k-button k-grid-excel-server" href="#" role="button"><i class="fal fa-file-excel pr-2"></i><span>@Localizer["Export to Excel"]</span></a>
+            <a class="k-button print-grid-record" href="#" role="button"><i class="fal fa-print pr-2"></i><span>@Localizer["Print"]</span></a>
+        </nav>
+        <form id="qdExportToExcel" action="@Url.Action("ExportToExcel", "Preview", new { area = "DMS" })" method="post">
+            <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+        </form>
+    </div>
+</div>
+<form method="post"    
+      data-check-workflow="@Url.Action("CheckWorkflow","Preview", new { area = "DMS" })"
+      data-save-remarks-url="@(canChangeRemarks ? Url.Action("SaveRemarks", "Preview", new { area = "DMS" }) : "")"      
+      data-save-preview-url="@(canPreview ? Url.Action("SavePreview", "Preview", new { area = "DMS" }) : "")"
+      data-get-preview-history-url="@(canPreview ? Url.Action("GetPreviewHistory", "Preview", new { area = "DMS" }) : "")"
+      data-get-status-history-url="@(canChangeRecommendation ? Url.Action("GetStatusHistory", "Preview", new { area = "DMS" }) : "")"
+      data-get-recommendation-history-url="@(canChangeRecommendation ? Url.Action("GetRecommendationHistory", "Preview", new { area = "DMS" }) : "")"    
+      data-label-remarks="@Localizer["Remarks"]"
+      data-label-preview-remarks="@Localizer["Preview Remarks"]"
+      data-label-view-preview-history="@Localizer["View preview history"]"
+      data-label-view-status-history="@Localizer["View status history"]"
+      data-label-view-recommendation-history="@Localizer["View recommendation history"]"
+      data-label-add-remarks="@Localizer["Add remarks"]"
+      data-label-edit-remarks="@Localizer["Edit remarks"]">
+    @(Html.Kendo().Grid<DMSPreviewSearchResultViewModel>
+        ()
+        .Name(gridId)
+        .Columns(columns =>
+        {
+            columns.Bound(d => d.DisclosureNumber)
+                        .Title(Localizer[disclosureNumberLabel])
+                        .ClientTemplate(detailsLinkTemplate)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });
+            columns.Bound(d => d.DisclosureStatus)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-xl-table-cell" }).HtmlAttributes(new { @class = "d-none d-xl-table-cell" });
+            columns.Bound(d => d.SubmittedDate).Format("{0:dd-MMM-yyyy}")            
+                        .HeaderHtmlAttributes(new { @class = "d-none d-xl-table-cell" }).HtmlAttributes(new { @class = "d-none d-xl-table-cell" });            
+            columns.Bound(d => d.ClientCode)
+                        .Title(Localizer[clientLabel])
+                        .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" }).HtmlAttributes(new { @class = "d-none d-lg-table-cell" });            
+            columns.Bound(d => d.Inventors).Sortable(false)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" }).HtmlAttributes(new { @class = "d-none d-lg-table-cell" });            
+            columns.Bound(d => d.DisclosureTitle)
+                        .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" }).HtmlAttributes(new { @class = "d-none d-md-table-cell" });   
+            columns.Bound(d => d.Recommendation)                        
+                        .HeaderHtmlAttributes(new { @class = "d-none d-sm-table-cell" });
+
+            columns.Bound("")
+                        .ClientHeaderTemplate("Preview")
+                        .HeaderHtmlAttributes(new { @class = "text-center" })
+                        .ClientTemplate("<i class='grid-actions grid-preview far fa-search'></i>")
+                        .HtmlAttributes(new { @class = "text-center" });
+
+            columns.Bound("")
+                        .ClientTemplate("<i class='grid-actions grid-remarks far fa-comment-alt-lines' style='#:Remarks ? '' : 'display:none;'#'></i><i class='grid-actions grid-menu far fa-ellipsis-h-alt'></i>")
+                        .HtmlAttributes(new { @class = "text-right" });
+        })  
+        .AutoBind(false)
+        .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+        .Sortable(s => s.AllowUnsort(false))
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+            .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PageRead", "Preview", new { area = "DMS" })
+            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters"))
+            .Sort(sort => sort.Add(d => d.DisclosureNumber))
+        )
+        .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+        .HtmlAttributes(new { @class = "kendo-Grid", data_export_excel_url = @exportToExcelUrl })        
+    )
+    @(Html.Kendo().ContextMenu()
+                    .Name($"{gridId}-Menu")
+                    .Target($"#{gridId}")
+                    .Filter(".grid-menu")
+                    .ShowOn("click")
+                    .Events(e => e.Open($"{ViewBag.ActivePage}.contextMenuOnOpen").Select($"{ViewBag.ActivePage}.contextMenuOnSelect"))
+                    .Items(items =>
+                    {
+                        items.Add().Text("");
+                    })
+                    .HtmlAttributes(new { @class = "context-menu" })
+    )    
+</form>
+<div class="cpiContainerPopup"></div>
+
+
+<style>
+    .preview-mobile-details .client,
+    .preview-mobile-details .inventors {
+        font-size: .75rem;
+        margin-bottom: -5px;
+    }
+</style>

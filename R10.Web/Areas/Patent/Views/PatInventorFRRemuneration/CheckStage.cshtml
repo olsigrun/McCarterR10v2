@@ -1,0 +1,115 @@
+﻿@model InventionInventorFRRemunerationProductSaleStageInfoViewModel
+
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    Layout = "";
+    var exportStageFunction = "patInventionFRRemunerationPage.exportStageToExcel(" + Model.CurrentProductSaleId + ")";
+}
+
+<div id="stageDialog" class="modal fade" data-backdrop="static" tabindex="-1" role="dialog" aria-labelledby="stageDialogTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+                <div class="modal-header py-1">
+                    <h5 class="modal-title" id="setEntityFilterDialogLabel">@Localizer["Staggering Info"]</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body container-fluid py-0">
+                    <div class="row">
+                        <div class="col-6">
+                            <table class="w-75">
+                                <tr>
+                                    <td>@Localizer["Prev. revenues (accumulated) (€)"] :</td>
+                                    <td align="right">@Model.PrevRevenuesAccumulatedEuro.FormatToDisplay("de-DE")</td>
+                                </tr>
+                                <tr>
+                                    <td>@Localizer["Prev. revenues (accumulated) (DM)"] :</td>
+                                    <td align="right">@Model.PrevRevenuesAccumulatedDM.FormatToDisplay("de-DE")</td>
+                                </tr>
+                                <tr >
+                                    <td colspan="2">&nbsp;</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>@Localizer["Stage"]</strong></td>
+                                    <td align="right"><strong>@Localizer["Amount"]</strong></td>
+                                </tr>
+                            @if(Model.PrevStages != null)
+                            {
+                                @foreach(var stage in Model.PrevStages)
+                                {
+                                    <tr>
+                                        <td>@stage.Stage</td>
+                                        <td align="right">@stage.Amount.FormatToDisplay("de-DE")</td>
+                                    </tr>
+                                }
+                                @for(int i = 0; i < Model.CurrentStages.Count() - Model.PrevStages.Count(); i++)
+                                {
+                                    <tr>
+                                        <td colspan="2">&nbsp;</td>
+                                    </tr>
+                                }
+                            }
+                            
+                            <tr>
+                                    <td>@Localizer["Prev. Revenue staggered (DM)"]</td>
+                                    <td align="right">@Model.PrevRevenuesStaggeredDM.FormatToDisplay("de-DE")</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-6">
+                            <table class="w-75">
+                                <tr>
+                                    <td>@Localizer["Accumulated Revenues (€)"] :</td>
+                                    <td align="right">@Model.CurrentRevenuesAccumulatedEuro.FormatToDisplay("de-DE")</td>
+                                </tr>
+                                <tr>
+                                    <td>@Localizer["Accumulated Revenues (DM)"] :</td>
+                                    <td align="right">@Model.CurrentRevenuesAccumulatedDM.FormatToDisplay("de-DE")</td>
+                                </tr>
+                                <tr >
+                                    <td colspan="2">&nbsp;</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>@Localizer["Stage"]</strong></td>
+                                    <td align="right"><strong>@Localizer["Amount"]</strong></td>
+                                </tr>
+                            @if(Model.CurrentStages != null)
+                            {
+                                @foreach(var stage in Model.CurrentStages)
+                                {
+                                    <tr>
+                                        <td>@stage.Stage</td>
+                                        <td align="right">@stage.Amount.FormatToDisplay("de-DE")</td>
+                                    </tr>
+                                }
+                            }
+                            
+                                <tr>
+                                    <td>@Localizer["Sum staggered (DM)"]</td>
+                                    <td align="right">@Model.CurrentRevenuesStaggeredDM.FormatToDisplay("de-DE")</td>
+                                </tr>
+                                <tr >
+                                    <td colspan="2">&nbsp;</td>
+                                </tr>
+                                <tr>
+                                    <td>@Localizer["Revenue for Remuneration (DM)"] :</td>
+                                    <td align="right">@Model.RevenueForRemunerationDM.FormatToDisplay("de-DE")</td>
+                                </tr>
+                                <tr>
+                                    <td>@Localizer["Revenue for Remuneration (€)"] :</td>
+                                    <td align="right">@Model.RevenueForRemunerationEuro.FormatToDisplay("de-DE")</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="modal-footer">
+                        <button id="exportStageInfoToExcel" type="button" class="btn modal-action btn-primary" onclick="@exportStageFunction"><i class="fa fa-download pr-2"></i>@Localizer["Export To Excel"]</button>
+                        <button id="cancel" type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-times-circle pr-2"></i>@Localizer["Close"]</button>
+                    </div>
+                </div>
+        </div>
+    </div>
+</div>

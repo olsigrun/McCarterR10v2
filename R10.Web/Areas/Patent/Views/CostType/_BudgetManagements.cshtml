@@ -1,0 +1,171 @@
+﻿@model ChildViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var CostTypeIdParam = $"{{CostTypeID: {Model.Id}}}";
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var detailPagePermission = Model.Permission ?? (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    Model.Permission.CanAddRecord = true;
+
+}
+<div>
+    <h4>&nbsp;&nbsp; @Localizer["Budget"]</h4>
+</div>
+<div class="row">
+    <div class="col-md-12" id="budgetManagementsContainer" data-url-generate="@Url.Action("GenerateNextPeriod","CostType")">
+        @(Html.Kendo().Grid<PatBudgetManagementViewModel>()
+            .Name("budgetManagementsGrid")
+            .Columns(columns =>
+            {
+                columns.Bound(r => r.BMId).Hidden();
+                columns.Bound(r => r.CostType).Hidden();
+                columns.Bound(r => r.Country).ClientTemplate("#=Country? kendo.htmlEncode(Country) : ''#")
+                .EditorTemplateName("ComboBox").Width(100)
+                .EditorViewData(new { action = "GetCountryList", controller = "Country", area = "Patent", dataValueField = "Country", limitToList = false, valuePrimitive = true })
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+
+                columns.Bound(r => r.CaseType).ClientTemplate("#=CaseType? kendo.htmlEncode(CaseType) : ''#")
+                .EditorTemplateName("ComboBox").Width(120)
+                .EditorViewData(new { action = "GetCaseTypeList", controller = "CaseType", area = "Patent", dataValueField = "CaseType", limitToList = false, valuePrimitive = true })
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+
+                columns.Bound(r => r.FromDate).Format("{0:dd-MMM-yyyy}").EditorTemplateName("Date").Width(150)
+                .HtmlAttributes(fullModify ? new { @class = "d-none d-md-table-cell data-EffStartDate editable-cell" } : new { @class = "d-none d-md-table-cell data-EffStartDate" });
+                columns.Bound(r => r.ToDate).Format("{0:dd-MMM-yyyy}").EditorTemplateName("Date").Width(150)
+                .HtmlAttributes(fullModify ? new { @class = "d-none d-md-table-cell data-EffEndDate editable-cell" } : new { @class = "d-none d-md-table-cell data-EffEndDate" });
+                columns.Bound(r => r.ForecastCost).EditorTemplateName("TextBox").Width(140)
+                .HtmlAttributes(new { @class = "d-md-table-cell data-ForecastCost" })
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                columns.Bound(r => r.RealCost).EditorTemplateName("TextBox").Width(140)
+                .HtmlAttributes(new { @class = "d-md-table-cell data-RealCost" });
+                columns.Bound(r => r.RemainingAmount).EditorTemplateName("TextBox").Width(170)
+                .HtmlAttributes(fullModify ? new { @class = "d-md-table-cell data-RemainingAmount" } : new { @class = "d-md-table-cell data-LeadAmount" });
+                columns.Bound(r => r.CurrencyType).ClientTemplate("#=CurrencyType? kendo.htmlEncode(CurrencyType) : ''#")
+                .EditorTemplateName("ComboBox").Width(150)
+                .EditorViewData(new { action = "GetCurrencyTypeList", controller = "CurrencyType", area = "Shared", dataValueField = "CurrencyType", limitToList = false, valuePrimitive = true })
+                .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+                //columns.Bound(r => r.Remarks).EditorTemplateName("TextArea").Width(200)
+                //.HtmlAttributes(detailPagePermission.CanEditRecord ? new { @class = "editable-cell" } : null);
+                //columns.Bound(r => r.LastUpdate).Format("{0:dd-MMM-yyyy hh:mm tt}").Width(200);
+                columns.Command(command =>
+                {
+                    if (fullModify)
+                        command.Custom("Generate")
+                    .Click("function(e) {generateNextPeriod(e,this)}")
+                    .IconClass("k-icon fal fa-plus")
+                    .Text($"<span class='grid-action-label'>{Localizer["Next Period"]}</span>")
+                    .HtmlAttributes(new { @class = "grid-action" });
+
+                    if (Model.Permission.CanDeleteRecord)
+                        command.Custom("Delete")
+                    .Click("function(e) {patCostTypePage.deleteGridRow(e,this)}")
+                    .IconClass("k-icon fal fa-trash-alt")
+                    .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                    .HtmlAttributes(new { @class = "grid-action" });
+
+                }).Width(220);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .ToolBar(toolbar =>
+            {
+                if (fullModify)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]);
+                }
+                if (detailPagePermission.CanEditRecord)
+                {
+                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                }
+            })
+            .Editable(editable => editable.Enabled(Model.Permission.CanEditRecord && !Model.Permission.CanEditRemarksOnly)
+            .Mode(GridEditMode.InCell).
+            ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .Pageable()
+            //  .Scrollable(s=>s.Height(200))
+            .AutoBind(true)
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .Batch(true)
+            .PageSize(settings.SubFormPageSize)
+            .ServerOperation(false)
+            .Model(model =>
+            {
+                model.Id(r => r.BMId);
+                model.Field(r => r.BMId).Editable(false);
+                model.Field(r => r.CostType).Editable(false);
+                model.Field(r => r.Country).Editable(true);
+                model.Field(r => r.CaseType).Editable(true);
+                model.Field(r => r.ForecastCost).Editable(true);
+                model.Field(r => r.RealCost).Editable(false);
+                model.Field(r => r.RemainingAmount).Editable(false);
+                model.Field(r => r.CurrencyType).Editable(true);
+                model.Field(r => r.LastUpdate).Editable(false);
+
+            })
+            .Read(create => create.Action("BudgetManagementsRead", "CostType").Data(@CostTypeIdParam))
+            .Update(create => create.Action("BudgetManagementsUpdate", "CostType").Data(@CostTypeIdParam))
+            .Destroy(create => create.Action("BudgetManagementsDelete", "CostType"))
+            .Events(events =>
+            {
+                events.Error("pageHelper.onGridError");
+            })
+            )
+            .Events(events =>
+            {
+                events.Edit("patCostTypePage.relatedCasesEdit");
+                events.Save("patCostTypePage.relatedCasesRowSave");
+            })
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+            )
+    </div>
+</div>
+
+<script>
+    function generateNextPeriod(e, grid) {
+        const dataItem = grid.dataItem($(e.currentTarget).closest("tr"));
+        e.preventDefault();
+        const parent = $("#" + e.delegateTarget.id).parent();
+        const url = parent.data("url-generate");
+
+        $.ajax({
+            url: url,
+            data: getDataItemValues(dataItem),
+            type: "Get",
+            success: function (result) {
+                const popupContainer = $(".cpiContainerPopup").last();
+                popupContainer.html(result);
+            },
+            error: function (e) {
+                showErrors(e);
+            }
+        });
+    }
+
+    function getDataItemValues(dataItem) {
+        const data = {};
+        for (const key in dataItem) {
+            if (dataItem.hasOwnProperty(key)) {
+                const value = dataItem[key];
+                if (typeof value !== "object" && typeof value !== "function")
+                    data[key] = value;
+            }
+        }
+        return data;
+    };
+
+</script>
+
+
+
+
+
+
+

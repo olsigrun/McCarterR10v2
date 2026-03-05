@@ -1,0 +1,146 @@
+﻿@model RMSReminderSetupViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var id = Model.SetupId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+    var screen = ViewData["PageId"];
+
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var requiredDocsLabel = Localizer["Required Documents"];
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="SetupId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Country" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                            name: "Country",
+                            labels: new string[] { Localizer["Country"], Localizer["Country Name"] },
+                            columns: new string[] { "Country", "CountryName" },
+                            action: "GetCountryList",
+                            controller: "Country",
+                            onChange: $"{ViewBag.ActivePage}.onChangeCountry",
+                            defaultValue: Model.Country
+                            //,
+                            //validationMessage: Localizer["Country field is required."]
+                            ))
+                        <span asp-validation-for="Country"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8 col-lg-9 col-xl-7">
+                <div class="form-group float-label">
+                    <label for="Country_@(screen)_Name">@Localizer["Country Name"]</label>
+                    <input type="text" class="form-control form-control-sm" id="Country_@(screen)_Name" disabled="disabled" asp-for="CountryName" />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="CaseType"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="CaseType" readonly />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                            name: "CaseType",
+                            labels: new string[] { Localizer["Case Type"], Localizer["Description"] },
+                            columns: new string[] { "CaseType", "Description" },
+                            action: "GetCaseTypesByCountry",
+                            controller: "CaseType",
+                            onChange: $"{ViewBag.ActivePage}.onChangeCaseType",
+                            defaultValue: Model.CaseType,
+                            //validationMessage: Localizer["Case Type field is required."],
+                            data: $"{ViewBag.ActivePage}.getCountry"
+                            ))
+                        <span asp-validation-for="CaseType"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8 col-lg-9 col-xl-7">
+                <div class="form-group float-label">
+                    <label for="CaseType_@(screen)_Name">@Localizer["Description"]</label>
+                    <input type="text" class="form-control form-control-sm" id="CaseType_@(screen)_Name" disabled="disabled" asp-for="Description" />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-12 col-sm-12 col-md-8 col-lg-7 col-xl-6">
+                <div class="form-group float-label">
+                    <label asp-for="ActionType"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="ActionType" asp-is-readonly="@isReadOnly" />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                        {
+                            name = "ActionType",
+                            defaultValue = Model.ActionType,
+                            controller = "ActionType",
+                            validationMessage = Localizer["The Action Type field is required."].Value
+                        })
+                    }
+                    
+                    <span asp-validation-for="ActionType"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-12 col-sm-12 col-md-8 col-lg-7 col-xl-6">
+                <div class="form-group float-label">
+                    <label asp-for="ActionDue"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ActionDue" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="ActionDue"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+            <li class="nav-item">
+                <a id="rmsReminderSetupDocsTab" href="#rmsReminderSetupDocsTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="rmsReminderSetupDocsTabContent" title="@requiredDocsLabel">@requiredDocsLabel</a>
+            </li>
+        </ul>
+        <div class="tab-content detail">
+            <div class="tab-pane active show" id="rmsReminderSetupDocsTabContent" role="tabpanel" aria-labelledby="rmsReminderSetupDocsTab">
+                @await Html.PartialAsync("_GridRequiredDocs", Model.SetupId)
+            </div>
+        </div>
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<script>
+    rmsReminderSetupPage.editableGrids = [
+        {
+            title: '@requiredDocsLabel', name: 'rmsReminderSetupDocs', isDirty: false, filter: { setupId: '@Model.SetupId' },
+            afterSubmit: rmsReminderSetupPage.updateRecordStamps
+        }
+    ];
+</script>

@@ -1,0 +1,108 @@
+﻿@model PacClearanceStatus
+@inject IStringLocalizer<SharedResource> Localizer
+@inject IAuthorizationService AuthService
+@{
+    var id = Model.ClearanceStatusId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+    var showDMS = User.IsInSystem(SystemType.DMS);
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="ClearanceStatusId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-4">
+                <div class="form-group float-label">
+                    <label asp-for="ClearanceStatus"></label>
+                    <input class="form-control form-control-sm" asp-for="ClearanceStatus" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="ClearanceStatus"></span>
+                </div>
+            </div>
+            <div class="d-none">
+                <input asp-for="CPIStatus" />
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="ActiveSwitch" class="custom-control-input" asp-is-readonly="isReadOnly" />
+                        <label asp-for="ActiveSwitch" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="ActiveSwitch"></span>
+                </div>
+            </div>
+            @if (showDMS)
+           {
+                <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                    <div class="form-group float-label">
+                        <div class=" custom-control custom-checkbox">
+                            <input asp-for="CanCopyToDisclosure" class="custom-control-input" asp-is-readonly="isReadOnly" />
+                            <label asp-for="CanCopyToDisclosure" class="custom-control-label">
+                            </label>
+                        </div>
+                        <span asp-validation-for="CanCopyToDisclosure"></span>
+                    </div>
+                </div>
+            }            
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="WorkflowOrder"></label>
+                    @if (isReadOnly)
+                    {
+            <input type="text" class="form-control form-control-sm" disabled value="@Model.WorkflowOrder" /> }
+                        else
+                        { @(Html.Kendo().NumericTextBox<int>()
+                            .Name("WorkflowOrder")
+                            .Value(Model.WorkflowOrder)
+                            .HtmlAttributes(new { style = "width: 100%", id = $"WorkflowOrder_{ViewBag.PageId}" })
+                            .Enable(!isReadOnly)
+                            .Format("#")
+                            .Decimals(0)
+                            .Min(0)
+                        )
+                            <span asp-validation-for="WorkflowOrder"></span>}
+                </div>
+            </div>
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="GroupName"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="GroupName" readonly />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "GroupName",
+                    defaultValue = Model.GroupName
+                    })
+                        <span asp-validation-for="GroupName"></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>

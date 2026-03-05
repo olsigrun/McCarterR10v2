@@ -1,0 +1,26 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["Title"] = Localizer["Cost Tracking"];
+    ViewData["ActivePage"] = "tmkCostTrackingPage"; //js filename
+}
+
+@*@section Scripts {
+    <script src="~/js/@(ViewBag.ActivePage).js" asp-append-version="true"></script>
+}*@
+
+@if (Model.Page == PageType.Search)
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+
+    <script>
+        $(document).ready(function () {
+            tmkCostTrackingPage.caseNumberSearchValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "CostTracking")";
+            tmkCostTrackingPage.caseNumberDetailValueMapperUrl = "@Url.Action("CaseNumberSearchValueMapper", "CostTracking")";
+        });
+    </script>
+}
+else
+{
+    @await Html.PartialPageAsync(Model.Page, Model)
+}

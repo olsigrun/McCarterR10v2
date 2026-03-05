@@ -1,0 +1,233 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var globalSearchStr = @ViewData["SearchStr"];
+    var searchStrCount = @ViewData["SearchCount"] ?? "0";
+    
+    var settings = await Settings.GetSetting();
+}
+
+<div class="page-header row">
+    <div class="col-md-8 pl-0">
+        <p class="patent-search-header pt-2">@Localizer["Patent Search"]</p>
+    </div>
+</div>
+
+<div class="row pb-3">
+    <div class="col-8 d-flex justify-content-between">
+        <div>
+            <div class="btn-group btn-group-toggle" data-toggle="buttons" id="patent-search-mode">
+                <label class="btn btn-outline active patent-search-mode">
+                    <input type="radio" name="SearchModeOption" id="SearchModeOptionBasic" class="form-control" value="b" data-role="option">@Localizer["Basic Search"]
+                </label>
+                <label class="btn btn-outline patent-search-mode">
+                    <input type="radio" name="SearchModeOption" class="form-control" value="a" data-role="option">@Localizer["Advanced Search"]
+                </label>
+                @if (settings.IsPatSearchMonitoringOn)
+                {
+                    <label class="btn btn-outline patent-search-mode">
+                        <input type="radio" name="SearchModeOption" class="form-control" value="r" data-role="option">@Localizer["View Scheduled Search Results"]
+                    </label>
+                }
+            </div>
+        </div>
+        <div>
+            <div class="form-row" style="font-size:.9em" id="patent-search-save-criteria">
+                <a class="nav-link pat-search-load-filters" href="#" title="@Localizer["Load saved filters"]" role="button"><i class="fal fa-download pr-1"></i><span>@Localizer["Load"]</span></a>
+                <a class="nav-link pat-search-save-filters" href="#" title="@Localizer["Save search filters"]" role="button"><i class="fal fa-save pr-1"></i><span>@Localizer["Save"]</span></a>
+                <a class="nav-link pat-search-search-clear" href="#" title="@Localizer["Clear"]" role="button"><i class="fal fa-times pr-1"></i><span>@Localizer["Clear"]</span></a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row patent-search-basic pr-1 pb-1">
+    <div class="col-md-4">
+        <div class="form-group float-label" style="width:100%">
+            <label for="pat-search-str">@Localizer["Search Term"]</label>
+            <input type="text" id="pat-search-str" class="form-control form-control-sm" />
+            <i class="far fa-search text-muted pat-search-submit" title="@Localizer["Search"]"></i>
+            <span>
+                <i class="fal fa-cog pat-search-setting" title="@Localizer["Settings"]"></i>
+            </span>
+        </div>
+    </div>
+
+    <div class="col-md-4 pt-2">
+        <label class="pl-4 pr-3">@Localizer["Word Match"]</label>
+
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="basicSearchMode" id="basic-any" value="any">
+            <label class="form-check-label" for="BasicAny">@Localizer["Any word"]</label>
+        </div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="basicSearchMode" id="basic-all" value="all">
+            <label class="form-check-label" for="BasicAll">@Localizer["All words"]</label>
+        </div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="basicSearchMode" id="basic-exact" value="exact" checked>
+            <label class="form-check-label" for="BasicExact">@Localizer["Exact phrase"]</label>
+        </div>
+    </div>
+
+</div>
+<div class="row patent-search-advanced pr-1 pb-1 d-none" data-delete-title="@Localizer["Confirm Delete"]" data-removefilters-prompt="@Localizer["Are you sure you want to delete all filters?"]"
+     data-load-title="@Localizer["Confirm Load"]" data-load-prompt="@Localizer["This will delete existing filters before loading. Continue?"]">
+    @*<input type="hidden" id="pat-search-adv-type" />*@
+    <div class="col-8 d-flex justify-content-end" style="font-size: small">
+        <a class="nav-link pat-search-submit py-0" role="button" href="#" title="@Localizer["Search"]"><i class="fal fa-search pr-1"></i><span>@Localizer["Search"]</span></a>
+        <a class="nav-link pat-search-build-sql py-0" role="button" href="#" title="@Localizer["Show Query String"]"><i class="fal fa-file-alt pr-2"></i><span>@Localizer["Show Query String"]</span></a>
+    </div>
+    <div class="col-8">
+        <hr class="my-1" />
+        @(Html.Kendo().Grid<PatentSearchAdvancedCriteriaViewModel>()
+            .Name("gridPatentSearchFilter")
+            .Columns(columns =>
+            {
+                columns.Bound(f => f.Field).ClientTemplate("#=kendo.htmlEncode(Field.FieldLabel)#").HtmlAttributes(new { @class = "editable-cell" });
+                columns.Bound(f => f.Criteria)
+                .HtmlAttributes(new { @class = "editable-cell criteria-field" })
+                .Editable("function(data) { if (!data.Field.FieldName.endsWith('Date')) return true;}");
+
+                //columns.Bound(f => f.SearchModeType).EditorTemplateName("PatSearchMode").Width(150);
+                //columns.Bound(f => f.QueryType).EditorTemplateName("PatSearchQueryType").Width(150);
+
+                columns.Command(command =>
+                {
+                    command.Custom("Delete").IconClass("k-icon fal fa-trash-alt").Text(" ").Click("patSearchPage.deleteFilterRow");
+                }).Width(70);
+            })
+
+            .AutoBind(false)
+            .ToolBar(toolbar =>
+            {
+                toolbar.ClientTemplateId("patentSearchToolbarTemplate");
+            })
+            .Editable(editable => editable.Enabled(true).Mode(GridEditMode.InCell).ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+            //.Navigatable()
+            //.Scrollable()
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Batch(true)
+                .ServerOperation(true)
+                .Model(model => {
+                    model.Id(f => f.FieldId);
+                    model.Field(f => f.Field).DefaultValue(new PatentSearchFieldListViewModel { FieldLabel = "" });
+                    //model.Field(f => f.SearchModeType).DefaultValue("Any");
+                    //model.Field(f => f.QueryType).DefaultValue("Simple");
+                })
+                .Read(read => read.Action("AdvancedSearchFilterRead", "PatentSearch"))
+            )
+        .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+    <div class="col-8 qry-str d-none">
+        <div class="d-flex justify-content-end pt-5" style="font-size: small">
+            @*<a class="nav-link pat-search-qry-str-submit py-0" role="button" href="#" title="@Localizer["Search"]"><i class="fal fa-search pr-1"></i><span>@Localizer["Search"]</span></a>*@
+            <a class='nav-link pat-search-qry-str-refresh py-0' role='button' href='#'><i class='fal fa-undo pr-1'></i><span>@Localizer["Refresh"]</span></a>
+        </div>
+        <div class="form-group float-label" style="width:100%">
+            <label>@Localizer["Query String"]</label>
+            <input type="text" id="pat-search-qry-str" class="form-control form-control-sm" />
+        </div>
+    </div>
+
+</div>
+@if (settings.IsPatSearchMonitoringOn)
+{
+    <div class="row patent-search-prev-results pr-1 pb-1 d-none">
+        @(Html.Kendo().Grid<PatentSearchScheduledSearchViewModel>().Name("patentSearchScheduledResults")
+                    .Columns(columns =>
+                    {
+                    columns.Bound(a => a.SearchDate)
+                            .Format("{0:dd-MMM-yyyy}")
+                            .Width(150);
+                    columns.Bound(a => a.CriteriaName).Width(250);
+                    columns.Bound(a => a.HasNewEntries).ClientTemplate("#if (HasNewEntries) {# <i class='fa fal fa-check pr-2'></i><i class='fal fa-search-plus prev-result-view' title='View Entries' style='cursor:pointer' data-id='#:SearchId#'></i>#}#");
+                    })
+                    .Pageable()
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .Sortable(sort => sort.AllowUnsort(false))
+                    //.Scrollable()
+                    .AutoBind(false)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Batch(true)
+                        .PageSize(settings.SubFormPageSize)
+                        .ServerOperation(true)
+                        .Model(model =>
+                        {
+                            model.Id(a =>a.SearchId);
+                        })
+                        .Read(create => create.Action("GetScheduledSearchResults", "PatentSearch"))
+                        .Sort(sort => sort.Add("SearchDate").Descending())
+                        .Events(events =>
+                        {
+                            events.Error("pageHelper.onGridError");
+                        })
+                    )
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+}
+<script id="patentSearchToolbarTemplate" type="text/x-kendo-template">
+    <div class="leftButtonsContainer" style="font-size: small">
+        <a role='button' class='k-button k-button-icontext k-grid-add grid-action' href='\\#'><span class='k-icon fal fa-plus'></span>@Localizer["Add"]</a>
+    </div>
+    <div class="toolbar" style="font-size: small">
+        <a role='button' class='k-button k-button-icontext k-grid-RemoveFilter' href='\\#'><span class='k-icon fal fa-trash'></span>@Localizer["Delete All Criteria"]</a>
+        <a role='button' class='k-button k-button-icontext k-grid-LoadAll' href='\\#'><span class='k-icon fal fa-sync'></span>@Localizer["Load All Searchables"]</a>
+    </div>
+</script>
+
+<script>
+    $(document).ready(() => {
+        var inputSrch = $('input[id=pat-search-str]');
+        if (inputSrch && '@globalSearchStr' > '') {
+            inputSrch.val('@globalSearchStr');
+        }
+
+        var basicAllcbx = $('input[id=BasicAll]');
+        if (basicAllcbx && @searchStrCount > 1)
+        {
+            basicAllcbx.prop("checked", true);
+        }
+    });
+</script>
+<style>
+    .patent-search-header {
+        color: var(--text-header);
+        font-weight: bold;
+    }
+
+    .patent-search-basic i.fa-search {
+        position: absolute;
+        top: 15px;
+        right: 10px;
+        cursor: pointer;
+    }
+
+    .patent-search-basic i.fa-cog {
+        position: absolute;
+        top: 15px;
+        right: -20px;
+        cursor: pointer;
+    }
+
+    .patent-search-mode {
+        font-size: small;
+        font-weight: bold;
+    }
+
+    .leftButtonsContainer {
+        display: inline-block;
+    }
+
+    .k-grid .toolbar {
+        /*float: right;*/
+    }
+
+    #gridPatentSearchFilter .k-dirty {
+        display: none;
+    }
+</style>

@@ -1,0 +1,254 @@
+﻿@model RTSUpdatePageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    string formId = $"{Model.PageId}-RefineSearch";
+    var grid = $"{Model.PageId}-Grid";
+
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Patent);
+
+    var countryAppDetailUrl = Url.Action("Detail", "CountryApplication");
+    var updateRecordLabel = Localizer["Update this record"].ToString();
+
+}
+<div id="rtsBiblioContainer">
+    <table id="rtsBiblioTable">
+        <thead id="rtsBiblioHeader" class="k-grid-header k-listview-header rts-grid-header">
+            <tr>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="CaseNumber">@caseNumberLabel</span>
+                    <span class="k-link" data-field="Exclude">@Localizer["Exclude?"]</span>
+                </th>
+                <th class="k-header" style="width:6%;">
+                    <span class="k-link" data-field="Country">@Localizer["Country"]</span>
+                    <span class="k-link" data-field="SubCase">@Localizer["Sub Case"]</span>
+                </th>
+                @if (isRespOfficeOn)
+                {
+                    <th class="k-header" style="width:6%;">
+                        <span class="k-link" data-field="SubCase">@Localizer["Resp. Office"]</span>
+                    </th>
+                }
+                <th class="k-header" style="width:8%">
+                    <span class="k-link" data-field="YourCaseType">@Localizer["PMS Case Type"]</span>
+                    <span class="k-link" data-field="PubCaseType">@Localizer["PDT Case Type"]</span>
+
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourAppNo">@Localizer["PMS App No"]</span>
+                    <span class="k-link" data-field="PubAppNo">@Localizer["PDT App No"]</span>
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourFilDate">@Localizer["PMS File Date"]</span>
+                    <span class="k-link" data-field="PubFilDate">@Localizer["PDT File Date"]</span>
+
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourPubNo">@Localizer["PMS Pub No"]</span>
+                    <span class="k-link" data-field="PubPubNo">@Localizer["PDT Pub No"]</span>
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourPubDate">@Localizer["PMS Pub Date"]</span>
+                    <span class="k-link" data-field="PubPubDate">@Localizer["PDT Pub Date"]</span>
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourPatNo">@Localizer["PMS Pat No"]</span>
+                    <span class="k-link" data-field="PubPatNo">@Localizer["PDT Pat No"]</span>
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourIssDate">@Localizer["PMS Iss Date"]</span>
+                    <span class="k-link" data-field="PubIssDate">@Localizer["PDT Iss Date"]</span>
+                </th>
+                <th class="k-header" style="width:10%">
+                    <span class="k-link" data-field="YourParentPCTDate">@Localizer["PMS Parent/PCT Date"]</span>
+                    <span class="k-link" data-field="PubParentPCTDate">@Localizer["PDT Parent/PCT Date"]</span>
+                </th>
+                <th colspan="2"></th>
+            </tr>
+        </thead>
+        @(Html.Kendo().ListView<RTSBiblioUpdate>()
+            .Name(grid)
+            .TagName("tbody")
+            .ContentElement("")
+            .ClientTemplateId("rtsBiblioTemplate")
+            .AutoBind(false)
+            .Events(e =>
+            e.DataBound($"function() {{ rtsUpdatePage.stripeTableRows('{grid}')}}")
+            )
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .Read(read => read.Action("BiblioUpdateRead", "RTSUpdate").Data("rtsPTOUpdateBiblioPage.gridMainSearchFilters"))
+            .ServerOperation(true)
+            .Sort(sort => sort.Add(t => t.CaseNumber))
+            )
+            .Pageable(pageable => pageable
+            .Refresh(true)
+            .ButtonCount(5)
+            .PageSizes(new[] { 10, 15, 20, 30, 50 })
+            )
+            .HtmlAttributes(new { @class = "kendo-listView" })
+            )
+    </table>
+
+    <script type="text/x-kendo-tmpl" id="rtsBiblioTemplate">
+        <tr class="item" data-id="#=AppId#"  data-stamp="#=tStamp#">
+            <td>
+                 <a href='@(countryAppDetailUrl)/#=AppId#' target='_blank' class='details-link'>#: CaseNumber#</a>
+            </td>
+            <td>
+                <span>#=Country#</span>
+            </td>
+            @if (isRespOfficeOn)
+            {
+                    <td>
+                            <span>#=RespOffice#</span>
+                    </td>
+            }
+            <td>
+                <span>#=YourCaseType#</span>
+            </td>
+            <td>
+                <span>#=(YourAppNo == null) ? '' : YourAppNo#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(YourFilDate)#</span>
+            </td>
+            <td>
+                <span>#=(YourPubNo == null) ? '' : YourPubNo#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(YourPubDate)#</span>
+            </td>
+             <td>
+                <span>#=(YourPatNo == null) ? '' : YourPatNo#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(YourIssDate)#</span>
+            </td>
+            <td>
+                <span>#=pageHelper.cpiDateFormatToDisplay(YourParentPCTDate)#</span>
+            </td>
+            <td>
+        @if (Model.PagePermission.CanEditRecord)
+        {
+                            <a href="##" class="update-indiv">
+                                <i class="fal fa-save" style="font-size:1rem; cursor:pointer" title="#=getRTSUpdateLabel('updateRecordLabel')#"></i>
+                            </a>
+        }
+            </td>
+        </tr>
+        <tr class="item"  data-stamp="#=tStamp#">
+            <td>
+                <input type="checkbox" data-id="#=AppId#" name="ExcludeUpdate" #=Exclude ? checked="checked" : "" #>
+            </td>
+            <td>
+              <div>
+                <span>#=SubCase#</span>
+              </div>
+            </td>
+        @if (isRespOfficeOn)
+        {
+                <td></td>
+        }
+
+            <td>
+                <div>
+                    <span  class="pto-data">#=PubCaseType#</span>
+                    #if(MarkCaseType > '' && PubCaseType > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdateCaseType" #=UpdateCaseType ? checked="checked" : "" #>#}#
+                </div>
+            </td>
+            <td>
+                <div>
+                    <span  class="pto-data">#=(PubAppNo == null) ? '' : PubAppNo#</span>
+                    #if(MarkAppNo > '' && PubAppNo > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdateAppNo" #=UpdateAppNo ? checked="checked" : "" #>#}#
+                </div>
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(PubFilDate == null) ? '' : kendo.toString(PubFilDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkFilDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdateFilDate" #=UpdateFilDate ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(PubPubNo == null) ? '' : PubPubNo#</span>
+                    #if(MarkPubNo > '' && PubPubNo > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdatePubNo" #=UpdatePubNo ? checked="checked" : "" #>#}#
+                </div>
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(PubPubDate == null) ? '' : kendo.toString(PubPubDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkPubDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdatePubDate" #=UpdatePubDate ? checked="checked" : "" #>#}#
+                </div>
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(PubPatNo == null) ? '' : PubPatNo#</span>
+                    #if(MarkPatNo > '' && PubPatNo > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdatePatNo" #=UpdatePatNo ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(PubIssDate == null) ? '' : kendo.toString(PubIssDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkIssDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdateIssDate" #=UpdateIssDate ? checked="checked" : "" #>
+                    #}#
+                </div>
+
+            </td>
+            <td>
+                <div>
+                    <span class="pto-data">#=(PubParentPCTDate == null) ? '' : kendo.toString(PubParentPCTDate,'dd-MMM-yyyy')#</span>
+                    #if(MarkParentPCTDate > '')
+                    {#<input type="checkbox" class="ml-1" data-id="#=AppId#" name="UpdateParentPCTDate" #=UpdateParentPCTDate ? checked="checked" : "" #>#}#
+                </div>
+
+            </td>
+            <td></td>
+        </tr>
+    </script>
+
+</div>
+
+<script>
+    rtsUpdatePage.initializeBiblioUpdate();
+</script>
+<script>
+    function getRTSUpdateLabel(type) {
+
+        switch (type) {
+            case 'updateRecordLabel': return '@updateRecordLabel';
+
+
+        }
+        return "";
+    }
+</script>
+<style>
+    .k-grid-header .k-header {
+        background-color: var(--bg-main);
+    }
+
+        .k-grid-header .k-header .k-link {
+            color: var(--link-label);
+        }
+</style>
+
+
+
+
+
+
+
+

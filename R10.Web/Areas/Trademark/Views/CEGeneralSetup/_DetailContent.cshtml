@@ -1,0 +1,81 @@
+﻿@model TmkCEGeneralSetupDetailViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ICountryLookupViewModelService CountryLookupService
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.CEGeneralId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];        
+
+    var pageId = ViewData["PageId"];
+    var saveAction = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+}
+
+<form cpi-detail-form action="@saveAction">
+    <input type="hidden" asp-for="CEGeneralId" />
+     <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="CostSetup"></label>
+                    <input class="form-control form-control-sm" asp-for="CostSetup" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="CostSetup"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="Description"></label>
+                    <input class="form-control form-control-sm" asp-for="Description" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="Description"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="tmkCEGeneralSetup-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="ceGeneralSetupDetailTypesTab" data-toggle="tab" role="tab" aria-controls="ceGeneralSetupDetailTypesContent" aria-selected="true" href="#ceGeneralSetupDetailTypesTabContent">@Localizer["Costs"] </a>
+            </li>
+        }       
+    </ul>
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="ceGeneralSetupDetailTypesTabContent" role="tabpanel" aria-labelledby="ceGeneralSetupDetailTypes">
+                @await Html.PartialAsync("_GridGeneralCost", id)
+            </div>
+
+        }        
+    </div>
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {  
+        tmkCEGeneralSetupPage.tabsLoaded = [];
+        tmkCEGeneralSetupPage.tabChangeSetListener();                
+    });         
+</script>

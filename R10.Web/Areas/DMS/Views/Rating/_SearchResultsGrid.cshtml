@@ -1,0 +1,33 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<DMSRating>()
+            .Name($"{Model.PageId}-Grid")
+            .Columns(columns =>
+            {
+                columns.Bound(m => m.Rating).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: RatingId#", fromSearch = true }), "Rating")).Width(200);
+                columns.Bound(m => m.RatingValue).Width(200);
+                columns.Bound(m => m.Description);
+                columns.Bound(m => m.AddInvention).ClientTemplate("<i class='small fa fal #: AddInvention ? 'fa-check' : ''#'></i>").HtmlAttributes(new { @class = "text-center" }).HeaderHtmlAttributes(new { @class = "text-center" }).Width(150);
+            })
+            .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+            .AutoBind(false)
+            .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            //.ColumnMenu()
+            .Excel(excel => excel.FileName("RatingSchemeList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Rating")))
+            .DataSource(dataSource => dataSource
+            .Ajax().Events(events => events.Error("dmsRatingPage.searchResultGridError"))
+            .Events(events => events.RequestEnd("dmsRatingPage.searchResultGridRequestEnd"))
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            .Read(read => read.Action("PageRead", "Rating")
+            .Data("dmsRatingPage.gridMainSearchFilters")
+            )
+            .Sort(sort => sort.Add(m => m.Rating))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

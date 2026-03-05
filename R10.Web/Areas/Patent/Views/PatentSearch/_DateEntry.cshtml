@@ -1,0 +1,73 @@
+﻿@model PatentSearchDateEntryViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="modal fade" id="patentSearchDateEntryDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form action="">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Model.FieldLabel</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label></label>
+                                    @(Html.Kendo().DropDownList()
+                                    .Name("Operator")
+                                    .DataTextField("Text")
+                                    .DataValueField("Value")
+                                    .BindTo(new List<SelectListItem>() {
+                                                                            new SelectListItem() {
+                                                                                Value = "range",
+                                                                                Text = "Between"
+                                                                            },
+                                                                            new SelectListItem() {
+                                                                                Value = "=",
+                                                                                Text = "Equal"
+                                                                            },
+                                                                            new SelectListItem() {
+                                                                                Value = ">=",
+                                                                                Text = "Greater than or equal to"
+                                                                            },
+                                                                            new SelectListItem() {
+                                                                                Value = "<=",
+                                                                                Text = "Less than or equal to"
+                                                                            }
+                                    })
+                                    .Value(Model.Operator)
+                                    .Events(e=> e.Change("patSearchPage.operatorChange"))
+                                    .HtmlAttributes(new { style = "width: 100%" })
+                    )
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label>@Localizer["From"]</label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FromDate") { Value = Model.FromDate })
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label>@Localizer["To"]</label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ToDate") { Value = Model.ToDate })
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="button" class="btn btn-primary save"><i class="fa fa-check pr-2"></i>@Localizer["OK"]</button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</div>

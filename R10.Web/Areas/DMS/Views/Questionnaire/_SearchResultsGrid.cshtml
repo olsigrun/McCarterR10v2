@@ -1,0 +1,37 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<DMSQuestionGroup>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(c => c.GroupName)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: GroupId#", fromSearch = true }), "GroupName"));
+                    columns.Bound(m => m.OrderOfEntry);
+                    columns.Bound(c => c.CreatedBy).Hidden();
+                    columns.Bound(c => c.UpdatedBy).Hidden();
+                    columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                    columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("QuestionGroupList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Questionnaire")))
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error("dmsQuestionnairePage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("dmsQuestionnairePage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "Questionnaire")
+                    .Data("dmsQuestionnairePage.gridMainSearchFilters")
+                    )
+                .Sort(sort => sort.Add(c => c.GroupName))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

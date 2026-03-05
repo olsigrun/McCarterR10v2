@@ -1,0 +1,252 @@
+﻿@model PatIDSRelatedCaseDTO
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var countrySubCase = Model.RelatedCountry + (Model.RelatedSubCase != "" ? " - " : "") + Model.RelatedSubCase;
+
+    //var displayLabels = typeof(PatIDSRelatedCase)
+    //    .GetProperties()
+    //    .Select(f => new { f.Name, DisplayAttribute = f.GetCustomAttribute<DisplayAttribute>() })
+    //    .Where(v => v.DisplayAttribute != null)
+    //    .Select(v => new { v.Name, Label = v.DisplayAttribute.Name })
+    //    .ToList();
+
+    var screen = $"idsEntry_{Model.RelatedCasesId}";
+    var tStamp = Model.tStamp != null ? Convert.ToBase64String(Model.tStamp) : "";
+
+    var referenceSrcLinkUrl = Url.Action("DetailLink", "IDSReferenceSource", new
+    {
+        Area = "Patent",
+        id = "actualValue"
+    });
+
+}
+
+
+<tr role="row" data-id="@Model.RelatedCasesId"
+    data-appid="@(Model.AppIdConnect > 0 ? Model.AppIdConnect : Model.AppId)"
+    data-stamp="@tStamp">
+    <td style="width:10%">
+        <input type="hidden" asp-for="AppId" />
+        <input type="hidden" asp-for="RelatedAppId" />
+        <input type="hidden" asp-for="RelatedCountry" />
+        <input type="hidden" asp-for="RelatedSubCase" />
+        <input type="hidden" asp-for="RelatedPubDate" />
+        <input type="hidden" asp-for="RelatedIssDate" />
+        <input type="hidden" asp-for="RelatedFirstNamedInventor" />
+        <input type="hidden" asp-for="RelatedCasesId" />
+        <input type="hidden" asp-for="CreatedBy" />
+        <input type="hidden" asp-for="DateCreated" />
+        @if (Model.RelatedCasesId > 0)
+        {
+            <input type="hidden" name="tStamp" value="@Convert.ToBase64String(Model.tStamp)" />
+        }
+        @(Html.Kendo().ComboBox()
+                                      .Name("MatchTypeUsed")
+                                      .DataTextField("Text")
+                                      .DataValueField("Value")
+                                      .BindTo(new List<SelectListItem>()
+                                      {
+                                        new SelectListItem()
+                                        {
+                                            Text = Localizer["Reference Cited"],
+                                            Value = "Cited"
+                                        },
+                                        new SelectListItem()
+                                        {
+                                            Text = Localizer["Referenced By"],
+                                            Value = "By"
+                                        }
+
+                                      })
+                                      .Value(Model.MatchTypeUsed)
+                                      .HtmlAttributes(new { style = "width: 100%", id = $"MatchTypeUsed_{Model.RelatedCasesId}" })
+        )
+
+    </td>
+    <td colspan="2" style="width:10%">
+        @await Component.InvokeAsync("ComboBox", new
+                      {
+                          name = "RelatedCaseNumber",
+            controller = "CountryApplicationLookup",
+            enablePaging = enableComboPaging,
+            pagingSize = comboPagingSize,
+            defaultValue = Model.RelatedCaseNumber,
+                          valueMapper = "idsLib.caseNumberDetailValueMapper",
+                          textProperty = "CaseNumber",
+                          onChange = "idsLib.onIDSRefCaseNumberChange",
+                          screen = screen
+                      })
+    </td>
+    <td style="width:10%">
+        <div class="rtsInpTrigger">
+            <div class="d-flex">
+                <input type="text" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="RelatedPubNumber" data-num-type="U" style="width:95%;height: 28px" />
+                <i class="far fa-search text-muted pl-1 pt-2 inp-search" style="cursor:pointer" title="@Localizer["Search INPADOC"]"></i>
+                <i class="far fa-spinner fa-spin rtsInpSpinner d-none"></i>
+            </div>
+
+        </div>
+    </td>
+    <td style="width:10%">
+        <div class="rtsInpTrigger">
+            <div class="d-flex">
+                <input type="text" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="RelatedPatNumber" data-num-type="P" style="width:100%;height: 28px" />
+                <i class="far fa-search text-muted pl-1 pt-2 inp-search" style="cursor:pointer" title="@Localizer["Search INPADOC"]"></i>
+                <i class="far fa-spinner fa-spin rtsInpSpinner d-none"></i>
+            </div>
+        </div>
+    </td>
+    <td colspan="2" style="width:20%">
+        @await Component.InvokeAsync("ComboBox", new
+        {
+            name = "RelatedFirstNamedInventorR",
+                           controller = "Inventor",
+            action = "GetInventorList",
+                           textProperty = "Inventor",
+            defaultValue = Model.RelatedFirstNamedInventor,
+            screen = screen
+        })
+    </td>
+    <td colspan="2" style="width:10%">
+        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedDateFiled") { Value = Model.RelatedDateFiled, Screen = screen })
+    </td>
+    <td class="k-header pb-3" style="width:5%;text-align:center">
+        <label><span>&nbsp;</span></label>
+        @(Html.Kendo().CheckBoxFor(m => m.ReliedUpon))
+    </td>
+    <td style="width: 5%">
+        <input type="text" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="KindCode" style="width:100%;height: 28px" />
+    </td>
+    <td style="width:20%">
+        <input type="text" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="RefPages" style="width:100%;height: 28px" />
+    </td>
+    <td style="text-align:center">
+        <div class="d-flex">
+            @if (Model.RelatedCasesId > 0)
+            {
+                <a class="nav-link page-nav ids-upload" href="#" data-file='@Model.FileId' title="@Localizer["Upload Doc"]">
+                    <i class='fal fa-file-upload'></i>
+                </a>
+            }
+            <a class="nav-link page-nav ids-delete" href="#" title="@Localizer["Delete Reference"]">
+                <i class="fal fa-trash-alt"></i>
+            </a>
+        </div>
+    </td>
+</tr>
+
+<tr role="row" data-id="@Model.RelatedCasesId">
+    <td></td>
+    <td>
+        <div id="patIDS_RelatedCountryS">
+            @await Component.InvokeAsync("ComboBox", new
+{
+name = "RelatedCountryS",
+controller = "Country",
+action = "GetCountryList",
+
+defaultValue = Model.RelatedCountry,
+textProperty = "Country",
+listWidth = 500,
+headerTemplate = ComboBoxHelper.GetHeaderTemplate(Localizer["Country"].ToString(), Localizer["Country Name"].ToString()),
+itemTemplate = ComboBoxHelper.GetItemTemplate("Country", "CountryName"),
+validationMessage = Localizer["Country field is required."].ToString(),
+onChange = "idsLib.onIDSRefCountryChange",
+
+screen = screen
+})
+
+        </div>
+        <div id="patIDS_RelatedCountryR" style="display: none">
+            @(Html.Kendo().ComboBox()
+                              .Name("RelatedCountryR")
+                              .DataTextField("Country")
+                              .DataValueField("Id")
+                              .Text(countrySubCase)
+                              .HtmlAttributes(new { style = "width:100%;" })
+                              .Filter(FilterType.StartsWith)
+                              .AutoBind(false)
+                              .DataSource(source =>
+                              {
+                                  source.Read(read =>
+                                  {
+                                      read.Action("GetApplications", "PatIDS", new { Area = "Patent" })
+                                          .Data($"function() {{return idsLib.getIDSRefCaseNumber({Model.RelatedCasesId})}}");
+                                  });
+                              })
+      .Events(e =>
+      {
+          e.Change("idsLib.onIDSRefCountryChange");
+      }
+      ).HtmlAttributes(new { id = $"RelatedCountryR_{Model.RelatedCasesId}" })
+            )
+
+        </div>
+        <span asp-validation-for="RelatedCountry"></span>
+    </td>
+    <td style="width:5%">
+    </td>
+    <td>
+        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedPubDateR") { Value = Model.RelatedPubDate, Screen = screen })
+    </td>
+    <td>
+        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedIssDateR") { Value = Model.RelatedIssDate, Screen = screen })
+    </td>
+    <td style="width:8%">
+        <div class="d-flex pt-1">
+            @await Component.InvokeAsync("ComboBox", new { name = "ReferenceSrc", controller = "IDSReferenceSource", action = "GetIDSReferenceSourceList", defaultValue = Model.ReferenceSrc, screen = screen, width = 100 })
+            <button type="button" class="btn btn-link pl-1 pr-0">
+                <i class="far fa-search text-muted referenceSrcButtonLink pl-1" data-source="@screen" data-url="@referenceSrcLinkUrl"></i>
+            </button>
+        </div>
+
+    </td>
+    <td style="width:10%">
+        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ReferenceDate") { Value = Model.ReferenceDate, Screen = screen })
+    </td>
+    <td style="text-align:center">
+        <label><span>&nbsp;</span></label>
+        @(Html.Kendo().CheckBoxFor(m => m.ActiveSwitch).Label(""))
+    </td>
+    <td style="text-align:center">
+        <label><span>&nbsp;</span></label>
+        @(Html.Kendo().CheckBoxFor(m => m.HasTranslation).Label(""))
+    </td>
+    <td style="text-align:center">
+        @*<label><span>&nbsp;</span></label>
+            @(Html.Kendo().CheckBoxFor(m => m.CopyToFamily))*@
+        @*@(Html.Kendo().CheckBoxFor(m => m.CopyToFamily).Label(displayLabels.Where(v => v.Name == "CopyToFamily")
+            .Select(v => v.Label).FirstOrDefault()))*@
+        @if (!Model.IsDirty)
+        {
+            <a class="nav-link page-nav ids-copy-family" href="#" title="@Localizer["Copy To Family"]">
+                <i class="fal fa-ball-pile"></i>
+            </a>
+        }
+
+    </td>
+    <td colspan="3">
+        <textarea rows="2" class="k-input k-input-solid k-input-md k-rounded-md" asp-for="Remarks" style="width:98%"></textarea>
+    </td>
+
+</tr>
+<script>
+    $(document).ready(function () {
+        $(document).on("click", ".referenceSrcButtonLink", function (e) {
+            let url = $(e.target).data("url");
+            const entryForm = $($(e.currentTarget).parents("form")[0]);
+            const combo = $(entryForm.find("input[name = 'ReferenceSrc']")).data("kendoComboBox");
+            const linkUrl = url.replace("actualValue", combo.value());
+            pageHelper.openLink(linkUrl, false);
+        });
+    })
+</script>

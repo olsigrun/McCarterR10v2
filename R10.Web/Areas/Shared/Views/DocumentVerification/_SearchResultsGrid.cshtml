@@ -1,0 +1,96 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+
+    var patentLabel = Localizer["Patent"].ToString();
+    var trademarkLabel = Localizer["Trademark"].ToString();
+    var genMatterLabel = Localizer["Gen Matter"].ToString();
+    var orphanageLabel = Localizer["Orphanage"].ToString();
+
+    var titleLabel = Localizer["Title"].ToString();
+    var matterTitleLabel = Localizer["Matter Title"].ToString();
+
+    var verifyLabel = Localizer["Action Verify Date"].ToString();
+    var verifyByLabel = Localizer["Action Verify By"].ToString();
+    var editRemarksLabel = Localizer["Edit remarks"].ToString();
+
+    var saveLabel = Localizer["Save"].ToString();
+    var cancelLabel = Localizer["Cancel"].ToString();
+
+    var isPatDocVerifier = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.DocumentVerificationModify)).Succeeded;
+    var isTmkDocVerifier = (await AuthorizationService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.DocumentVerificationModify)).Succeeded;
+    var isGmDocVerifier = (await AuthorizationService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.DocumentVerificationModify)).Succeeded;
+    var isDocVerifier = isPatDocVerifier || isTmkDocVerifier || isGmDocVerifier;
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+}
+<div id="dvContentPage">
+    <ul class="nav nav-tabs nav-tabs-horizontal" id="documentVerification-tab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link" id="documentVerificationUpload-tab" data-toggle="tab" role="tab" aria-controls="docUpload" aria-selected="false" href="#docUpload">
+                @Localizer["New Documents"]
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link active" id="documentVerificationMainInfo-tab" data-toggle="tab" role="tab" aria-controls="mainInfo" aria-selected="true" href="#mainInfo">
+                @Localizer["Documents With No Actions"]
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="documentVerificationAction-tab" data-toggle="tab" role="tab" aria-controls="dvAction" aria-selected="false" href="#action">
+                @Localizer["Actions For Verification"]
+            </a>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane page-content px-1" id="docUpload" role="tabpanel" aria-labelledby="docUpload">
+            @await Html.PartialAsync("_NewDocuments")
+        </div>
+        <div class="tab-pane page-content show active" id="mainInfo" role="tabpanel" aria-labelledby="mainInfo">
+            @await Html.PartialAsync("_Documents")
+        </div>
+        <div class="tab-pane page-content px-1" id="action" role="tabpanel" aria-labelledby="action">
+            @await Html.PartialAsync("_Actions")
+        </div>
+    </div>
+</div>
+<script>
+    documentVerificationPage.initializeDocumentVerification(@isSharePointIntegrationOn.ToString().ToLower());
+
+    function getDVLabel(type) {
+        switch (type) {
+            case 'patentLabel': return '@patentLabel';
+            case 'trademarkLabel': return '@trademarkLabel';
+            case 'genMatterLabel': return '@genMatterLabel';
+            case 'orphanageLabel': return '@orphanageLabel';
+
+            case 'titleLabel': return '@titleLabel';
+            case 'matterTitleLabel': return '@matterTitleLabel';
+
+            case 'saveLabel': return '@saveLabel';
+            case 'cancelLabel': return '@cancelLabel';
+            case 'verifyLabel': return '@verifyLabel';
+            case 'verifyByLabel': return '@verifyByLabel';
+        }
+        return "";
+    }
+</script>
+<style>
+    #documentVerificationSearchResults .page-header.page-crumbs {
+        display: none;
+    }
+
+    #documentVerificationSearchResults .page-header.cpiButtonsDetail,
+    #documentVerificationSearchResults .open-collapsed-sidebar {
+        background-color: var(--bg-main);
+        padding-bottom: 0;
+    }
+
+    #documentVerificationSearchResults .page-header .nav-link {
+        padding-bottom: 0;
+    }
+</style>

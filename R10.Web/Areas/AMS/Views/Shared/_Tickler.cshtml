@@ -1,0 +1,483 @@
+﻿@model AMSInstructionPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject IAMSInstrxTypeService InstructionTypeService
+@inject IAuthorizationService AuthorizationService
+@{
+    var isRegularUser = (await AuthorizationService.AuthorizeAsync(User, AMSAuthorizationPolicy.RegularUser)).Succeeded;
+    var controllerName = ViewContext.RouteData.Values["controller"].ToString();
+    var isInstructions = controllerName.ToUpper() == "INSTRUCTIONS";
+    var isPortfolioReview = !isInstructions; //controllerName.ToUpper() == "PORTFOLIOREVIEW";
+    if (isPortfolioReview)
+    {
+        controllerName = "PortfolioReview";
+    }
+    var needsReasonForChange = !isPortfolioReview;
+    var canSendInstruction = Model.CanSendInstruction;
+    var defaultSort = Model.DefaultSort;
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var ownerLabel = Localizer[settings.LabelOwner];
+
+    var viewRemarksLabel = Localizer["View remarks"];
+    var viewLicensesLabel = Localizer["View licenses"];
+    var viewProductsLabel = Localizer["View products"];
+    var viewDecisionManagement = Localizer["View decision management"];
+    var decisionConflictLabel = Localizer["Decision conflict"];
+    var viewPatentScoreLabel = Localizer["View patent score"];
+
+    List<AMSInstructionTypeViewModel> ticklerInstructionTypes = new List<AMSInstructionTypeViewModel>();
+
+    if (canSendInstruction)
+    {
+        ticklerInstructionTypes = await (isPortfolioReview ? InstructionTypeService.TicklerInstructionTypes : InstructionTypeService.InstructionTypes)
+            .Select(i => new AMSInstructionTypeViewModel()
+            {
+                InstructionType = i.InstructionType,
+                ClientDescription = i.ClientDescription
+            }).ToListAsync();
+    }
+
+    var listViewId = $"{Model.PageId}-Grid";
+
+    //SETTINGS USED TO TOGGLE DISPLAY IN THIS PAGE:
+    var showClientRef = settings.HasClientRef && (!isPortfolioReview || settings.PortfolioHasClientRef);
+    var showCostToExpiration = !isPortfolioReview || settings.PortfolioHasCostToExpiration;
+
+    //SHOW NP INDICATOR IN INSTRUCTIONS SCREEN
+    var showNPIndicator = !isPortfolioReview;
+}
+<script type="text/x-kendo-tmpl" id="@(listViewId)_template">
+    <div class="row k-listview-row tickler-row">
+        <div class="col">
+            <div class="row main family-header">
+                <div class="col col-4 col-md-1">
+                    <div class="row">
+                        <div class="col">#: CaseNumber#</div>
+                    </div>
+                </div>
+                <div class="col col-3 d-none d-md-block">
+                    <div class="row">
+                        <div class="col">#: CPIOwner == null ? "" : CPIOwner#</div>
+                        <div class="col col-4">#: CPIClient == null ? "" : CPIClient#</div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row">
+                        <div class="col">#: CPITitle#</div>
+                    </div>
+                </div>
+                <div class="col col-2">
+                    @if (canSendInstruction)
+                    {
+                        <div class="row">
+                            <div class="col align-right">
+                                <a data-url="@Url.Action("MarkFamily", controllerName, new { area = "AMS" })" data-family="#:CaseNumber#" href="\#" class="mark-family"><i class="far fa-tasks"></i><span class="pl-2">Mark Family</span></a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="row aux family-header">
+                <div class="col col-1 d-none d-md-block"></div>
+                <div class="col col-3 d-none d-md-block">
+                    <div class="row">
+                        <div class="col mr-2">
+                            # if (CPIInventors != null && CPIInventors != "") { #
+                            <div class="tickler-collapsible">#: CPIInventors#</div>
+                            # } #
+                        </div>
+                        @if (showClientRef)
+                        {
+                            <div class="col col-4">#: ClientRef == null ? "" : ClientRef#</div>
+                        }
+                    </div>
+                </div>
+                <div class="col d-none d-md-block">
+                    <div class="row">
+                        <div class="col">
+                            # if (CPIAbstract != null && CPIAbstract != "") { #
+                            <div class="tickler-collapsible">#: CPIAbstract#</div>
+                            # } #
+                        </div>
+                    </div>
+                </div>
+                <div class="col col-2 d-none d-md-block"></div>
+            </div>
+            <div class="row due">
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col align-right">#: SubCase#</div>
+                    </div>
+                </div>
+                <div class="col col-3">
+                    <div class="row">
+                        # if (Instructable) { #
+                        <div class="col d-md-none"><a href="\#" class="grid-link tickler-web-link" data-url="@Url.Action("GetWebLinksUrl", "WebLinks", new { area="Shared" })" data-id="#: AnnId #" title="#=getTickerTemplateLabel('openWeblink')#">#: Country#</a></div>
+                        <div class="col d-none d-md-block"><a href="\#" class="grid-link tickler-web-link" data-url="@Url.Action("GetWebLinksUrl", "WebLinks", new { area="Shared" })" data-id="#: AnnId #" title="#=getTickerTemplateLabel('openWeblink')#">#: CountryName#</a></div>
+                        # } else { #
+                        <div class="col d-md-none">#: Country#</div>
+                        <div class="col d-none d-md-block">#: CountryName#</div>
+                        # } #
+                        <div class="col">#: CPICaseType#</div>
+                        <div class="col d-none d-md-block">#: CPIStatus#</div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row">
+                        <div class="col col-1 d-none d-xl-block">#: AnnuityNoDue#</div>
+                        @if (isPortfolioReview)
+                        {
+                            <div class="col d-none d-md-block">#: CPIAppNo#</div>
+                        }
+                        else
+                        {
+                            <div class="col d-none d-md-block"><a href="\#" data-url="@Url.Action("DetailLink", "Main", new { area = "AMS" })" class="grid-link tickler-case-info" data-id="#: AnnId #" title="#=getTickerTemplateLabel('viewCaseInfo')#">#: CPIAppNo#</a></div>
+                        }
+                        <div class="col d-none d-lg-block">#: CPIPatNo#</div>
+                        <div class="col d-none d-md-block text-nowrap">#: CPIExpireDate == null ? "" : kendo.format("{0:dd-MMM-yyyy}", CPIExpireDate)#</div>
+                        <div class="col text-nowrap duedate">#: kendo.format("{0:dd-MMM-yyyy}", AnnuityDueDate)#</div>
+                        <div class="col align-right">#: TotalCost == 0 ? "" : kendo.format("{0:N}", TotalCost)#</div>
+                        @if (showCostToExpiration)
+                        {
+                            <div class="col d-none d-md-block align-right">#: CostToExpiration == 0 ? "" : kendo.format("{0:N}", CostToExpiration)#</div>
+                        }
+                    </div>
+                </div>
+                <div class="col col-3 col-md-2">
+                    <div class="row">
+                        <div class="col d-flex justify-content-between">
+                            @if (canSendInstruction)
+                            {
+                                <div>
+                                    # if (Instructable) { #
+                                    <div class="tickler-instruction-options #:ClientInstructionSentToCPIFlag ? 'sent' : ''# dm-#:UseDecisionMgt#" data-family="#: CaseNumber#" data-dueid="#: DueId#">
+                                        @foreach (var instructionType in ticklerInstructionTypes)
+                                        {
+                                            <div class="form-check form-check-inline">
+                                                <input class="form-check-input tickler-instruction" type="radio" name="Instruction-#: DueId#" id="Instruction-#: DueId#-@instructionType.InstructionType" value="@instructionType.InstructionType" #: ClientInstructionType=="@instructionType.InstructionType" ? "checked" : "" #>
+                                                <label class="form-check-label" for="Instruction-#: DueId#-@instructionType.InstructionType">@instructionType.ClientDescription</label>
+                                            </div>
+                                        }
+                                    </div>
+                                    # } else { #
+                                    #: ClientInstruction == null ? "" : ClientInstruction#
+                                    # } #
+                                </div>
+                                <div class="pr-2 text-right d-none d-md-block">
+                                    # if (Instructable) { #
+                                    # if (IsInstructed) { #
+                                    <span class="cpi-instructed">#: CPIInstructionType #</span>
+                                    # } #
+                                    @if (showNPIndicator)
+                                    {
+                                        <span class="#=IsNP ? 'cpi-np' : 'd-none'#"></span>
+                                    }
+                                    <i class="tickler-actions tickler-remarks far fa-comment-alt-lines" title="#=getTickerTemplateLabel('remarksLabel')#" style='#:ClientInstrxRemarks == "" ? "display:none;" : "" #'></i>
+                                    @if(settings.HasDecisionMgt)
+                                    {
+                                        <i class="tickler-actions tickler-conflict fas fa-exclamation" title="#=getTickerTemplateLabel('conflictLabel')#" style='#:HasDecisionMgtConflict == "" ? "display:none;" : "" #'></i>
+                                    }
+                                    # if (HasPatLicensee) { #
+                                    <i class="tickler-actions tickler-licenses far fa-file-certificate" title="#=getTickerTemplateLabel('licensesLabel')#"></i>
+                                    # } #
+                                    # if (HasPatProducts) { #
+                                    <i class="tickler-actions tickler-products far fa-cube" title="#=getTickerTemplateLabel('productsLabel')#"></i>
+                                    # } #
+                                    # if (PatentScore > 0) { #
+                                    <span class="tickler-patent-score badge no-transition" title="#=getTickerTemplateLabel('patentScoreLabel')#">#=kendo.format("{0:N1}", PatentScore) #</span>
+                                    # } #
+                                    <i class="tickler-actions tickler-menu far fa-ellipsis-h-alt"></i>
+                                    # } #
+                                </div>
+                            }
+                            else
+                            {
+                                <div>
+                                    #: ClientInstruction == null ? "" : ClientInstruction#
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+            # if (Instructable) { #
+            @if (canSendInstruction)
+            {
+                @*SMALL VIEWPORTS*@
+                <div class="row actions d-md-none">
+                    <div class="col pr-3 text-right">
+                        # if (IsInstructed) { #
+                        <span class="cpi-instructed">#: CPIInstructionType #</span>
+                        # } #
+                        @if (showNPIndicator)
+                        {
+                            <span class="#=IsNP ? 'cpi-np' : 'd-none'#"></span>
+                        }
+                        <i class="tickler-actions tickler-remarks far fa-comment-alt-lines" title="#=getTickerTemplateLabel('remarksLabel')#" style='#:ClientInstrxRemarks == "" ? "display:none;" : "" #'></i>
+                        @if(settings.HasDecisionMgt) {
+                            <i class="tickler-actions tickler-conflict fas fa-exclamation" title="#=getTickerTemplateLabel('conflictLabel')#" style='#:HasDecisionMgtConflict == "" ? "display:none;" : "" #'></i>
+                        }
+                        # if (HasPatLicensee) { #
+                        <i class="tickler-actions tickler-licenses far fa-file-certificate" title="#=getTickerTemplateLabel('lLicensesLabel')#"></i>
+                        # } #
+                        # if (HasPatProducts) { #
+                        <i class="tickler-actions tickler-products far fa-cube" title="#=getTickerTemplateLabel('productsLabel')#"></i>
+                        # } #
+                        # if (PatentScore > 0) { #
+                        <span class="tickler-patent-score badge no-transition" title="#=getTickerTemplateLabel('patentScoreLabel')#">#=kendo.format("{0:N1}", PatentScore) #</span>
+                        # } #
+                        <i class="tickler-actions tickler-menu far fa-ellipsis-h-alt"></i>
+                    </div>
+                </div>
+            }
+            # } #
+        </div>
+    </div>
+</script>
+<form method="post" class="k-listview-wrap tickler ams"
+      data-save-instruction-url="@Url.Action("SaveInstruction", controllerName, new { area = "AMS" })"
+      data-save-batch-instructions-url="@Url.Action("SaveBatchInstructions", controllerName, new { area = "AMS" })"
+      data-send-notification-url="@(isPortfolioReview ? Url.Action("SendNotification", controllerName, new { area = "AMS" }) : "")"
+      data-check-grace-date-url="@(isPortfolioReview ? Url.Action("CheckGraceDate", controllerName, new { area = "AMS" }) : "")"
+      data-save-remarks-url="@(isPortfolioReview ? Url.Action("SaveInstructionRemarks", controllerName, new { area = "AMS" }) : "")"
+      data-show-history-url="@Url.Action("GetInstructionHistory", controllerName, new { area = "AMS" })"
+      data-show-licenses-url="@Url.Action("GetPatentLicenses", controllerName, new { area = "AMS" })"
+      data-show-products-url="@Url.Action("GetPatentProducts", controllerName, new { area = "AMS" })"
+      data-show-patent-score-url="@Url.Action("GetPatentScore", "PatScore", new { area = "Patent" })"
+      data-show-decision-mgt-url="@(settings.HasDecisionMgt ? Url.Action("GetDecisionManagement", controllerName, new { area = "AMS" }) : "")"
+      data-decision-conflicts-url="@(settings.HasDecisionMgt ? Url.Action("CheckDecisionConflict", controllerName, new { area = "AMS" }) : "")"
+      data-family-totals-url="@Url.Action("GetFamilyTotals", controllerName, new { area = "AMS" })"
+      data-view-details-url="@(isRegularUser ? Url.Action("DetailLink", "AnnuitiesDue", new { area = "AMS" }) : "")"
+      data-export-to-excel-url="@Url.Action("ExportToExcel", controllerName, new { area = "AMS" })"
+      data-export-filename="@Model.Title"
+      data-label-view-history="@Localizer["View history"]"
+      data-label-clear-instruction="@Localizer["Clear intructions"]"
+      data-label-add-remarks="@Localizer["Add remarks"]"
+      data-label-edit-remarks="@Localizer["Edit remarks"]"
+      data-label-remarks="@Localizer["Remarks"]"
+      data-label-due-date="@Localizer["Due Date"]"
+      data-label-amount="@Localizer["Estimated Cost"]"
+      data-label-instruction="@Localizer["Instruction"]"
+      data-label-instruction-date="@Localizer["Instruction Date"]"
+      data-label-reason-for-change="@Localizer["Reason For Change"]"
+      data-label-view-details="@Localizer["View details"]"
+      data-label-view-licenses="@viewLicensesLabel"
+      data-label-view-products="@viewProductsLabel"
+      data-label-view-decision-management="@viewDecisionManagement"
+      data-label-view-patent-score="@viewPatentScoreLabel"
+      data-message-clear-not-allowed="@Localizer["Instruction cannot be removed since it has already been processed. Please select a new instruction or contact us for assistance."]"
+      data-message-reason-is-required="@Localizer["Please enter reason for the instruction change."]"
+      data-reason="@(isPortfolioReview ? "Portfolio Review Instruction" : "")"
+      data-source="@(isPortfolioReview ? "E" : "I")">
+    <div class="k-grid">
+        <div class="k-header k-grid-toolbar k-toolbar">
+            <nav class="nav nav-left sidebar-link">
+                &nbsp;
+                @if (ViewBag.IsSidebarPageLayout == true) {                    
+                    @Html.Raw(Model.ClearFiltersButton(Localizer["Clear Filters"]))
+                }
+                @if (!isPortfolioReview)
+                {
+                    <a class="k-button show-send-to-cpi" data-url="@Url.Action("Index", "InstructionsToCPi", new { Area = "AMS"})" data-count-url="@Url.Action("GetSendToCPICount", "Instructions", new { Area = "AMS"})" href="#"><i class="fal fa-list-alt pr-2"></i>@Localizer["View Instructions to CPI"] <span class="badge badge-info badge-pill ml-1" style="display: none;">0</span></a>
+                }
+                @if (canSendInstruction)
+                {
+                    <a class="k-button mark-all no-results-hide" data-url="@Url.Action("MarkAll", controllerName, new { Area = "AMS"})" href="#"><i class="fal fa-check-double pr-2"></i>@Localizer["Mark All"]</a>
+                }
+                @Html.Raw(Model.ExportToExcelButton(Localizer["Export to Excel"]))
+                <a class="k-button get-report no-results-hide" data-url="@Url.Action("GetReport", controllerName, new { Area = "AMS"})" data-token-url="@Url.TokenEndpointLink()" data-username="@User.Identity.Name" data-download-name="@Localizer["Patent Portfolio Report"]" href="#"><i class="fal fa-print pr-2"></i>@Localizer["Print"]</a>
+            </nav>
+        </div>
+    </div>
+    <div class="row k-listview-header">
+        <div class="col">
+            <div class="row main">
+                <div class="col col-4 col-md-1">
+                    <div class="row">
+                        <div class="col tickler-sort" data-field="CaseNumber">@caseNumberLabel</div>
+                    </div>
+                </div>
+                <div class="col col-3 d-none d-md-block">
+                    <div class="row">
+                        <div class="col">@ownerLabel</div>
+                        <div class="col col-4 tickler-sort" data-field="CPIClient">@clientLabel</div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row">
+                        <div class="col">@Localizer["Title"]</div>
+                    </div>
+                </div>
+                <div class="col col-2"></div>
+            </div>
+            <div class="row aux">
+                <div class="col col-1 d-none d-md-block"></div>
+                <div class="col col-3 d-none d-md-block">
+                    <div class="row">
+                        <div class="col">@Localizer["Inventors"]</div>
+                        @if (showClientRef)
+                        {
+                            <div class="col col-4">@Localizer["Reference"]</div>
+                        }
+                    </div>
+                </div>
+                <div class="col d-none d-md-block">
+                    <div class="row">
+                        <div class="col">@Localizer["Abstract"]</div>
+                    </div>
+                </div>
+                <div class="col col-2"></div>
+            </div>
+            <div class="row due">
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col align-right d-none d-md-block">@Localizer["Sub Case"]</div>
+                    </div>
+                </div>
+                <div class="col col-3">
+                    <div class="row">
+                        <div class="col tickler-sort d-md-none" data-field="CountryName">@Localizer["Ctry"]</div>
+                        <div class="col tickler-sort d-none d-md-block" data-field="CountryName">@Localizer["Country"]</div>
+                        <div class="col">@Localizer["Case Type"]</div>
+                        <div class="col d-none d-md-block">@Localizer["Status"]</div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row">
+                        <div class="col col-1 d-none d-xl-block">@Localizer["No"]</div>
+                        <div class="col d-none d-md-block">@Localizer["App No"]</div>
+                        <div class="col d-none d-lg-block">@Localizer["Pat No"]</div>
+                        <div class="col d-none d-md-block">@Localizer["Expiration"]</div>
+                        <div class="col tickler-sort" data-field="AnnuityDueDate">@Localizer["Due Date"]</div>
+                        <div class="col tickler-sort align-right" data-field="TotalCost">@Localizer["Amount"]</div>
+                        @if (showCostToExpiration)
+                        {
+                            <div class="col tickler-sort d-none d-md-block align-right" data-field="CostToExpiration">@Localizer["Cost to Expire"]</div>
+                        }
+                    </div>
+                </div>
+                <div class="col col-3 col-md-2">
+                    <div class="row">
+                        <div class="col">@Localizer["Instruction"]</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @(Html.Kendo().ListView<AMSInstructionViewModel>()
+                    .Name(listViewId)
+                    .TagName("div")
+                    .ClientTemplateId($"{listViewId}_template")
+                    .AutoBind(false)
+                    //use custom pager to insert footer between listview and pager
+                    //.Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                        .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+                        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                        .Read(read => read
+                            .Action("PageRead", controllerName, new { area = "AMS" })
+                            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                        )
+                        .Sort(sort => sort.Add(defaultSort.Member).Order(defaultSort.SortDirection))
+                    )
+                    .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+    )
+    @*wrap footer in k-widget and k-listview classes to align with listview columns*@
+    <div class="k-widget k-listview tickler-footer" data-totals-url="@Url.Action("GetTotals", controllerName, new { area = "AMS" })">
+        <div id="@(listViewId)_footer" class="k-listview-footer"></div>
+    </div>
+    <div id="@(listViewId)_pager"></div>
+    @(Html.Kendo().ContextMenu()
+                        .Name($"{listViewId}-Menu")
+                        .Target($"#{listViewId}")
+                        .Filter(".tickler-menu")
+                        .ShowOn("click")
+                        .Events(e => e.Open($"{ViewBag.ActivePage}.contextMenuOnOpen").Select($"{ViewBag.ActivePage}.contextMenuOnSelect"))
+                        .Items(items =>
+                        {
+                            items.Add().Text("");
+                        })
+                        .HtmlAttributes(new { @class = "context-menu" })
+    )
+</form>
+
+<form id="@(listViewId)_exportToExcel" action="@Url.Action("ExportToExcel", controllerName, new { area = "AMS" })" method="post">
+    <input type="hidden" name="exportCriteria" id="exportCriteria" value="" />
+    <input type="hidden" name="exportSort" id="exportSort" value="" />
+</form>
+<div class="cpiContainerPopup"></div>
+<script type="text/x-kendo-tmpl" id="@(listViewId)_footerTemplate">
+    <div class='row #: isFamilyFooter ? "family" : "grand"#-amount'>
+        <div class="col col-1">
+        </div>
+        <div class="col col-3 d-none d-md-block">
+        </div>
+        <div class="col">
+            <div class="row">
+                <div class='col col-8 align-right label'>#= isFamilyFooter ? getTickerTemplateLabel('familyTotal') : getTickerTemplateLabel('familyTotalAmount')#</div>
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-total-amount'></div>
+                @if (showCostToExpiration)
+                {
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-total-cte d-none d-md-block'></div>
+                }
+            </div>
+        </div>
+        <div class="col col-3 col-md-2 total">
+        </div>
+    </div>
+    <div class='row #: isFamilyFooter ? "family" : "grand"#-savings'>
+        <div class="col col-1">
+        </div>
+        <div class="col col-3 d-none d-md-block">
+        </div>
+        <div class="col">
+            <div class="row">
+                <div class='col col-8 align-right label'>#= isFamilyFooter ? getTickerTemplateLabel('familyCostSavings') : getTickerTemplateLabel('familyTotalCostSavings')#</div>
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-savings-amount'></div>
+                @if (showCostToExpiration)
+                {
+                <div class='col align-right total #: isFamilyFooter ? "family" : "grand"#-savings-cte d-none d-md-block'></div>
+                }
+            </div>
+        </div>
+        <div class="col col-3 col-md-2 total">
+        </div>
+    </div>
+</script>
+<script>
+    $(function () {
+        @(ViewBag.ActivePage).searchResultsInit("@User.GetLocale()", @(settings.PortfolioHasRemarks.ToString().ToLower()), @(needsReasonForChange.ToString().ToLower()),
+            $("#@(listViewId)").data("kendoListView"),
+            $("#@(listViewId)_pager"),
+            $("#@(listViewId)_footer"),
+            $("#@(listViewId)_footerTemplate"),
+            $(".tickler .k-listview-header .tickler-sort"),
+            [@(string.Join(",", settings.SearchResultsPageSizeOptions))],
+            @(Model.IsDecisionManagementUser.ToString().ToLower())
+        );
+    });
+
+    //for ja translation to work properly
+    function getTickerTemplateLabel(type) {
+        switch (type) {
+            case 'openWeblink': return '@Localizer["Open web link"].Value';
+            case 'viewCaseInfo': return '@Localizer["View case info"].Value';
+            case 'remarksLabel': return '@viewRemarksLabel';
+            case 'conflictLabel': return '@decisionConflictLabel';
+            case 'licensesLabel': return '@viewLicensesLabel';
+            case 'productsLabel': return '@viewProductsLabel';
+            case 'patentScoreLabel': return '@viewPatentScoreLabel';
+            case 'familyTotal': return '@Localizer["Family Total"].Value';
+            case 'familyTotalAmount': return '@Localizer["Total Amount"].Value';
+            case 'familyCostSavings': return '@Localizer["Family Cost Savings"].Value';
+            case 'familyTotalCostSavings': return '@Localizer["Total Cost Savings"].Value';
+
+        }
+        return "";
+    }
+</script>

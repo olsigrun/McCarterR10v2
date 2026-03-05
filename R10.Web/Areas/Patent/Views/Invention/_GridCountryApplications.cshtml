@@ -1,0 +1,165 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var invIdParam = $"{{invId: {Model.Id}}}";
+    var permission = Model.Permission;
+    var detailsLink = Html.GetDetailsLinkTemplate(Url.Action("DetailFromInv", "CountryApplication", new { id = "#: AppId#" }), "Country");
+    detailsLink = detailsLink.Replace("details-link", "details-link appLink");
+
+    //var toolbarTemplate = permission.CanAddRecord?$"<div class='row'><nav class='nav nav-left col-6' style='padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px'>&nbsp&nbsp&nbsp&nbsp&nbsp<a class='k-button k-button-icontext k-grid-add' href='{Url.Action("DetailLink", "CountryApplication", new { id = 0, caseNumber = Model.Code })}'><span class='k-icon fal fa-plus'></span>{Localizer["Add"]}</a><a class='k-button k-button-icontext k-grid-Save d-none' href='\\#'><span class='k-icon fal fa-save'></span>{Localizer["Save"]}</a><a class='k-button k-button-icontext k-grid-Cancel d-none' href='\\#'><span class='k-icon fal fa-times'></span>{Localizer["Cancel"]}</a></nav><nav class='nav nav-right col-6' style='padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px'><a class='k-button k-button-icontext k-grid-excel no-results-hide' href='\\#'><i class='fal fa-file-excel pr-2'></i>{Localizer["Export to Excel"]}</a><a class='k-button k-button-icontext TimeTrackerSearch no-results-hide' onclick='showCountryApplicationSearchScreen()' href='\\#'><i class='fal fa-search pr-2'></i>{Localizer["Search"]}</a>&nbsp&nbsp&nbsp&nbsp&nbsp</nav></div>":$"<div class='row'><nav class='nav nav-right col-12' style='padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px'><a class='k-button k-button-icontext k-grid-excel no-results-hide' href='\\#'><i class='fal fa-file-excel pr-2'></i>{Localizer["Export to Excel"]}</a><a class='k-button k-button-icontext TimeTrackerSearch no-results-hide' onclick='showCountryApplicationSearchScreen()' href='\\#'><i class='fal fa-search pr-2'></i>{Localizer["Search"]}</a>&nbsp&nbsp&nbsp&nbsp&nbsp</nav></div>";
+    var toolbarTemplate = "<nav class='nav nav-left'>" + 
+    (permission.CanAddRecord ? $"<a class='k-button k-button-icontext k-grid-add' href='{Url.Action("DetailLink", "CountryApplication", new { id = 0, caseNumber = Model.Code })}'><span class='k-icon fal fa-plus'></span>{Localizer["Add"]}</a>" : "") +
+    $"<a class='k-button k-button-icontext k-grid-Save d-none' href='\\#'><span class='k-icon fal fa-save'></span>{Localizer["Save"]}</a>" +
+    $"<a class='k-button k-button-icontext k-grid-Cancel d-none' href='\\#'><span class='k-icon fal fa-times'></span>{Localizer["Cancel"]}</a>" +
+    $"<a class='k-button k-button-icontext k-grid-excel no-results-hide' href='\\#'><i class='fal fa-file-excel'></i>{Localizer["Export to Excel"]}</a>" +
+    $"<a class='k-button k-button-icontext TimeTrackerSearch no-results-hide' onclick='showCountryApplicationSearchScreen()' href='\\#'><i class='fal fa-search'></i>{Localizer["Search"]}</a>" +
+    "</nav>";
+}
+
+<div id="countryApplicationDataContainer">
+    <div id="countryApplicationSearchContainer" class="country-application-search d-none">
+        <input id="CountryApplicationInvId" value="@Model.Id" hidden />
+        <hr />
+        <div class="form-row" style="padding-left:1em; padding-right:1em;">
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationCaseNumber">@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationCaseNumber", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "CaseNumber", valueProperty = "CaseNumber", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationCountry">@Localizer["Country"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationCountry", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "Country", valueProperty = "Country", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationSubCase">@Localizer["Sub Case"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationSubCase", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "SubCase", valueProperty = "SubCase", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationCaseType">@Localizer["Case Type"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationCaseType", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "CaseType", valueProperty = "CaseType", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationStatus">@Localizer["Status"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationStatus", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "ApplicationStatus", valueProperty = "ApplicationStatus", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row" style="padding-left:1em; padding-right:1em;">
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationAppNumber">@Localizer["Application Number"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationAppNumber", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "AppNumber", valueProperty = "AppNumber", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="FromFilDate">@Localizer["From Filing Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDateFrom", "inventionPage.CountryApplicationGridRead"))
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="ToFilDate">@Localizer["To Filing Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDateTo", "inventionPage.CountryApplicationGridRead"))
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CountryApplicationPatNumber">@Localizer["Patent Number"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplicationPatNumber", action = "GetInventionCountryApplicationGridSearchData", controller = "CountryApplication", textProperty = "PatNumber", valueProperty = "PatNumber", data = invIdParam, onChange = "inventionPage.CountryApplicationGridRead" })
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="FromIssDate">@Localizer["From Issue Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("IssDateFrom", "inventionPage.CountryApplicationGridRead"))
+                </div>
+            </div>
+            <div class="col-4 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="ToIssDate">@Localizer["To Issue Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("IssDateTo", "inventionPage.CountryApplicationGridRead"))
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@(Html.Kendo().Grid<InventionCountryApplicationViewModel>
+    ()
+    .Name("inventionApplicationGrid")
+    .Columns(columns =>
+    {
+        columns.Bound(p => p.CaseNumber).Title(caseNumberLabel)
+                            .HtmlAttributes(new { @class = "d-none d-md-table-cell name-field" })
+                            .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+        columns.Bound(p => p.Country)
+                            .ClientTemplate(detailsLink);
+        columns.Bound(p => p.SubCase)
+                            .HtmlAttributes(new { @class = "d-none d-md-table-cell name-field" })
+                            .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+        columns.Bound(p => p.CaseType)
+                            .HtmlAttributes(new { @class = "d-none d-md-table-cell name-field" })
+                            .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+        columns.Bound(p => p.ApplicationStatus);
+        columns.Bound(p => p.AppNumber);
+        columns.Bound(p => p.FilDate)
+                            .Format("{0:dd-MMM-yyyy}")
+                            .HtmlAttributes(new { @class = "d-none d-md-table-cell name-field" })
+                            .HeaderHtmlAttributes(new { @class = "d-none d-md-table-cell" });
+        columns.Bound(p => p.PatNumber)
+                            .HtmlAttributes(new { @class = "d-none d-lg-table-cell name-field" })
+                            .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" });
+        columns.Bound(p => p.IssDate)
+                            .Format("{0:dd-MMM-yyyy}")
+                            .HtmlAttributes(new { @class = "d-none d-lg-table-cell name-field" })
+                            .HeaderHtmlAttributes(new { @class = "d-none d-lg-table-cell" });
+    })
+    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+    .ToolBar(toolbar =>
+    {
+        @*if (permission.CanAddRecord)
+        {
+            toolbar.Custom().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action details-link", href = Url.Action("DetailLink", "CountryApplication", new { id = 0, caseNumber = Model.Code }) });
+        }*@
+        toolbar.ClientTemplate(toolbarTemplate);
+    })
+    .Excel(excel => excel.FileName($"ExportList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CountryApplication")))
+    .Pageable(page => page.Responsive(false).PageSizes(settings.SubFormPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    .AutoBind(false)
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .ServerOperation(false) //must be false, we are storing all appids
+    .PageSize(settings.SubFormPageSize)
+    .Read(create => create.Action("InventionCountryApplicationGridRead", "CountryApplication").Data("inventionPage.countryApplicationSearchParam"))
+    //.Read(read => read.Action("InventionCountryApplicationRead", "CountryApplication").Data(@invIdParam))
+    .Sort(sort => sort.Add("Country").Ascending())
+    .Events(events =>
+    {
+        events.Error("pageHelper.onGridError");
+        
+    })
+    )
+    .Events(events=> events.DataBound("inventionPage.applicationsGridDataBound"))
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+)
+
+<script>
+    function showCountryApplicationSearchScreen(source) {
+        $("#countryApplicationSearchContainer").toggleClass("d-none");
+    }
+
+</script>

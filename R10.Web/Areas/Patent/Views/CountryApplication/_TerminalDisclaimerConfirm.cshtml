@@ -1,0 +1,91 @@
+﻿@model TerminalDisclaimerViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+}
+
+<div class="modal fade" id="patTerminalDisclaimerDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="TerminalDisclaimerUpdateExpiration">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Please Confirm"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">
+                        <p class="pt-2" >@Localizer["Do you want to update the Expiration Date of this record based on the Patent you claimed with a terminal disclaimer?"]</p>
+                        <input type="hidden" asp-for="AppId" />
+                        <input type="hidden" name="ExpDate" value="@Model.ExpDate.FormatToSave()" />
+                        <div class="row">
+                            <div class="col-md-7">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedCaseNumber">@caseNumberLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="RelatedCaseNumber" readonly />
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="Country"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="Country" readonly />
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="form-group float-label">
+                                    <label asp-for="SubCase"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="SubCase" readonly />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group float-label">
+                                    <label asp-for="AppTitle"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="AppTitle" readonly />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="PatNumber"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="PatNumber" readonly />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="IssDate"></label>
+                                    <input type="text" class="form-control form-control-sm" readonly value="@(Model.IssDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group float-label">
+                                    <label asp-for="ExpDate"></label>
+                                    <input type="text" class="form-control form-control-sm" readonly value="@(Model.ExpDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="border-top:none">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Ok"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+
+

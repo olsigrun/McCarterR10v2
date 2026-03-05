@@ -1,0 +1,136 @@
+﻿@model SearchCriteria
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    string action = ViewBag.Action;
+    var load = action == "Load";
+    //var postUrl = Url.Action(action, "SearchCriteria", new { area = "Shared" });
+
+    var hasMonitoring = ViewBag.HasMonitoring;
+}
+<div class="modal fade" id="saveSearchCriteriaDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form id="saveSearchCriteria" method="post" asp-action="@action">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@ViewBag.Title</h4>
+                    <button type="button" class="close pt-3" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body py-1">
+                    <div class="row">
+                        <div class="col">
+                            <div class="form-group float-label w-100 pr-2">
+                                <label>@Localizer["Name"]</label>
+                                @await Component.InvokeAsync("ComboBox", new
+                           {
+                               name = "CriteriaName",
+                               textProperty = "CriteriaName",
+                               valueProperty = "CriteriaName",
+                               controller = "PatentSearch",
+                               action = "GetCriteriaNames",
+                               area = "Patent",
+                               validationMessage = Localizer["Criteria Name is required"].ToString(),
+                               data = $"{{screen: '{Model.ScreenName}',loginName: '{Model.LoginName}'}}",
+                               onSelect = "patSearchPage.onSearchCriteriaNameChange",
+                               screen = "save-criteria"
+                           })
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div>
+                                <input class='k-checkbox k-valid' data-val='true' id='IsDefault' name='IsDefault' type='checkbox' value='true'><label class='k-checkbox-label' for='IsDefault'>@Localizer["Default?"]</label>
+                                <input id='IsDefault' name='IsDefault' type='hidden' value='false' class='k-valid'>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            @if (hasMonitoring)
+                            {
+                                <div>
+                                    <input class='k-checkbox k-valid' data-val='true' id='HasMonitoring' name='HasMonitoring' type='checkbox' value='true'><label class='k-checkbox-label' for='HasMonitoring'>@Localizer["Monitor?"]</label>
+                                    <input id='HasMonitoring' name='HasMonitoring' type='hidden' value='false' class='k-valid'>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    @if (hasMonitoring)
+                    {
+                        <div class="row  email-entry d-none">
+                            <div class="col">
+                                <div class="form-group float-label">
+                                    <label>@Localizer["Emails to Notify (comma separated)"]</label>
+                                    <input type="text" class="form-control form-control-sm" name="Email" id="Email" value="@User.Identity.Name" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row email-template-entry d-none">
+                            <div class="col">
+                                <div class="form-group float-label">
+                                    <label>@Localizer["Email Template"]</label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                   name = "QESetupId",
+                                   textProperty = "Text",
+                                   valueProperty = "Value",
+                                   controller = "PatentSearch",
+                                   action = "GetEmailTemplates",
+                                   area = "Patent",
+                                   //defaultValue="Default Patent Search",
+                                   //validationMessage = Localizer["Email Template is required"].ToString(),
+                                   screen = "save-criteria"
+                               })
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    <input type="hidden" name="ScreenName" value="@Model.ScreenName" />
+                    <input type="hidden" name="CriteriaData" value="@Model.CriteriaData" />
+                    <input type="hidden" name="LoadType" id="LoadType" />
+                    <input type="hidden" name="OldCriteriaName" id="OldCriteriaName" />
+                </div>
+                <div class="modal-footer">
+                    <div class="modal-footer-buttons">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                        @if (load)
+                        {
+                            <button type="submit" class="btn btn-danger btn-action btn-action-delete"><i class="pr-2 fa fa-trash-alt"></i><span>@Localizer["Delete"]</span></button>
+                            <button type="submit" class="btn btn-primary btn-action btn-action-update"><i class="fal fa-pencil pr-2"></i>@Localizer["Update Settings"]</button>
+                        }
+                        <button type="submit" class="btn btn-primary btn-action btn-action-load"><i class="fa fa-check pr-2"></i>@Localizer[ViewBag.Action]</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if (hasMonitoring)
+{
+    <script>
+        $(document).ready(function () {
+            const container = $("#saveSearchCriteriaDialog");
+            container.on("change", "#HasMonitoring", function () {
+                const monitor = $(this).prop("checked");
+                const templateName = container.find("#QESetupId_save-criteria").data("kendoComboBox");
+                if (monitor) {
+                    container.find(".email-entry").removeClass("d-none");
+                    //container.find("#Email").prop("required", true);
+                    container.find(".email-template-entry").removeClass("d-none");
+
+                    if (templateName.text() === "0") {
+                        templateName.text("");
+                    }
+                }
+                else {
+                    container.find(".email-entry").addClass("d-none");
+                    //container.find("#Email").removeAttr("required");
+                    container.find(".email-template-entry").addClass("d-none");
+                }
+            });
+        });
+    </script>
+
+}
+

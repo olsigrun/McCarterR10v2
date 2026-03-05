@@ -1,0 +1,186 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@model DMSDisclosurePrintViewModel
+
+@{
+    Layout = "";
+
+    var settings = await Settings.GetSetting();
+
+    var showReviews = settings.IsReviewerTabOn;
+    var showActions = settings.IsActionOn;
+
+    var keywordLabel = settings.LabelKeyword ?? "Keywords";
+}
+
+<form method="post"
+      id="ReportCriteriaForm"
+      data-url="@ViewBag.Url">
+    <div class="col-sm-12">
+        <div class="row">
+            <div class="col-sm-6" style="text-align:left; padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                <div class="form-group">
+                    <input asp-for="PrintRemarks" type="checkbox" checked />
+                    <label>@Localizer["Remarks"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintAbstract" type="checkbox" checked />
+                    <label>@Localizer["Summary of Invention"]</label>
+                </div>
+                @if (showReviews)
+                {
+                    <div class="form-group">
+                        <input asp-for="PrintReviewers" type="checkbox" checked />
+                        <label>@Localizer["Reviewers"]</label>
+                    </div>
+                }
+                <div class="form-group">
+                    <input asp-for="PrintGenDocs" type="checkbox" checked />
+                    <label>@Localizer["Correspondence"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRelatedInv" type="checkbox" checked />
+                    <label>@Localizer["Related Inventions"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRelatedApp" type="checkbox" checked />
+                    <label>@Localizer["Related Applications"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRelatedDisclosures" type="checkbox" checked />
+                    <label>@Localizer["Related Disclosures"]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintQuestionnaireContainner" asp-for="PrintQuestionnaire" type="text" hidden />
+                </div>
+                @foreach (DMSQuestionTabViewModel pacQuestion in ViewBag.Questionnaire)
+                {
+                    <div class="form-group">
+                        <input class="QuestionnaireOption" value="@pacQuestion.GroupId" type="checkbox" onchange="PrintQuestionnaireChanged();" checked />
+                        <label>@pacQuestion.TabLabel</label>
+                    </div>
+                }
+            </div>
+            <div class="col-sm-6" style="text-align:left; padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                <div class="form-group">
+                    <input asp-for="PrintInventors" type="checkbox" checked />
+                    <label>@Localizer["Inventors"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="ShowNonEmployeeInDifferentRow" type="checkbox" checked />
+                    <label>@Localizer["Non-Employee in New Row"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintKeywords" type="checkbox" checked />
+                    <label>@Localizer[keywordLabel]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintImage" asp-for="PrintImage" type="checkbox" onchange="PrintImageChanged();" checked />
+                    <label>@Localizer["Documents"]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintImageDetail" asp-for="PrintImageDetail" type="checkbox" onchange="PrintImageDetailChanged();" />
+                    <label>@Localizer["Show Image"]</label>
+                </div>
+                @if (showActions)
+                {
+                    <div class="form-group">
+                        <input id="PrintActions" asp-for="PrintActions" type="checkbox" onchange="PrintActionChanged();" checked />
+                        <label>@Localizer["Actions"]</label>
+                    </div>
+                    <div class="form-group">
+                        <input id="PrintActionsAll" asp-for="PrintActionsAll" type="checkbox" onchange="PrintActionChanged();" />
+                        <label>@Localizer["All Actions"]</label>
+                    </div>
+                    <div class="form-group">
+                        <input class="ActionDependence" asp-for="PrintDueDateRemarks" type="checkbox" checked />
+                        <label>@Localizer["Due Date Remarks"]</label>
+                    </div>
+                }
+                else
+                {
+                    <div class="form-group" hidden>
+                        <input id="PrintActions" asp-for="PrintActions" type="checkbox" onchange="PrintActionChanged();" />
+                        <label>@Localizer["Actions"]</label>
+                    </div>
+                    <div class="form-group" hidden>
+                        <input id="PrintActionsAll" asp-for="PrintActionsAll" type="checkbox" onchange="PrintActionChanged();" />
+                        <label>@Localizer["All Actions"]</label>
+                    </div>
+                    <div class="form-group" hidden>
+                        <input class="ActionDependence" asp-for="PrintDueDateRemarks" type="checkbox" />
+                        <label>@Localizer["Due Date Remarks"]</label>
+                    </div>
+                }
+                <div class="form-group">
+                    <input asp-for="PrintDiscussions" type="checkbox" checked />
+                    <label>@Localizer["Discussions"]</label>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12" hidden>
+        <div class="form-group">
+            <label for="ReportFormat">@Localizer["Report Format"]</label>
+            <input id="ReportFormat" asp-for="ReportFormat" />
+        </div>
+        <div class="form-group">
+            <label>@Localizer["IDs"]</label>
+            <input id="IDs" asp-for="IDs" type="text" value="" />
+        </div>
+        <div class="form-group">
+            <input id="DownloadName" type="text" value="@ViewBag.DownloadName" />
+        </div>
+    </div>
+</form>
+<script>
+    $(document).ready(function () {
+        PrintActionChanged();
+        PrintImageChanged();
+        PrintImageDetailChanged();
+        PrintQuestionnaireChanged();
+    });
+
+    function PrintActionChanged() {
+        var actionDependences = document.querySelectorAll('.ActionDependence');
+
+        if (document.getElementById("PrintActions").checked || document.getElementById("PrintActionsAll").checked) {
+            actionDependences.forEach(element => {
+                element.removeAttribute("disabled");
+            });
+        }
+        else {
+            actionDependences.forEach(element => {
+                element.setAttribute("disabled", "disabled");
+            });
+        }
+
+    }
+
+    const printImageDetail = document.getElementById("PrintImageDetail");
+    const printImage = document.getElementById("PrintImage");
+
+    function PrintImageChanged() {
+        if (!printImage.checked) {
+            printImageDetail.checked = false;
+        }
+    }
+
+    function PrintImageDetailChanged() {
+        if (printImageDetail.checked) {
+            printImage.checked = true;
+        }
+    }
+
+    function PrintQuestionnaireChanged() {
+        var questionnaire = document.getElementById("PrintQuestionnaireContainner");
+        var questionnaireValue = "|";
+        document.querySelectorAll('.QuestionnaireOption').forEach(element => {
+            if (element.checked) {
+                questionnaireValue += element.value + "|";
+            }
+        });
+        questionnaire.value = questionnaireValue;
+    }
+</script>

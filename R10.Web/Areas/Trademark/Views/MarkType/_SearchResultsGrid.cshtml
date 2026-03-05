@@ -1,0 +1,31 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<TmkMarkType>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.MarkType).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: MarkTypeId#", fromSearch = true }), "MarkType")).Width(200);
+                    columns.Bound(m => m.Description);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("MarkTypeList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "MarkType")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("tmkMarkTypePage.searchResultGridError"))
+                .Events(events => events.RequestEnd("tmkMarkTypePage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "MarkType")
+                .Data("tmkMarkTypePage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.MarkType))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

@@ -1,0 +1,274 @@
+﻿@model TmkTrademarkCopyViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var screen = "tmkTrademarkCopy";
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var tabCount = Model.CountryRangeList.Count;
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keyword"];
+    var isProductsOn = settings.IsProductsOn;
+    var confirmMessage = Localizer["This action will create a copy of the current record for each of the countries below where an application has not been previously entered.\n\n{0}\n\nDo you want to continue?"];
+    var ownerLabel = Localizer[settings.LabelOwner];
+}
+
+<div class="modal fade" id="tmkTrademarkCopyDialog" tabindex="-1" role="dialog"
+     data-confirm-title="@Localizer["Please Confirm"]"
+     data-confirm-msg="@confirmMessage"
+     data-no-country-msg="@Localizer["No country selected. No records copied."]"
+     data-no-data-msg="@Localizer["No data selected. No records copied."]"
+     aria-hidden="true">
+    <div class="modal-dialog  modal-xl" role="document">
+        <div class="modal-content">
+            <form>
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Copy Trademark"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0" id="tmkCopyBody" data-url-copy="@Url.Action("CopyTrademark", "TmkTrademark")">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="CopyTmkId" />
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label for="CopyCaseNumber" class="required">@caseNumberLabel</label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                                    {
+                                    name = "CopyCaseNumber",
+                                    property="CaseNumber",
+                                    textProperty="CaseNumber",
+                                    valueProperty = "CaseNumber",
+                                    defaultValue = Model.CopyCaseNumber,
+                                    controller = "TmkTrademarkLookup",
+                                    enablePaging = enableComboPaging,
+                                    pagingSize = comboPagingSize,
+                                    valueMapper = "tmkTrademarkPage.caseNumberDetailValueMapper",
+                                    validationMessage = Localizer["The Case Number field is required."].Value
+                                    })
+                                    <span asp-validation-for="CopyCaseNumber"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="CopySubCase"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CopySubCase" />
+                                </div>
+                            </div>
+                            <div class="col-md-3 d-flex pt-2">
+                                <label asp-for="CopyRelationship" class="pr-2"></label>
+                                <div class="form-check pr-3 pt-2">
+                                    <input class="form-check-input" type="radio" name="CopyRelationship" id="relationship1" value="C">
+                                    <label class="form-check-label mt-0" for="relationship1">
+                                        @Localizer["Child"]
+                                    </label>
+                                </div>
+                                <div class="form-check pt-2">
+                                    <input class="form-check-input" type="radio" name="CopyRelationship" id="relationship2" value="S" checked>
+                                    <label class="form-check-label mt-0" for="relationship2">
+                                        @Localizer["Sibling"]
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="data-to-copy">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Data to Copy:"]</h5>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCaseInfo">
+                                        <label class="k-checkbox-label" asp-for="CopyCaseInfo"></label>
+                                        <span class="case-info-set" title="@Localizer["Settings"]" style="cursor:pointer"><i class="pl-3 fal fa-cog mt-2"></i></span>
+                                    </div>
+
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyAssignments">
+                                        <label class="k-checkbox-label" asp-for="CopyAssignments"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyImages">
+                                        <label class="k-checkbox-label" asp-for="CopyImages"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyDesCountries">
+                                        <label class="k-checkbox-label" asp-for="CopyDesCountries"></label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyRemarks">
+                                        <label class="k-checkbox-label" asp-for="CopyRemarks"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyGoods">
+                                        <label class="k-checkbox-label" asp-for="CopyGoods"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyKeywords">
+                                        <label class="k-checkbox-label" asp-for="CopyKeywords">@keywordLabel</label>
+                                    </div>
+                                </div>
+                                @if (settings.IsMultipleOwnerOn)
+                                {
+                                    <div class="col-md-3">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="k-checkbox" asp-for="CopyOwners">
+                                            <label class="k-checkbox-label">@ownerLabel</label>
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (isProductsOn)
+                                {
+                                    <div class="col-md-3">
+                                        <div class="form-check">
+                                            <input type="checkbox" class="k-checkbox" asp-for="CopyProducts">
+                                            <label class="k-checkbox-label" asp-for="CopyProducts"></label>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyLicenses">
+                                        <label class="k-checkbox-label" asp-for="CopyLicenses"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyRelatedCases">
+                                        <label class="k-checkbox-label" asp-for="CopyRelatedCases"></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" id="tmkCopyAllCountries">
+                                        <label class="k-checkbox-label" for="tmkCopyAllCountries"><i>@Localizer["All Countries"]</i></label>
+                                    </div>
+                                </div>
+                            </div>
+                            <ul class="nav nav-tabs  nav-tabs-horizontal mt-4" id="tmkTrademarkCopy-tab" role="tablist">
+                                @{
+                                    for (var tabNo = 0; tabNo < tabCount; tabNo++)
+                                    {
+                                        <li class="nav-item">
+                                            <a class='nav-link @(tabNo == 0 ? "active" : "")' id="country_@tabNo-tab" data-toggle="tab" role="tab" aria-controls="country_@tabNo" aria-selected="true"
+                                           href="#country_@tabNo">@Localizer[Model.CountryRangeList[tabNo].RangeLabel]</a>
+
+                                        </li>
+                                    }
+                                }
+
+                            </ul>
+                            <div class="tab-content" id="tmkAllCountries">
+                                @{
+                                    var recNo = 0;
+                                    var recCount = Model.CountryList.Count;
+
+                                    for (var tabNo = 0; tabNo < tabCount; tabNo++)
+                                    {
+                                        var startCode = Model.CountryRangeList[tabNo].CountryStart;
+                                        var endCode = Model.CountryRangeList[tabNo].CountryEnd;
+
+                                        <div class='tab-pane page-content @(tabNo == 0 ? "active" : "")' id="country_@tabNo" role="tabpanel" aria-labelledby="country_@tabNo-tab">
+                                            <div class="row">
+                                                <div class="col-3">
+                                                    <input type="checkbox" class="k-checkbox mt-0" id="chkCountryGroup_@tabNo" onclick="tmkTrademarkPage.markCopyCountries(this.checked, 'countryGroup_@tabNo')">
+                                                    <label class="k-checkbox-label mt-3" for="chkCountryGroup_@tabNo">
+                                                        <u><i>@Localizer["Mark all countries on this tab"]</i></u>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <div id="countryGroup_@tabNo">
+                                                @{
+                                                    while (recNo < recCount && String.Compare(startCode, Model.CountryList[recNo].Country, true) <= 0 &&
+                                                    String.Compare(Model.CountryList[recNo].Country, endCode, true) <= 0)
+                                                    {
+                                                        <div class="row">
+                                                            @{
+                                                                for (var col = 0; col < 4; col++)
+                                                                {
+                                                                    var ctry = Model.CountryList[recNo].Country;
+                                                                    var ctryName = Model.CountryList[recNo].CountryName;
+
+                                                                    <div class="col-3 overflow-hidden">
+                                                                        <input type="checkbox" class="k-checkbox mt-0" id="country_@ctry" name="@ctry">
+                                                                        <label class="k-checkbox-label mt-3" for="country_@ctry">
+                                                                            @ctry
+                                                                            <br />
+                                                                            <span style="font-size: 12px">@ctryName</span>
+                                                                        </label>
+                                                                    </div>
+                                                                    recNo++;
+                                                                    if (recNo >= recCount || String.Compare(startCode, Model.CountryList[recNo].Country, true) > 0 ||
+                                                                    String.Compare(Model.CountryList[recNo].Country, endCode, true) > 0)
+                                                                    {
+                                                                        break;
+                                                                    }
+                                                                }
+                                                            }
+
+                                                        </div>
+                                                    }
+                                                }
+
+                                            </div>
+                                        </div>
+                                    }
+                                }
+
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="button" class="btn btn-primary" id="tmkCopyButton"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                            </div>
+                        </div>
+
+                        <div class="case-info-settings">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Case Info fields to copy:"]</h5>
+                            </div>
+                            <div class="case-info-settings-fields"></div>
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary case-info-set-cancel"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .case-info-settings-fields {
+        font-size: .8rem;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        tmkTrademarkPage.showCopyScreen();
+        tmkTrademarkPage.mainCopyInitialize();
+    });
+</script>

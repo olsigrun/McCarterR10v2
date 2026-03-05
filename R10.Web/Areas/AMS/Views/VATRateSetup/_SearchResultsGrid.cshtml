@@ -1,0 +1,57 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<AMSVATRateSetupViewModel>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.Country).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: VATRateId#", fromSearch = true }), "Country"));
+                    columns.Bound(m => m.CountryName).MinScreenWidth(1200);
+                    columns.Bound(m => m.VATName);
+                    columns.Group(local => local
+                                .Title(Localizer["Local"]).HeaderHtmlAttributes(new { @class = "text-center" }).MinScreenWidth(768)
+                                .Columns(cols => {
+                                    cols.Bound(m => m.LocalVATRate).Title(Localizer["VAT Rate (%)"]);
+                                    cols.Bound(m => m.LocalVATonPTOFee).ClientTemplate("<i class='#: LocalVATonPTOFee ? 'fal fa-check' : ''#' />")
+                                        .HtmlAttributes(new { @class = "text-center" })
+                                        .HeaderHtmlAttributes(new { @class = "text-center" });
+                                    cols.Bound(m => m.LocalVATonServiceFee).ClientTemplate("<i class='#: LocalVATonServiceFee ? 'fal fa-check' : ''#' />")
+                                        .HtmlAttributes(new { @class = "text-center" })
+                                        .HeaderHtmlAttributes(new { @class = "text-center" });
+                                }));
+                    columns.Group(foreign => foreign
+                                .Title(Localizer["Foreign"]).HeaderHtmlAttributes(new { @class = "text-center" }).MinScreenWidth(768)
+                                .Columns(cols =>
+                                {
+                                    cols.Bound(m => m.ForeignVATRate).Title(Localizer["VAT Rate (%)"]);
+                                    cols.Bound(m => m.ForeignVATonPTOFee).ClientTemplate("<i class='#: ForeignVATonPTOFee ? 'fal fa-check' : ''#' />")
+                                        .HtmlAttributes(new { @class = "text-center" })
+                                        .HeaderHtmlAttributes(new { @class = "text-center" });
+                                    cols.Bound(m => m.ForeignVATonServiceFee).ClientTemplate("<i class='#: ForeignVATonServiceFee ? 'fal fa-check' : ''#' />")
+                                        .HtmlAttributes(new { @class = "text-center" })
+                                        .HeaderHtmlAttributes(new { @class = "text-center" });
+                                }));
+                    columns.Bound(m => m.LocalVATRate).HtmlAttributes(new { @class = "d-md-none"}).HeaderHtmlAttributes(new { @class = "d-md-none" });
+                    columns.Bound(m => m.ForeignVATRate).HtmlAttributes(new { @class = "d-md-none" }).HeaderHtmlAttributes(new { @class = "d-md-none" });
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("VATRateSetupList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "VATRateSetup")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "VATRateSetup")
+                .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.Country))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

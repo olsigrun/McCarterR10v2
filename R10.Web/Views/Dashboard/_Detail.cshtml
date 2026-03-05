@@ -1,0 +1,157 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+
+<script src="~/lib/jquery/jquery.waypoints.min.js"></script>
+<script src="~/lib/jquery/inview.min.js"></script>
+
+
+<div id="dashboardDetail">
+</div>
+
+
+<script>
+
+    function loadWidget() {
+
+        id = @ViewBag.WidgetId;
+
+        var $widget = $("<div>", { id: id, "class": "widget" });
+        $widget.html("<div class='widget-spinner text-center'><h4><span>Loading</span><i class='ml-2 fa fa-circle-notch fa-spin'></i></h4></div><div class='widget-container'></div>");
+
+        $("#dashboardDetail").html($widget);
+
+        $.ajax({
+            type: "POST",
+            url: "@Url.Action("GetWidgetDetail", "Dashboard")",
+            data: { userWidgetId: id },
+            dataType: "html",
+            success: function (data) {
+                var $container = $widget.find(".widget-container");
+                $widget.find(".widget-spinner").hide();
+
+                if (id == null) {
+                    $container.hide();
+                }
+
+                if (data.trim()) {
+                    $container.append(data);
+                }
+                else {
+                    $widget.remove();
+                }
+
+                if (id == null) {
+                    $widget.attr("id", $widget.find(".widget-content").data("id"));
+                    $container.empty();
+                    $container.show();
+                    $container.append(data);
+                }
+
+                checkSettings($widget);
+
+            },
+            error: function (data) {
+                $widget.remove();
+                if (id != null) {
+                    kendo.alert("@Localizer["Unable to load widget. Please try again."]");
+                }
+            }
+        });
+
+    }
+
+    function widgetPlaceholder(element) {
+        return element.clone().addClass("widget-placeholder");
+    }
+
+    function widgetHint(element) {
+        return element.clone().addClass("widget-hint")
+            .height(element.height())
+            .width(element.width());
+    }
+
+    function checkSettings(widget) {
+        var settings = widget.find(".widget-settings");
+
+        if (settings.length) {
+            settings.hide();
+        } else {
+            widget.find(".widget-header .settings").remove();
+        }        
+    }
+
+    function saveSetting(id, setting, successCallback, errorCallback) {
+        $.ajax({
+            type: "POST",
+            url: "@Url.Action("SaveSetting", "Dashboard")",
+            data: { id: id, setting: setting },
+            dataType: "json",
+            success: function (data) {
+                if (successCallback && typeof successCallback === "function") {
+                    successCallback();
+                }
+            },
+            error: function (data) {
+                if (errorCallback && typeof errorCallback === "function") {
+                    errorCallback();
+                }
+            }
+        });
+    };
+
+    $(document).ready(function () {
+
+        @(ViewBag.WidgetId > 0 ? "loadWidget();" : "")
+        
+        $(document).on("click", ".widget .settings, .widget .widget-settings .settings-close", function (e) {
+            var widget = $(e.target).closest(".widget");
+            var id = widget.attr("id");
+            var settings = widget.find(".widget-settings");
+
+            settings.slideToggle("fast");
+        });
+
+        $(document).on("click", ".widget .refresh", function (e) {
+            var widget = $(e.target).closest(".widget");
+            var id = widget.attr("id");
+            var spinner = widget.find(".widget-spinner");
+            var container = widget.find(".widget-container");
+            var content = widget.find(".widget-content");
+            //var actions = widget.find(".widget-header i");
+
+            spinner.show();
+            //actions.css('visibility', 'hidden');
+            content.css('visibility', 'hidden');
+
+            $.ajax({
+                type: "POST",
+                url: "@Url.Action("GetWidgetDetail", "Dashboard")",
+                data: { userWidgetId: id },
+                dataType: "html",
+                success: function (data) {
+                    spinner.hide();
+                    container.empty();
+                    container.show();
+                    container.append(data);
+
+                    checkSettings(widget);
+                },
+                error: function (data) {
+                    spinner.hide();
+                    //actions.css('visibility', 'visible');
+                    content.css('visibility', 'visible');
+                    kendo.alert("@Localizer["Unable to refresh widget. Please try again."]");
+                }
+            });
+        });
+    });
+</script>
+
+<style>
+    .k-chart {
+        width: 735px;
+    }
+
+    .k-grid-toolbar {
+        float: right;
+    }
+</style>

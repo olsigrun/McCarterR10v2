@@ -1,0 +1,107 @@
+﻿@model R10.Web.Models.PageViewModels.PageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<PTOActionResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var screen = Model.PageId;
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="tlActionSearchMainTabContent" role="tabpanel" aria-labelledby="tlActionSearchMainTab">
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", controller = "TLAction", enablePaging = enableComboPaging, pagingSize = comboPagingSize })
+
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="Country">@countryLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Country", controller = "TLAction" })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label>@Localizer["Country Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "TmkCountry.CountryName", textProperty = "CountryName", controller = "TLAction", action = "GetCountryList", area = "Trademark", screen = screen })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="SubCase">@Localizer["Sub Case"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "SubCase", controller = "TLAction" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseType">@Localizer["Case Type"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseType", controller = "TLAction" })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="Client.ClientCode">@clientLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("Client.ClientCode", clientLabel, clientNameLabel, "TLAction"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="Client.ClientName">@clientNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Client.ClientName", textProperty = "ClientName", controller = "TLAction", action = "GetClientList", area = "Trademark", screen = screen })
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane" id="tlActionSearchDetailTabContent" role="tabpanel" aria-labelledby="tlActionSearchDetailTab">
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseType">@Localizer["Action Description"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Action.SearchAction", textProperty = "SearchAction", controller = "TLAction", action = "GetSearchAction", area = "Trademark", listWidth = 500, screen = screen })
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="ActionDateFrom">@Localizer["Action Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Action.ActionDateFrom"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="ActionDateTo">@Localizer["Action Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Action.ActionDateTo"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="DownloadedDateFrom">@Localizer["Downloaded Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Action.DownloadedDateFrom"))
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="DownloadedDateTo">@Localizer["Downloaded Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Action.DownloadedDateTo"))
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

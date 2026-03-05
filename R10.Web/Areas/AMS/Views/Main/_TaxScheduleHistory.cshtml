@@ -1,0 +1,36 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var isPopUp = ViewData["PopUp"] == null ? true : (bool)ViewData["PopUp"];
+    var controllerName = ViewContext.RouteData.Values["controller"].ToString();
+    var gridName = $"taxSchedHistoryGrid_{ViewData["PageId"]}";
+}
+
+    @(Html.Kendo().Grid<AMSTaxSchedHistory>().Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.CPITaxSchedule);
+                    columns.Bound(d => d.DateChanged).ClientTemplate("#= (DateChanged == null) ? '' : kendo.toString(DateChanged,'dd-MMM-yyyy hh:mm tt')#");
+                    columns.Bound(d => d.ReasonForChange).MinScreenWidth(992);
+                    columns.Bound(d => d.CreatedBy).MinScreenWidth(992);
+                })
+                .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Editable(e => e.Enabled(false))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model => { model.Id(d => d.LogID); })
+                    .Read(create => create.Action("GetTaxScheduleHistoryData", controllerName, new { id = Model }))
+                    .Sort(sort => sort.Add("DateChanged").Descending())
+                    .Events(events =>
+                    {
+                        events.Error("pageHelper.onGridError");
+                    })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid " + (isPopUp ? "k-grid-popup" : "") })
+    )

@@ -1,0 +1,34 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="col-12 col-search-term-grp-@Model">
+    <div class="form-group float-label">
+        <label>@Localizer["Search Field"]</label>
+        <div class="d-flex">
+            <div style="width:95%">
+                @await Component.InvokeAsync("ComboBox", new
+        {
+       name = $"SearchField_{Model}",
+       textProperty = "Text",
+       valueProperty = "Value",
+       controller = "PatentWatch",
+       action = "GetSearchFields",
+       defaultValue = "Title"
+   })
+            </div>
+            <i class="fal fa-times-circle pl-1 mt-3 col-search-term-grp" data-group="@Model"></i>
+        </div>
+        
+    </div>
+</div>
+<div class="col-12 col-search-term-grp-@Model">
+    <div class="form-group float-label">
+        <label>@Localizer["Value"]</label>
+        <input type="text" class="form-control form-control-sm" id="@($"SearchValue_{Model}")" name="@($"SearchValue_{Model}")"
+               data-val="true" data-val-required="@Localizer["Value is required."]" />
+
+    </div>
+    <span class="field-validation-valid" data-valmsg-for="@($"SearchValue_{Model}")" data-valmsg-replace="true"></span>
+</div>
+
+

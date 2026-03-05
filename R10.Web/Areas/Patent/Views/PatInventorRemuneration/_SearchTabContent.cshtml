@@ -1,0 +1,79 @@
+﻿@model PageViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<InventionResource> Localizer
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var ownerLabel = Localizer[settings.LabelOwner];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keyword"];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Patent);
+    var isMultipleOwners = settings.IsMultipleOwnerOn;
+    var isClientMatterOn = settings.IsClientMatterOn;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var isDMSOn = User.IsSystemEnabled(SystemType.DMS);
+    var isFamilyNumberOn = settings.IsFamilyNumberOn;
+    var sysCustomFieldSettings = (List<SysCustomFieldSetting>)ViewData["SysCustomFieldSettings"];
+
+    var isFullReadUser = (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.FullRead)).Succeeded;
+
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="inventionSearchCaseInfoTabContent" role="tabpanel" aria-labelledby="inventionSearchCaseInfoTab"
+         data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper", "Invention")">
+        <div class="form-row">
+            @if (isRespOfficeOn)
+            {
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="RespOffice">@Localizer["Responsible Office"]</label>
+                        @await Component.InvokeAsync("ComboBox", new { name = "RespOffice" })
+                    </div>
+                </div>
+            }
+                <div class="col">
+                    <div class="form-group float-label">
+                        <label for="ClientID">@clientLabel</label>
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("Client.ClientCode", clientLabel, clientNameLabel))
+                    </div>
+                </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "patInventionRemunerationPage.caseNumberSearchValueMapper" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="InvTitle">@Localizer["Title"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "InvTitle", enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "patInventionRemunerationPage.titleSearchValueMapper" })
+
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Inventors.InventorID">@Localizer["Inventor"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Inventor", action="GetInventorList", controller = "PatInventorRemuneration" })
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

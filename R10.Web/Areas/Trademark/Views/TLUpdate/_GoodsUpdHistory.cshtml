@@ -1,0 +1,118 @@
+﻿@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var userColumnHeaderTemplate = $"<span>{Localizer["Updated By"]}</span><br><span>{Localizer["Source"]}</span>";
+    var userColumnDetailTemplate = "<span>#: ChangedBy#</span><br><span>#: UpdateSource#</span>";
+
+    var undoColumnHeaderTemplate = $"<span>{Localizer["Reverted On"]}</span><br><span>{Localizer["Reverted By"]}</span>";
+    var undoColumnDetailTemplate = "<span>#=pageHelper.cpiDateFormatToDisplay(UndoDate)#</span><br><span>#: UndoBy#</span>";
+
+    var detailsLinkUrl = Url.Action("Detail", "TmkTrademark", new { id = "#: TMSTmkId#" });
+    var detailsLinkTemplate = $"<a href='{detailsLinkUrl}' target='_blank' class='details-link'>#: CaseNumber#</a>";
+
+    bool canUndo = ViewBag.CanUndo;
+}
+
+    <div class="row">
+        <div class="col-md-3">
+            <div class="form-group float-label">
+                <label>@Localizer["Show"]</label>
+                @(Html.Kendo().ComboBox()
+                  .Name("RevertType")
+                  .DataTextField("Text")
+                  .DataValueField("Value")
+                  .BindTo(new List<SelectListItem>()
+                  {
+                      new SelectListItem()
+                      {
+                          Text = Localizer["Un-Reverted"],
+                          Value = "0"
+                      },
+                      new SelectListItem()
+                      {
+                          Text = Localizer["Reverted"],
+                          Value = "1"
+                      },
+                      new SelectListItem()
+                      {
+                          Text = Localizer["All"],
+                          Value = "2"
+                      }
+                  })
+                  .Value("0")
+                  .Events(e =>
+                  {
+                      e.Change("tmkPTOUpdateMainPage.goodsUpdHistory_RevertTypeChange");
+                  })
+                  .HtmlAttributes(new { style = "width: 100%", id = "RevertType_GoodsUpdHistory" })
+                  )
+
+            </div>
+
+        </div>
+        <div class="col-md-4">
+            <div class="form-group float-label">
+                <label>@Localizer["Update Batch"]</label>
+                @await Component.InvokeAsync("ComboBox", new
+           {
+               name = "JobId",
+               textProperty = "ChangeDate",
+               valueProperty = "JobId",
+               action = "GetGoodsUpdHistoryBatches",
+               controller = "TLUpdate",
+               screen = "GoodsUpdHistory",
+               onChange = "tmkPTOUpdateMainPage.getGoodsUpdHistory_ChangeDateChange",
+               onOpen = "function() {this.dataSource.read();}", //refresh every time
+               data = $"{{tmkId: {@ViewBag.TmkId}, revertType: tmkPTOUpdateMainPage.getGoodsUpdHistory_RevertType()}}"
+           })
+            </div>
+
+        </div>
+        <div class="col-md">
+            <input type="hidden" name="PLAppId" value="@ViewBag.TLTmkId" id="goodsUpdHistory_tlTmkId" />
+            @if (canUndo)
+            {
+                <a class="nav-link page-nav d-none" id="goodsUpdHistory_undo" href="#" data-url="@Url.Action("GoodsUpdHistoryUndo", "TLUpdate")">
+                    <i class="fal fa-undo"></i>
+                    <span>@Localizer["Undo Batch"]</span>
+                </a>
+            }
+        </div>
+    </div>
+
+    <div>
+        @(Html.Kendo().Grid<TLGoodsUpdateHistory>().Name("goodsUpdHistoryGrid")
+            .Columns(columns =>
+            {
+                columns.Bound(b => b.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate);
+                columns.Bound(b => b.Country).Width(150);
+                columns.Bound(b => b.SubCase).Width(150);
+                columns.Bound(b => b.ChangeDate).Format("{0:dd-MMM-yyyy hh:mm:ss tt}");
+                columns.Bound(b => b.ChangedBy).Width(150).ClientHeaderTemplate(userColumnHeaderTemplate).ClientTemplate(userColumnDetailTemplate);
+                columns.Bound(b => b.Goods);
+                columns.Bound(b => b.UndoBy).ClientHeaderTemplate(undoColumnHeaderTemplate).ClientTemplate(undoColumnDetailTemplate);
+                columns.Command(command =>
+                {
+                    if (canUndo)
+                        command.Custom("Undo").Text(Localizer["Undo"]).Visible("tmkPTOUpdateMainPage.showUpdHistoryUndoIndiv").Click("function(e) {tmkPTOUpdateMainPage.updHistoryUndoIndiv(e,this,'Goods')}").IconClass("k-icon fal fa-undo");
+                }).Width(10);
+
+            })
+            .Pageable(pager => pager.Refresh(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .AutoBind(false)
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Read(create => create.Action("GetGoodsUpdHistoryData", "TLUpdate", new { tmkId = ViewBag.TmkId }).Data("tmkPTOUpdateMainPage.goodsUpdHistoryFilter"))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                })
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+        <script>tmkPTOUpdateMainPage.goodsUpdHistorySetBtns();</script>
+    </div>

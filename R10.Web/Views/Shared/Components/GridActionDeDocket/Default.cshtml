@@ -1,0 +1,756 @@
+﻿@model ActionGridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.ParentId;
+    var pageName = ViewBag.ActivePage;
+    var detailPagePermission = Model.ActionPagePermission == null ? (DetailPagePermission)ViewData["PagePermission"] : Model.ActionPagePermission;
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);    
+    var isParentActionDue = Model.ComputerGenerated != null;
+    var gridName = $"actionsGrid_{ViewData["PageId"]}"; //actionsGrid_patInventionDetail
+
+    var actionDueController = Model.Controller.ToLower().EndsWith("inv") ? "ActionDueInv" : "ActionDue";
+    var actionDueDateController = Model.Controller.ToLower().EndsWith("inv") ? "ActionDueDateInv" : "ActionDueDate";
+
+    var detailsUrl = Url.Action("DetailFromMain", actionDueController, new { id = "#: ActId#" });
+    var detailsLinkTemplate = isParentActionDue ? "#: ActionDue#" : $"<a href={detailsUrl} class='details-link action-link' >#: ActionDue#</a>";
+    var dateTakenEditableFunction = Model.DateTakenEditableFunction == "" ? $"{pageName}.isGridColumnEditable" : Model.DateTakenEditableFunction;
+    var instructionTemplate = @"#if (!(Instruction===null || Instruction===''))
+                              {#
+                               <span>#=Instruction#</span><br/><span class='pr-1'>#=(InstructedBy == null) ? '' : InstructedBy#</span><span>#=(InstructionDate == null) ? '' : kendo.toString(InstructionDate,'dd-MMM-yyyy')#</span>
+                              #}#";
+    var historyUrl = Url.Action("DeDocketHistory", actionDueDateController);
+
+    var toolbarTemplate = $"<nav class='nav nav-left'>";
+    toolbarTemplate += detailPagePermission.CanAddRecord ? (!isParentActionDue?$"<a class='k-button k-button-icontext grid-action details-link' href='{Url.Action("DetailLink", actionDueController, new { id = 0, parentId = id })}'><span class='k-icon fal fa-plus'></span>{Localizer["Add"]}</a>":(!(Model.ComputerGenerated ?? false)?$"<a class='k-button k-button-icontext k-grid-add grid-action' href='\\#'><span class='k-icon fal fa-plus'></span>{Localizer["Add"]}</a>":"")):"";
+    toolbarTemplate += $"<a class='k-button k-button-icontext k-grid-excel no-results-hide' href='\\#'><i class='fal fa-file-excel pr-2'></i>{Localizer["Export to Excel"]}</a>";
+    toolbarTemplate += detailPagePermission.CanEditRecord || detailPagePermission.CanEditRemarksOnly || Model.IsUserDeDocketer ? $"<a class='k-button k-button-icontext k-grid-Save d-none' href='\\#'><span class='k-icon fal fa-save'></span>{Localizer["Save"]}</a><a class='k-button k-button-icontext k-grid-Cancel d-none' href='\\#'><span class='k-icon fal fa-times'></span>{Localizer["Cancel"]}</a>":"";
+    toolbarTemplate += "</nav>";
+
+    var isDelegationOn = settings.IsDelegationOn;
+    var updateDateTakenUrl = Url.Action("UpdateDateTaken", actionDueDateController);
+    var dueDateExtensionSettingUrl = Url.Action("GetDueDateExtensionSetting", actionDueDateController);
+
+    var downloadUrl = "";
+    var downloadLink = "";
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+
+    if (isSharePointIntegrationOn)
+    {
+        downloadUrl = Url.Action("DownloadDeDocketSharePointFile", actionDueDateController, new { area = Model.Area});
+        downloadLink = $"<a href='{downloadUrl}?fileName=#=DocFile#&ddid=#=DDId#' title='{Localizer["Download?"]}' target='_blank'>#=CurrentDocFile#</a>";
+    }
+    else
+    {
+        downloadUrl = Url.Action("ViewImage", "FileViewer", new { area = "", system = Model.Area, screenCode = "act", key = id, fileType = ImageHelper.CPiSavedFileType.DeDocket });
+        downloadLink = $"<a href='{downloadUrl}&thumbnailFile=#=DocFile#' title='{Localizer["Download?"]}' target='_blank'>#=CurrentDocFile#</a>";
+    }
+
+    if (Model.IsUserDeDocketer)
+    {
+        downloadLink = $"{downloadLink}<a href='##' class='pl-3 delete-file-link' data-id='#:DeDocketId#' title='{Localizer["Delete file"].ToString()}'><i class='fal fa-times-circle'></i></a>";
+    }
+
+    var downloadTemplate = "#if(CurrentDocFile){#" + downloadLink + " #}else{##}#";
+    var uploadTemplate = "<a href='##' class='upload-link' data-id='#:DeDocketId#' data-ddid='#:DDId#' data-file='#:FileId#'><i class='fal fa-file-upload pt-2'></i></a>";
+
+    if (!Model.IsUserDeDocketer)
+    {
+        uploadTemplate = "<span></span>";
+    }
+    var deleteFileUrl = Url.Action("DeDocketFileDelete", Model.Controller, new { area = Model.Area });
+}
+
+@if (isParentActionDue)
+{
+    <script>       
+        @(gridName)_gridReadData = function() {
+            return { parentId: @id };
+        };
+        $(document).ready(function () {setupFileHandler();});
+    </script>
+}
+else
+{
+    <script>       
+        @(gridName)_gridReadData = function() {
+            return { parentId: @id, outstandingOnly: $(".grid-options #showOutstandingActionsOnly").is(':checked') };
+        };
+
+        $(document).ready(function () {
+            $(".grid-options #showOutstandingActionsOnly").change(function () {
+                var grid = $("#@(gridName)").data("kendoGrid");
+                var outstandingOnly = $(this).is(':checked');
+                @(pageName).showOutstandingActionsOnly = outstandingOnly;
+                @*ServerOperation is false. Call both page(1) and read to reset to page 1 before refreshing data.*@
+                @*page(1) will call GridRead if there is no data resulting to two GridRead calls*@
+                if (grid.dataSource.data().length > 0) 
+                    grid.dataSource.page(1);
+
+                grid.dataSource.read().then(() => {
+                    @*refresh grid filter multi checkboxes*@
+                    var ftbs = $(grid.element).find(".k-filterable");
+                    if (ftbs != null) {
+                        for (i = 0; i < ftbs.length; i++) {
+                            var fmc = $(ftbs[i]).data("kendoFilterMultiCheck");
+         
+                            if (fmc != null) {
+                                fmc._init();
+                            }
+                        }
+                    }
+                });
+            });
+            setupFileHandler();
+        })
+    </script>
+    <div class="grid-options">
+        <div class="show-outstanding-actions">
+            <label class="option-name" for="showOutstandingActionsOnly">@Localizer["Show Outstanding Actions Only"]</label>
+            <span>
+                <label class="toggle-switch">
+                    <input id="showOutstandingActionsOnly" type="checkbox" class="toggle-option">
+                    <span class="slider round"></span>
+                </label>
+            </span>
+        </div>
+    </div>
+}
+
+<script>
+    function isDeDocketGridColumnEditable(data,completedBox) {
+        var readOnly = data.ReadOnly === undefined ? false : data.ReadOnly;
+
+        $("#@gridName").closest("div").data("Indicator",data.Indicator);
+
+        let editable = !readOnly && !$("#actionDueDetail-Content").hasClass("dirty");
+        if (completedBox)
+            editable = editable && data.Instruction !== null;
+        else
+            editable = editable && data.DateTaken === null;
+
+        return editable;
+    }
+
+    function getCurrentDueDateIndicator() {
+            return $("#@gridName").closest("div").data("Indicator");
+    }
+
+    function deDocketGridDataBound(e, isDeDocketer) {
+        var dateTakenIndex = e.sender.wrapper.find(".k-grid-header [data-field=" + "DateTaken" + "]").index();
+        var instrxIndex = e.sender.wrapper.find(".k-grid-header [data-field=" + "Instruction" + "]").index();
+        var remarksIndex = e.sender.wrapper.find(".k-grid-header [data-field=" + "DeDocketRemarks" + "]").index();
+        var completedIndex = e.sender.wrapper.find(".k-grid-header [data-field=" + "InstructionCompleted" + "]").index();
+        
+        var dataItems = e.sender.dataSource.view();
+        for (var j = 0; j < dataItems.length; j++) {
+            var taken = dataItems[j].get("DateTaken");
+            var indicator = dataItems[j].get("Indicator");
+
+            var row = e.sender.tbody.find("[data-uid='" + dataItems[j].uid + "']");
+            var dateTakenCell = row.children().eq(dateTakenIndex);
+            var instrxCell = row.children().eq(instrxIndex);
+            var remarksCell = row.children().eq(remarksIndex);
+
+            if (indicator.toLowerCase() === "ren/due") 
+                dateTakenCell.removeClass("editable-cell");
+
+            if (taken || !isDeDocketer) {
+                instrxCell.removeClass("editable-cell");
+                remarksCell.removeClass("editable-cell");
+            }
+
+            var completedCell = row.children().eq(completedIndex);
+            if (taken || isDeDocketer) {
+                completedCell.removeClass("editable-cell");
+            }
+
+            var delegateCell = row.children("td.gridcell-delegate");
+            if (delegateCell && dataItems[j].DateTaken) {
+                delegateCell.remove();
+            }
+
+            row.addClass(`${IndicatorToClassName(indicator)}`);
+
+            if (dataItems[j].IsRMSInstructable)
+                row.find(".show-renewal-docs").show();
+            else
+                row.find(".show-renewal-docs").hide();
+
+            if (dataItems[j].DateTaken || (dataItems[j].ComputerGenerated && dataItems[j].Indicator !='Reminder'))
+                row.find(".k-grid-ExtendDueDate").hide();
+            else
+                row.find(".k-grid-ExtendDueDate").show();
+
+            if (dataItems[j].HasDeDocketInstruction)
+                row.find(".k-grid-History").find("span").addClass("text-danger");
+        }
+
+        var currentGrid;
+        if ($("#@gridName").length > 0) currentGrid = $("#@gridName");
+        else if (e.sender.wrapper.length > 0) currentGrid = e.sender.wrapper;
+
+        document.querySelectorAll('.action-calendar').forEach(element => {            
+            if (currentGrid) {
+                var currentDataItem;
+                try{
+                    currentDataItem = currentGrid.data("kendoGrid").dataItem($(element).closest("tr"));
+                }catch{
+
+                }
+                if (currentDataItem && currentDataItem.DueDate != null) {
+                    const config = {
+                        name: currentDataItem.ActionDue + " " + currentDataItem.CaseInfo,
+                        description: currentDataItem.Title,
+                        startDate: pageHelper.cpiDateFormatToSave(currentDataItem.DueDate),
+                        endDate: pageHelper.cpiDateFormatToSave(new Date(currentDataItem.DueDate.getTime() + (3600 * 1000 * 24))),
+                        options: ["Google", "Outlook.com", "iCal"],
+                        trigger: "click",
+                        "timeZone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        iCalFileName: currentDataItem.ActionDue,
+                    };
+                    element.addEventListener('click', () => atcb_action(config, element));
+                 }
+            }
+        });
+
+        document.querySelectorAll('.k-grid-Delegate').forEach(element => {
+            if (currentGrid) {
+                var currentDataItem;
+                try{
+                    currentDataItem = currentGrid.data("kendoGrid").dataItem($(element).closest("tr"));
+                }catch{
+
+                }
+                if (currentDataItem && currentDataItem.DateTaken != null) {
+                    element.classList.add("d-none");
+                }
+            }
+        });
+
+        document.querySelectorAll('.delegate-icon').forEach(element => {
+            if (currentGrid) {
+                var currentDataItem;
+                try{
+                    currentDataItem = currentGrid.data("kendoGrid").dataItem($(element).closest("tr"));
+                }catch{
+
+                }
+                if (currentDataItem && currentDataItem.HasDelegations) {
+                    element.classList.remove("fa-user");
+                    element.classList.add("fa-users");
+                }
+            }
+        });   
+        
+        //for viewing in action due screen
+        const grid = e.sender;
+        const dataSource = grid.dataSource;
+        const data = dataSource.data();
+        const sort = dataSource.sort();
+        const query = new kendo.data.Query(data);
+        const sortedData = query.sort(sort).data;
+        @(pageName).actionActIds = [...new Set(sortedData.map(e => e.ActId))];
+    }
+
+    function deDocketHistoryOpen(baseUrl,e,grid) {
+        const dataItem = grid.dataItem($(e.currentTarget).closest("tr"));
+        const url = `${baseUrl}?ddId=${dataItem.DDId}`;
+
+        $.get(url).done(function (result) {
+            const popupContainer = $(".cpiContainerPopup").last();
+            popupContainer.html(result);
+            const dialogContainer = popupContainer.find("#deDocketHistoryDialog");
+            dialogContainer.modal("show");
+        });
+    }
+
+    function girdDelegationIconCheck(DDId, hasDelegations) {
+        document.querySelectorAll('.delegate-icon').forEach(element => {
+            var currentDataItem = $("#@gridName").data("kendoGrid").dataItem($(element).closest("tr"));
+            if (currentDataItem.DDId == DDId) {
+                if (hasDelegations) {
+                    if (element.classList.contains("fa-user")) {
+                        element.classList.remove("fa-user");
+                        element.classList.add("fa-users");
+                    }
+                } else {
+                    if (element.classList.contains("fa-users")) {
+                        element.classList.remove("fa-users");
+                        element.classList.add("fa-user");
+                    }
+                }
+            }
+        });
+    }
+
+    function DueDateGridRead() {
+        var grid = $("#@(gridName)").data("kendoGrid");
+                var outstandingOnly = $(this).is(':checked');
+                @(pageName).showOutstandingActionsOnly = outstandingOnly;
+                @*ServerOperation is false. Call both page(1) and read to reset to page 1 before refreshing data.*@
+                grid.dataSource.page(1);
+                grid.dataSource.read();
+    }
+
+    function dueDateGridSetDateTaken(e,grid) {
+        const row = $(e.currentTarget).closest("tr");
+        const dataItem = grid.dataItem(row);
+        const currentDate = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+        
+        const url = "@(updateDateTakenUrl)";
+        $.post(url, {ddId: dataItem.DDId, dateTaken: pageHelper.cpiDateFormatToSave(currentDate)})
+              .done((result) => {
+                   dataItem.DateTaken = currentDate;
+                   $(row).find(".data-taken-field").html(kendo.toString(currentDate,'dd-MMM-yyyy'));
+              })
+              .fail(function (error) {
+            pageHelper.showErrors(error.responseText);
+        });
+    }
+
+    function dueDateGridExtendDueDate(e,grid) {
+        const row = $(e.currentTarget).closest("tr");
+        const dataItem = grid.dataItem(row);
+
+        const getSettingUrl = '@(dueDateExtensionSettingUrl)';
+        $.get(getSettingUrl, {ddId: dataItem.DDId, parentId: dataItem.ParentId})
+            .done((setting) => {
+                const baseUrl = $("body").data("base-url");
+                const url = `${baseUrl}/Shared/ExtendDueDate/ExtendDueDateEntry`;
+                
+                if (!setting) {
+                    setting = {};
+                    setting.DDId=dataItem.DDId;
+                }
+                setting.Area = '@(Model.Area)';
+                setting.Controller = '@actionDueDateController';
+                
+                setting.CurrentDueDate = pageHelper.cpiDateFormatToSave(dataItem.DueDate);
+                $.post(url, {setting:setting}).done((result) => {
+                    if (result) {
+                        $(".cpiContainerPopup").empty();
+                        const popupContainer = $(".cpiContainerPopup").last();
+                        popupContainer.html(result);
+                        const dialog = $("#patExtendDueDateDialog");
+                        dialog.modal("show");
+
+                        let entryForm = dialog.find("form")[0];
+                        entryForm = $(entryForm);
+                        entryForm.cpiPopupEntryForm(
+                            {
+                                dialogContainer: dialog,
+                                afterSubmit: (result) => {
+                                    if (result.dueDate) {
+                                        //let newDueDate = dialog.find("#NewDueDateJs").val();
+                                        let newDueDate = dialog.find("#NewDueDate").val();
+                                        newDueDate = new Date(newDueDate);
+                                        const newDueDateFormatted = dialog.find("#NewDueDateFormatted").val();
+                                        dataItem.DueDate = newDueDate;
+                                        $(row).find(".data-dd-field").html(newDueDateFormatted);                
+                                    }
+                                    if (result.nextRunDate) {
+                                       pageHelper.showSuccess(result.message);
+                                    }
+                                    dialog.modal("hide");
+                                }
+                            }
+                        );
+                    }
+                }).fail(function (error) {
+                    pageHelper.showErrors(error.responseText);
+                });    
+
+            
+            })
+            .fail(function (error) {
+            pageHelper.showErrors(error.responseText);
+            });
+        
+    }
+
+    function setupFileHandler() {
+          const uploadForm = $("#deDocketFileUpload");
+          const el = $("#@(gridName)");
+          let selectedRow = null;
+          
+          el.on("click", ".delete-file-link", function (e) {
+                e.preventDefault();
+
+                const uploadLink = $(e.currentTarget);
+                const deDocketId = uploadLink.data("id");
+
+                selectedRow = $(e.target).closest("tr");
+                const grid = el.data("kendoGrid");
+                const dataItem = grid.dataItem(selectedRow);
+                
+                const title = el.parent().data("upload-title");
+                const msg = el.parent().data("delete-file-msg");
+                cpiConfirm.confirm(title, msg, function () {
+                    const url = '@deleteFileUrl';
+                    $.post(url, {ddId: dataItem.DDId, deDocketId: dataItem.DeDocketId,actId: dataItem.ActId,fileName: dataItem.DocFile})
+                        .done(function () {
+                            grid.dataSource.read();
+                        })
+                        .fail(function (e) {
+                            pageHelper.showErrors(e.responseText);
+                        });
+                });
+          });
+
+          el.on("click", ".upload-link", function (e) {
+                e.preventDefault();
+
+                selectedRow = $(e.target).closest("tr");
+                const uploadLink = $(e.currentTarget);
+                uploadForm.find("#DeDocketId").val(uploadLink.data("id"));
+                uploadForm.find("#DDId").val(uploadLink.data("ddid"));
+              
+                if ($.isNumeric(uploadLink.data("file"))) {
+
+                    const title = el.parent().data("upload-title");
+                    const msg = el.parent().data("upload-msg");
+                    cpiConfirm.confirm(title, msg, function () { uploadForm.find("input").trigger("click"); });
+                }
+                else {
+
+                    uploadForm.find("input").trigger("click");
+                }
+          });
+
+          uploadForm.find("input").on("change", (e) => {
+               uploadForm.submit();
+          });
+
+          uploadForm.on("submit", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const formData = new FormData(e.target);
+
+                $.ajax({
+                    type: "POST",
+                    url: $(e.target).attr("action"),
+                    data: formData,
+                    contentType: false, // needed for file upload
+                    processData: false, // needed for file upload
+                    success: (result) => {
+                        const msg = el.parent().data("upload-success");
+                        pageHelper.showSuccess(msg);
+
+                        const grid = el.data("kendoGrid");
+                        const dataItem = grid.dataItem(selectedRow);
+
+                        dataItem.FileId = result.fileId;
+                        dataItem.CurrentDocFile = result.origFileName;
+                        dataItem.DocFile = result.fileName;
+                        dataItem.DeDocketId = result.DeDocketId;
+
+                        const rowHtml = grid.rowTemplate(dataItem);
+                        selectedRow.replaceWith(rowHtml);
+                        uploadForm.find("input[Name='DocFile']").val(null);
+                    },
+                    error: function (e) {
+                        pageHelper.showErrors(e);
+                    }
+                });
+          });
+
+    }
+</script>
+
+<div data-upload-msg="@Localizer["Uploading a new file will overwrite the previous one. \n Do you want to continue?"]"
+     data-upload-title="@Localizer["Please Confirm"]"
+     data-delete-file-msg="@Localizer["Are you sure you want to delete this uploaded file?"]"
+     data-upload-success="@Localizer["File uploaded successfully."]"
+     data-is-sharepoint-on="@(isSharePointIntegrationOn ? "1" : "0")">
+
+    @(
+        Html.Kendo().Grid<ActionDueViewModel>().Name(gridName)
+                           .Columns(columns =>
+                           {
+                               if (!isParentActionDue)
+                                   columns.Bound(a => a.ActionType).Filterable(ftb => ftb.Multi(true).Search(true));
+
+                               columns.Bound(a => a.ActionDue)
+                                       .ClientTemplate(detailsLinkTemplate)
+                                       .Editable($"{pageName}.isGridColumnEditable")
+                                       .Filterable(ftb => ftb.Multi(true).Search(true))
+                                       .HtmlAttributes(!(Model.ComputerGenerated ?? true) && fullModify ? new { @class = "editable-cell indicator-cell" } : new { @class = "indicator-cell" });
+                               columns.Bound(a => a.DueDate)
+                                       .ClientTemplate("#= (DueDate == null) ? '' : kendo.toString(DueDate,'dd-MMM-yyyy')#")
+                                       .EditorTemplateName("Date")
+                                       .Editable($"{pageName}.isGridColumnEditable")
+                                       .HtmlAttributes(!(Model.ComputerGenerated ?? true) && fullModify ? new { @class = "editable-cell data-dd-field" } : new { @class = "data-dd-field" });
+                               columns.Command(command =>
+                               {
+                                   if (detailPagePermission.CanEditRecord)
+                                       command.Custom("ExtendDueDate")
+                                               .Click("function(e) {dueDateGridExtendDueDate(e,this);}")
+                                               .IconClass("k-icon fal fa-calendar-plus")
+                                               .Text(" ")
+                                               .HtmlAttributes(new { @class = "grid-action", title = Localizer["Extend Due Date"] });
+                               });
+                               //columns.Bound(a => a.ComputerGenerated)
+                               //        .ClientTemplate("#=ComputerGenerated ? '' : ' '#")
+                               //        .ClientHeaderTemplate(" ")
+                               //        .HtmlAttributes(new { @class = "computer-generated" })
+                               //        .Sortable(false)
+                               //        .Width(1);
+                               columns.Bound(a => a.Indicator)
+                                       .EditorTemplateName("ComboBox")
+                                       .EditorViewData(new { action = "GetPicklistData", controller = "Indicator", dataValueField = "Indicator" })
+                                       .Editable($"{pageName}.isGridColumnEditable")
+                                       .Filterable(ftb => ftb.Multi(true).Search(true))
+                                       .HtmlAttributes(!(Model.ComputerGenerated ?? true) && fullModify ? new { @class = "editable-cell indicator" } : new { @class = "indicator" });
+                               columns.Bound(a => a.ResponsibleName).Visible(!isParentActionDue).Filterable(ftb => ftb.Multi(true).Search(true));
+                               if(!Model.IsIDSAction){
+                                   columns.Bound(a => a.DueDateAttorneyName)
+                                .EditorTemplateName("ComboBox")
+                                .EditorViewData(new
+                                {
+                                    area = "Shared",
+                                    action = "GetAllActiveAttorneyList",
+                                    controller = "Attorney",
+                                    dataValueField = "DueDateAttorneyName",
+                                    dataTextField = "DueDateAttorneyName",
+                                    listWidth=400,
+                                    columns = new List<ComboBoxColumn> {
+                                new ComboBoxColumn{Name="DueDateAttorneyCode",Header=Localizer["Attorney"]},
+                                new ComboBoxColumn{Name="DueDateAttorneyName",Header=Localizer["Attorney Name"]}
+                                },
+                                   serverFiltering=false,
+                                    onSelect = $"{pageName}.onDueDateAttorneyChange",
+                                    onChange = $"{pageName}.clearDueDateAttorney",
+                                    valuePrimitive = true
+                                })
+                                .Editable($"{pageName}.isGridColumnEditable")
+                                .Filterable(ftb => ftb.Multi(true).Search(true))
+                                .HtmlAttributes(fullModify ? new { @class = "editable-cell attorneyID" } : new { @class = "attorneyID" });
+                               }
+                               columns.Bound(a => a.DateTaken)
+                                       .EditorTemplateName("Date")
+                                       .ClientTemplate("#= (DateTaken == null) ? '' : kendo.toString(DateTaken,'dd-MMM-yyyy')#")
+                                       .Editable(dateTakenEditableFunction)
+                                       .Width(150)
+                                       .HtmlAttributes(fullModify ? new { @class = "editable-cell data-taken-field" } : null);
+                               columns.Command(command =>
+                               {
+                                   if (detailPagePermission.CanEditRecord)
+                                       command.Custom("CurrentDate")
+                                               .Click("function(e) {dueDateGridSetDateTaken(e,this);}")
+                                               .IconClass("k-icon fal fa-calendar-check")
+                                               .Text(" ")
+                                               .HtmlAttributes(new { @class = "grid-action", title = Localizer["Set to current date"] });
+                               });
+
+                               columns.Bound(a => a.Remarks)
+                                       .Visible(!detailPagePermission.HasLimitedRead)
+                                       .EditorTemplateName("TextArea")
+                                       .Editable($"{pageName}.isGridColumnEditable")
+                                       .ClientTemplate("<span>#= Remarks == null ? '' : kendo.htmlEncode(Remarks)#</span>")
+                                       .HtmlAttributes(fullModify || detailPagePermission.CanEditRemarksOnly ? new { @class = "editable-cell hide-overflow" } : new { @class = "hide-overflow" });
+
+                               if (!Model.ShowDeDocketRemarksOnly)
+                               {
+                                   columns.Bound(a => a.Instruction).ClientHeaderTemplate(Localizer["Instruction<br>By/On"])
+                                      .ClientTemplate(instructionTemplate)
+                                      .EditorTemplateName("ComboBox")
+                                      .EditorViewData(new { action = "GetDeDocketInstructionList", controller = "DeDocketInstruction", property = "Instruction", area = "Shared",readData=$"{{systemType: '{Model.Area}',indicator: getCurrentDueDateIndicator()}}" })
+                                      .Editable($"function(data) {{return {Model.IsUserDeDocketer.ToString().ToLower()} && isDeDocketGridColumnEditable(data);}}")
+                                      .HtmlAttributes(fullModify || Model.IsUserDeDocketer ? new { @class = "editable-cell" } : null);
+                               }
+
+                               columns.Bound(a => a.DeDocketRemarks)
+                                      .Visible(!detailPagePermission.HasLimitedRead)
+                                      .EditorTemplateName("TextArea")
+                                      .Editable($"function(data) {{return {Model.IsUserDeDocketer.ToString().ToLower()} && isDeDocketGridColumnEditable(data);}}")
+                                      .ClientTemplate("<span>#= DeDocketRemarks == null ? '' : kendo.htmlEncode(DeDocketRemarks)#</span>")
+                                      .HtmlAttributes(fullModify || Model.IsUserDeDocketer ? new { @class = "editable-cell hide-overflow" } : new { @class = "hide-overflow" });
+
+                               if (!Model.ShowDeDocketRemarksOnly) {
+                                   columns.Bound(a => a.InstructionCompleted).ClientTemplate("<i class='fa fal #: InstructionCompleted ? 'fa-check' : ''#'></i>")
+                                      .EditorTemplateName("CheckBox")
+                                      .HtmlAttributes(new { align = "center" })
+                                      .Editable($"function(data) {{return !{Model.IsUserDeDocketer.ToString().ToLower()} && isDeDocketGridColumnEditable(data,true);}}")
+                                      .HtmlAttributes(fullModify || Model.IsUserDeDocketer ? new { @class = "editable-cell", align = "center", style = "vertical-align:top; padding-top:0px !important" } : null);
+                               }
+
+                               columns.Bound(r => r.CurrentDocFile).ClientTemplate(downloadTemplate).Visible(Model.CanDownloadDueDateDocument);
+                               if (Model.CanUploadDueDateDocument)
+                               {
+                                    columns.Bound(r => r.DocFile).Title(Localizer["Upload Doc"]).ClientTemplate(uploadTemplate);                               
+                               }
+
+                        columns.Command(command =>
+                        {
+                            if (detailPagePermission.CanDeleteRecord)
+                                command.Custom("Delete")
+                                        .Click("function(e) {" + pageName + ".deleteDueDate(e, this, '" + HtmlEncoder.Encode(Localizer["Action Due record will also be deleted."]) + "<br>" + HtmlEncoder.Encode(Localizer["Are you sure you want to delete this record?"]) + "')}")
+                                        .IconClass("k-icon fal fa-trash-alt")
+                                        .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                        .Text(" ")
+                                        .HtmlAttributes(new { @class = "grid-action", title = Localizer["Delete"] });
+
+                            if (isDelegationOn && !Model.IsIDSAction && ((detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly) || User.GetUserType() == CPiUserType.Attorney || Model.IsUserDeDocketer))
+                            {
+                                command.Custom("Delegate")
+                                            .Click("function(e) {" + pageName + ".showDueDateDelegateScreen(e, this)}")
+                                            .IconClass("delegate-icon k-icon fal fa-user")
+                                            .Text($"<span class='grid-action-label'>{Localizer["Delegate"]}</span>")
+                                            .HtmlAttributes(new { @class = "grid-action gridcell-delegate", title = Localizer["Delegate"] });
+                            }
+                        
+                            command.Custom("Calendar")
+                                    .IconClass("k-icon fal fa-calendar-alt")
+                                    .Text($"<span class='grid-action-label'>{Localizer["Calendar"]}</span>")
+                                    .HtmlAttributes(new { @class = "grid-action action-calendar", title = Localizer["Calendar"] });
+
+                            if (!Model.ShowDeDocketRemarksOnly)
+                                command.Custom("History")
+                                        .Click($"function(e) {{ deDocketHistoryOpen('{historyUrl}', e, this);}}")
+                                        .IconClass("k-icon fal fa-list-alt")
+                                        .Text($"<span class='grid-action-label'>{Localizer["History"]}</span>")
+                                        .HtmlAttributes(new { @class = "grid-action", title = Localizer["History"] });
+
+                            if (detailPagePermission.CanEmail)
+                                command.Custom("Email")
+                                        .Click("function(e) {" + pageName + ".showDueDateEmailScreen(e, this)}")
+                                        .IconClass("k-icon fal fa-envelope")
+                                        .Text($"<span class='grid-action-label'>{Localizer["Email"]}</span>")
+                                        .HtmlAttributes(new { @class = "grid-action", title = Localizer["Email"] });
+
+                            if (detailPagePermission.CanGenerateLetter)
+                                command.Custom("Letter")
+                                        .Click("function(e) {" + pageName + ".showLetterScreen(e, this)}")
+                                        .IconClass("k-icon fal fa-file-word")
+                                        .Text($"<span class='grid-action-label'>{Localizer["Letter"]}</span>")
+                                        .HtmlAttributes(new { @class = "grid-action", title = Localizer["Letter"] });
+                                        
+                            command.Custom("RenewalDocs")
+                                        .Click("function(e) { rmsPortfolioReviewPage.showActionDueDocsManagement(e, '" + gridName + "') }")
+                                        .IconClass("k-icon fal fa-file-exclamation")
+                                        .Text($"<span class='grid-action-label'>{Localizer["Renewal"]}</span>")
+                                        .HtmlAttributes(new { @class = "grid-action show-renewal-docs", title = Localizer["Renewal"], style = "display: none;" });
+
+                        });
+                    })
+                    .Filterable()
+                    .Pageable(page => page.Responsive(false).PageSizes(settings.SubFormPageSizeOptions).Refresh(true))
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .ToolBar(toolbar =>
+                    {
+    @*if (detailPagePermission.CanAddRecord)
+                        {
+                            if (!isParentActionDue)
+                            {
+                                toolbar.Custom().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action details-link", href = Url.Action("DetailLink", "ActionDue", new { id = 0, parentId = id }) });
+                            }
+                            else if (!(Model.ComputerGenerated ?? false)) {
+                                toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                            }
+                        }
+
+                        if (detailPagePermission.CanEditRecord || detailPagePermission.CanEditRemarksOnly || Model.IsUserDeDocketer)
+                        {
+                            toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                            toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                        }*@
+                        toolbar.ClientTemplate(toolbarTemplate);
+                    })
+                    .Excel(excel => excel.FileName($"ExportList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", Model.Controller)))
+                    .Editable(editable => editable.Enabled(detailPagePermission.CanEditRecord || detailPagePermission.CanEditRemarksOnly || Model.IsUserDeDocketer)
+                                .Mode(GridEditMode.InCell).
+                                ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+                    .Sortable(sort => sort.AllowUnsort(false))
+                    //.Scrollable()
+                    .AutoBind(false)
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Batch(true)
+                        .PageSize(settings.SubFormPageSize)
+                        .ServerOperation(false) //allow pending changes to persist when paging or sorting
+                        .Model(model =>
+                        {
+                            model.Id(a => a.DDId);
+                            model.Field(a => a.ActionType).Editable(false);
+                            model.Field(a => a.ActionDue).Editable(!(Model.ComputerGenerated ?? true) && fullModify);
+                            model.Field(a => a.DueDate).Editable(!(Model.ComputerGenerated ?? true) && fullModify);
+                            model.Field(a => a.Indicator).Editable(!(Model.ComputerGenerated ?? true) && fullModify);
+                            model.Field(a => a.DateTaken).Editable(fullModify);
+                            model.Field(a => a.Remarks).Editable(detailPagePermission.CanEditRecord || detailPagePermission.CanEditRemarksOnly);
+                            model.Field(a => a.ResponsibleName).Editable(false);
+                            model.Field(a => a.ComputerGenerated);
+                            model.Field(a => a.DeDocketId).Editable(false);
+                            model.Field(a => a.Instruction).Editable(fullModify || Model.IsUserDeDocketer);
+                            model.Field(a => a.DeDocketRemarks).Editable(fullModify || Model.IsUserDeDocketer);
+                            model.Field(a => a.InstructionCompleted).Editable(fullModify);
+                            model.Field(a => a.CurrentDocFile).Editable(false);
+                            model.Field(a => a.DocFile).Editable(false);
+
+                        })
+                        .Read(create => create.Action("GridRead", Model.Controller).Data($"{gridName}_gridReadData"))
+                        .Sort(sort => sort.Add("DueDate").Ascending())
+                        .Update(create => create.Action(detailPagePermission.CanEditRemarksOnly ? "GridUpdateRemarksOnly" : Model.IsUserDeDocketer ? "GridUpdateDeDocketOnly" : "GridUpdate", Model.Controller))
+                        .Destroy(create => create.Action("GridDelete", Model.Controller))
+                        .Events(events =>
+                        {
+                            events.Error("pageHelper.onGridError");
+                        })
+                    )
+                    .Events(events=> events.DataBound($"function(e) {{deDocketGridDataBound(e,{Model.IsUserDeDocketer.ToString().ToLower()});}}"))
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+</div>
+
+<div class="due-tooltip-container">
+@(
+Html.Kendo().Tooltip()
+    .Name($"{gridName}-DueTooltip")
+    .For($"#{@gridName} table")
+    .Filter("td.hide-overflow span")
+    .Position(TooltipPosition.Top)
+    .ContentTemplateId("popUpDueTooltip")
+)
+</div>
+
+<script id="popUpDueTooltip" type="text/x-kendo-template">
+    #var el = $(target);#
+    #var data = el.text();#
+    #if(data) {#
+    <div class="due-tooltip">#:data#</div>
+    #}#
+</script>
+
+<style>
+    #@gridName .k-command-cell {
+        text-align: right;
+        padding:0px;
+    }
+        #@gridName .k-command-cell button {
+            margin: 3px 3px 0px 0px!important;
+            padding: 5px !important;
+        }
+            #@gridName .k-command-cell button .k-icon {
+                overflow: unset;
+            }
+    #@gridName table td {
+        white-space: nowrap;
+    }
+    #@gridName table td.hide-overflow {
+        max-width: 200px;
+        overflow: hidden;
+    }
+    #@gridName table td.hide-overflow span {
+        cursor: pointer;
+    }
+    #@gridName table td .grid-action-label {
+        display: none;
+    }
+    .due-tooltip {
+        max-width: 300px;
+    }
+</style>
+
+ @await Html.PartialAsync("_IndicatorStyle")

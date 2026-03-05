@@ -1,0 +1,57 @@
+﻿@model int
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    int id = Model;
+    bool addMode = id == 0;
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);   
+    
+    var currencyFormat = settings.WidgetCurrencyFormat.Split("|")[0];
+    var currencyString = settings.WidgetCurrencyFormat.Split("|")[1];
+}
+
+@(Html.Kendo().Grid<CountryEstimatedCostViewModel>()
+    .Name("tmkEstimatedCostsGrid")
+    .Columns(columns =>
+    {                
+        columns.Bound(c => c.Country)       
+            .Title(Localizer["Country"]);
+        columns.Bound(c => c.CountryName)       
+            .Title(Localizer["Country Name"]);
+        columns.Bound(c => c.EstimatedCost)
+                .Title(Localizer["Estimated Cost"])
+                .Format("{0:n0}")
+                //.ClientTemplate($"{currencyFormat}#=kendo.toString(EstimatedCost,'n0')#")
+                .Width(250)
+                .HeaderHtmlAttributes(new { style = "text-align:right;" })
+                .HtmlAttributes(new { style = "text-align:right;" })
+                .ClientFooterTemplate($"{Localizer["Total Estimated Cost"].ToString()}: {currencyFormat}#=kendo.format('{{0:n0}}', sum)#")
+                .FooterHtmlAttributes(new { style = "text-align:right;" });
+    })
+    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+    .Pageable(p => p.Refresh(true))   
+    .DataSource(dataSource => dataSource
+        .Ajax()       
+        .ServerOperation(false)
+        .PageSize(settings.SubFormPageSize)            
+        .Aggregates( ag =>
+            {
+            ag.Add(c => c.EstimatedCost).Sum();
+        })
+        .Read(read => read.Action("EstimatedCostsGridRead", "CostEstimator", new { id = id }))
+    )    
+    .HtmlAttributes(new { @class = "k-grid-border" })
+)
+<script>
+    $(document).ready(function () {
+        $('#tmkEstimatedCostsGrid .k-pager-refresh').click(function () {
+            const stackedChart = $("#countryCostStackedChart").data("kendoChart");
+            if (stackedChart) {
+                stackedChart.dataSource.read();
+            }
+        });
+    });
+</script>

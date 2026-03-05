@@ -1,0 +1,177 @@
+﻿@model ChildViewModel
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var awardTypeIdParam = $"{{awardTypeId: {Model.Id}}}";
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var detailPagePermission = Model.Permission ?? (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var isReadOnly = !detailPagePermission.CanEditRecord;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    Model.Permission.CanAddRecord = true;
+
+}
+
+<div class="row">
+    <div class="col-md-12" id="inventorAwardCriteriasContainer" 
+    data-url-generate="@Url.Action("GenerateForExistingRecords","InventorAwardCriteriaDetail")" 
+    data-url-edit="@Url.Action("CriteriaEdit","InventorAwardCriteriaDetail")"
+         data-url-add="@Url.Action("CriteriaAdd","InventorAwardCriteriaDetail")"
+         data-parentid="@Model.Id">
+        @(Html.Kendo().Grid<PatInventorAwardCriteriaViewModel>()
+                      .Name("inventorAwardCriteriasGrid")
+                      .Columns(columns =>
+                      {
+                          columns.Bound(r => r.AwardCriteriaId).Width(40);
+                          if (ViewBag.CriteriaFor.Equals("APP"))
+                          {
+                    columns.Bound(r => r.Country).ClientTemplate("#=Country? kendo.htmlEncode(Country) : ''#").Width(50);
+
+                    columns.Bound(r => r.CaseType).ClientTemplate("#=CaseType? kendo.htmlEncode(CaseType) : ''#").Width(50);
+                          }
+                          if (ViewBag.CriteriaFor.Equals("REC"))
+                          {
+                    columns.Bound(r => r.Recommendation).ClientTemplate("#=Recommendation? kendo.htmlEncode(Recommendation) : ''#").Width(50);
+                          }
+
+                          columns.Bound(r => r.EffStartDate).Format("{0:dd-MMM-yyyy}").EditorTemplateName("Date").Width(130);
+                          columns.Bound(r => r.EffEndDate).Format("{0:dd-MMM-yyyy}").EditorTemplateName("Date").Width(130);
+                          columns.Bound(r => r.IndividualAmount).EditorTemplateName("TextBox").Width(50);
+                              columns.Bound(r => r.IndividualMaxAmount).EditorTemplateName("TextBox").Width(50);
+                              columns.Bound(r => r.LeadAmount).EditorTemplateName("TextBox").Width(50);
+                          columns.Bound(r => r.MaxAmount).EditorTemplateName("TextBox").Width(50);
+                          columns.Bound(r => r.NoOfInventors).EditorTemplateName("TextBox").Width(100);
+                              columns.Bound(a => a.DivideMaxAmount).ClientTemplate("<i class='fa fal #: DivideMaxAmount ? 'fa-check' : ''#'></i>").ClientHeaderTemplate(@Localizer["Divide Max Amount"]).Width(100);
+                              if (ViewBag.BasedOn.Equals("Filing"))
+                              {
+                                  columns.Bound(a => a.FirstFiled).ClientTemplate("<i class='fa fal #: FirstFiled ? 'fa-check' : ''#'></i>").Width(100);
+                              }
+                              if (ViewBag.BasedOn.Equals("Issue"))
+                              {
+                                  columns.Bound(a => a.FirstGranted).ClientTemplate("<i class='fa fal #: FirstGranted ? 'fa-check' : ''#'></i>").Width(100);
+                              }
+                              
+                              columns.Bound(r => r.Remarks);
+                          columns.Command(command =>
+                          {
+                    command.Custom("Edit")
+            .Click("function(e) {EditCriteriaRecord(e,this)}")
+                .IconClass("k-icon fal fa-edit")
+                .Text($"<span class='grid-action-label'>{Localizer["Edit"]}</span>")
+                .HtmlAttributes(new { @class = "grid-action" });
+                              command.Custom("Generate")
+                            .Click("function(e) {GenerateForExistingRecords(e,this)}")
+                            .IconClass("k-icon fal fa-plus")
+                            .Text($"<span class='grid-action-label'>{Localizer["Generate"]}</span>")
+                            .HtmlAttributes(new { @class = "grid-action" });
+                              command.Custom("Delete")
+                            .Click("function(e) {patInventorAwardCriteriaPage.deleteGridRow(e,this)}")
+                            .IconClass("k-icon fal fa-trash-alt")
+                            .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                            .HtmlAttributes(new { @class = "grid-action" });
+                          }).Width(300);
+                      })
+                                            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                                            .ToolBar(toolbar =>
+                                            {
+                                                if (!isReadOnly)
+                                                    toolbar.Custom().Name("AddNewCriteria").IconClass("k-icon fal fa-plus").Text(Localizer["Add"]);
+
+                                            })
+                                            .Editable(editable => editable.Enabled(true)
+                                                        .Mode(GridEditMode.InCell).
+                                                        ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+                                            .Sortable(sort => sort.AllowUnsort(false))
+                                            .Pageable()
+                                            .AutoBind(true)
+                                            .DataSource(dataSource => dataSource
+                                                  .Ajax()
+                                                  .Batch(true)
+                                                  .PageSize(settings.SubFormPageSize)
+                                                  .ServerOperation(false)
+                                                  .Model(model =>
+                                                  {
+                                                      model.Id(r => r.AwardCriteriaId);
+                                                      model.Field(r => r.AwardCriteriaId).Editable(false);
+                                                      model.Field(r => r.Country).Editable(false);
+                                                      model.Field(r => r.CaseType).Editable(false);
+                                                      model.Field(r => r.Recommendation).Editable(false);
+                                                      model.Field(r => r.EffStartDate).Editable(false);
+                                                      model.Field(r => r.EffEndDate).Editable(false);
+                                                      model.Field(r => r.IndividualAmount).Editable(false);
+                                                      model.Field(r => r.IndividualMaxAmount).Editable(false);
+                                                      model.Field(r => r.LeadAmount).Editable(false);
+                                                      model.Field(r => r.MaxAmount).Editable(false);
+                                                      model.Field(r => r.NoOfInventors).Editable(false);
+                                                      model.Field(r => r.DivideMaxAmount).Editable(false);
+                                                      model.Field(r => r.FirstFiled).Editable(false);
+                                                      model.Field(r => r.FirstGranted).Editable(false);
+                                                      model.Field(r => r.Remarks).Editable(false);
+                                                  })
+                                                  .Read(create => create.Action("InventorAwardCriteriasRead", "InventorAwardCriteriaDetail").Data(@awardTypeIdParam))
+                                                  .Update(create => create.Action("InventorAwardCriteriasUpdate", "InventorAwardCriteriaDetail").Data(@awardTypeIdParam))
+                                                  .Destroy(create => create.Action("InventorAwardCriteriasDelete", "InventorAwardCriteriaDetail"))
+                                                  .Events(events =>
+                                                  {
+                events.Error("pageHelper.onGridError");
+                                                  })
+                                              )
+                              .Events(events =>
+                              {
+                                  events.Edit("patInventorAwardCriteriaPage.relatedCasesEdit");
+                                  events.Save("patInventorAwardCriteriaPage.relatedCasesRowSave");
+                              })
+                              .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+</div>
+
+
+<script>
+    function GenerateForExistingRecords(e, grid) {
+        const dataItem = grid.dataItem($(e.currentTarget).closest("tr"));
+        e.preventDefault();
+    const parent = $("#" + e.delegateTarget.id).parent();
+        const url = parent.data("url-generate");
+
+        $.ajax({
+            url: url,
+            data: getDataItemValues(dataItem),
+            type: "Get",
+            success: function (result) {
+                const popupContainer = $(".cpiContainerPopup").last();
+                popupContainer.html(result);
+            },
+            error: function (e) {
+                showErrors(e);
+            }
+        });
+    }
+
+    function getDataItemValues (dataItem) {
+        const data = {};
+        for (const key in dataItem) {
+            if (dataItem.hasOwnProperty(key)) {
+                const value = dataItem[key];
+                if (typeof value !== "object" && typeof value !== "function")
+                    data[key] = value;
+            }
+        }
+        return data;
+    };
+
+</script>
+
+<style>
+    #inventorAwardCriteriasGrid .k-command-cell {
+            padding:0px;
+        }
+
+    #inventorAwardCriteriasGrid .k-grid-header .k-column-title {
+            white-space: normal;
+          }
+</style>

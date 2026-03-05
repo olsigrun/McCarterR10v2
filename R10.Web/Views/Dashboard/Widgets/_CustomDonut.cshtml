@@ -1,0 +1,62 @@
+﻿@model IEnumerable<ChartDTO>
+@{
+    WidgetViewModel widget = (WidgetViewModel)(ViewData["WidgetViewModel"] ?? new WidgetViewModel());
+    var viewNameSplit = widget.ViewName.ToString().Split("/");
+    var viewName = viewNameSplit[viewNameSplit.Length - 1];
+    var userWidgetId = widget.Id.ToString() + viewName;
+}
+
+@(Html.Kendo().Chart(Model)
+                            .Name(userWidgetId)
+                            .ChartArea(chartArea => chartArea
+                                .Background("transparent"))
+                            .Title(title => title
+                                .Text("")
+                                .Position(ChartTitlePosition.Top)
+                            )
+                            .Legend(legend => legend
+                                .Visible(true)
+                                .Position(ChartLegendPosition.Bottom)
+                            )
+                            .Series(series => series
+                                .Donut(m => m.Value, m => m.Category)
+                                .StartAngle(-45)
+                                .ColorField("Color")
+                                .ExplodeField("Explode")
+                                .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+                                .Labels(labels => labels
+                                    .Visible(true)
+                                    .Template("#= category # - #= kendo.toString(percentage, '%') #%")
+                                    .Color("white")
+                                    .Background("transparent")
+                                    .Position(ChartPieLabelsPosition.OutsideEnd)
+                                )
+                            )
+                            .SeriesColors(widget.SeriesColors)
+                            .Tooltip(tooltip => tooltip
+                                .Visible(true)
+                                .Template("#= category # (#= value #) - #= kendo.toString(percentage, '%') #%")
+                            )
+)
+
+@*                                    <script>
+    $(document).ready(function () {
+        setLabelColor();
+
+        $(document).on("click", ".widget .view", function (e) {
+            setLabelColor();
+        });
+    });
+
+    function setLabelColor() {
+        var chart = $("#@userWidgetId");
+        var svg = chart.find("svg");
+        $.each(svg.find("g"), function () {
+            $.each(svg.find("text"), function () {
+                if (this.getAttribute("fill").includes("white")) {
+                    this.style.fill = 'white';
+                }
+            });
+        });
+    }
+</script>*@

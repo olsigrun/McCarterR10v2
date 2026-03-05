@@ -1,0 +1,291 @@
+﻿@model IEnumerable<ChartDTO>
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@inject IEntityService<TmkStandardGood> _goodsService
+@inject IStringLocalizer<TrademarkResource> Localizer
+@inject IClientService ClientService
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var tmkSettings = await Settings.GetSetting();
+    var clientLabel = Localizer[tmkSettings.LabelClient];
+    var clientNameLabel = Localizer[tmkSettings.LabelClientName];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    WidgetViewModel widget = (WidgetViewModel)(ViewData["WidgetViewModel"] ?? new WidgetViewModel());
+    var viewNameSplit = widget.ViewName.ToString().Split("/");
+    var viewName = viewNameSplit[viewNameSplit.Length - 1];
+    var userWidgetId = widget.Id.ToString() + viewName;
+    var settings = widget.UserSettings;
+    var country = settings.Property("Country") != null ? settings["Country"].Value<string>() : "";
+
+    List<TmkStandardGoodListViewModel> classes = new List<TmkStandardGoodListViewModel>();
+
+    if (settings.Property("Classes") != null)
+    {
+        try
+        {
+            int[] classFilter = ((JArray)settings.Property("Classes").Value).Select(a => (int)a).ToArray();
+
+            if (classFilter.Count() > 0)
+            {
+                classes = await _goodsService.QueryableList
+                                        .Where(c => classFilter.Contains(c.ClassId))
+                                        .Select(c => new TmkStandardGoodListViewModel
+                                        {
+                                            ClassId = c.ClassId,
+                                            ClassDesc = $"{c.Class} {c.ClassType}"
+                                        })
+                                        .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }
+
+    List<ClientListViewModel> clients = new List<ClientListViewModel>();
+
+    if (settings.Property("Clients") != null)
+    {
+        try
+        {
+            int[] clientFilter = ((JArray)settings.Property("Clients").Value).Select(a => (int)a).ToArray();
+
+            if (clientFilter.Count() > 0)
+            {
+                clients = await ClientService.QueryableList
+                                        .Where(c => clientFilter.Contains(c.ClientID))
+                                        .Select(c => new ClientListViewModel
+                                        {
+                                            ClientID = c.ClientID,
+                                            ClientCode = c.ClientCode,
+                                            ClientName = c.ClientName
+                                        })
+                                        .ToListAsync();
+            }
+        }
+        catch (Exception e)
+        {
+            var err = e.Message;
+
+        }
+    }
+}
+
+<style>
+    #classFilter_@userWidgetId .class-code {
+        font-weight: 600;
+        margin-right: 10px;
+    }
+    #clientFilter_@userWidgetId .client-code {
+        font-weight: 600;
+        margin-right: 10px;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        var classList = [@String.Join(",", classes.Select(c => c.ClassId).ToList())];
+        var clientList = [@String.Join(",", clients.Select(a => a.ClientID).ToList())];
+        var refresh = false;
+
+        $(document).off("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close");
+        $(document).on("click", "#@widget.Id .settings, #@widget.Id .widget-settings .settings-close", function (e) {
+            if (refresh) {
+                $("#@widget.Id .refresh").click();
+            }
+        });
+
+        $(document).off("click", "#classFilter_@userWidgetId .delete-class");
+        $(document).off("change", "#ClassCode_@userWidgetId");
+        $(document).on("click", "#classFilter_@userWidgetId .delete-class", function (e) {
+            var item = $.inArray($(this).data("id"), classList);
+
+            if (item !== -1) {
+                classList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Classes: [${classList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#ClassCode_@userWidgetId", function (e) {
+            var classCode = $(this).data("kendoComboBox");
+
+            if (classCode.selectedIndex >= 0) {
+                var dataItem = classCode.dataItem(classCode.selectedIndex);
+
+                var classId = dataItem.ClassId;
+                var classDesc = dataItem.ClassDesc;
+
+                if ($.inArray(classId, classList) == -1) {
+                    classList.push(classId);
+                    $("#classFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="class-code">${classDesc}</span></div><div class="delete-filter delete-class" data-id="${classId}" title="Remove ${classDesc}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Classes: [${classList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            classCode.value("");
+        });
+
+        $(document).off("change", "#Country_@userWidgetId");
+        $(document).on("change", "#Country_@userWidgetId", function (e) {
+            var comboBox = $(this).data("kendoMultiColumnComboBox");
+            var country = "";
+
+            if (comboBox.selectedIndex >= 0) {
+                var dataItem = comboBox.dataItem(comboBox.selectedIndex);
+                country = dataItem.Country;
+            }
+            else {
+                comboBox.value("");
+            }
+
+            saveSetting(@widget.Id, `{ Country: "${country}" }`, function ()
+            {
+                refresh = true;
+                //$("#@widget.Id .refresh").click();
+            });
+        });
+
+        $(document).off("click", "#clientFilter_@userWidgetId .delete-client");
+        $(document).off("change", "#ClientCode_@userWidgetId");
+        $(document).on("click", "#clientFilter_@userWidgetId .delete-client", function (e) {
+            var item = $.inArray($(this).data("id"), clientList);
+
+            if (item !== -1) {
+                clientList.splice(item, 1);
+                $(this).closest("li").remove();
+
+                saveSetting(@widget.Id, `{ Clients: [${clientList.toString()}] }`, function () { refresh = true; });
+            }
+        });
+        $(document).on("change", "#ClientCode_@userWidgetId", function (e) {
+            var client = $(this).data("kendoMultiColumnComboBox");
+
+            if (client.selectedIndex >= 0) {
+                var dataItem = client.dataItem(client.selectedIndex);
+
+                var clientId = dataItem.ClientID;
+                var clientCode = dataItem.ClientCode;
+                var clientName = dataItem.ClientName;
+
+                if ($.inArray(clientId, clientList) == -1) {
+                    clientList.push(clientId);
+                    $("#clientFilter_@userWidgetId").append(`<li class="list-group-item d-flex justify-content-between"><div><span class="client-code">${clientCode}</span><span class="client-name">${clientName}</span></div><div class="delete-filter delete-client" data-id="${clientId}" title="Remove ${clientCode}"><i class="fal fa-trash-alt"></i></div></li>`);
+
+                    saveSetting(@widget.Id, `{ Clients: [${clientList.toString()}] }`, function () { refresh = true; });
+                }
+            }
+
+            client.value("");
+        });
+    });
+</script>
+
+<div class="widget-settings" style="max-height: 425px; z-index:12">
+    <div class="settings-body">
+        <ul id="classFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span class="country-select-label">@countryLabel</span>
+                <span>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.Country("Country", countryLabel, countryNameLabel, "TmkTrademarkLookup", country, "Trademark", userWidgetId))
+                </span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@Localizer["Class"]</span>
+                <span>
+                    @await Component.InvokeAsync("ComboBox", new
+                    {
+                        name = "ClassCode",
+                        valueProperty = "ClassId",
+                        textProperty = "ClassDesc",
+                        text = "ClassDesc",
+                        screen = userWidgetId,
+                        area = "Trademark",
+                        controller = "TmkTrademarkClass",
+                        action = "GetClassList"
+                    })
+                </span>
+            </li>
+            @foreach (TmkStandardGoodListViewModel item in classes)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="class-code">@item.ClassDesc</span>
+                    </div>
+                    <div class="delete-filter delete-class" data-id="@item.ClassId" title="Remove @item.ClassDesc"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+        <ul id="clientFilter_@userWidgetId" class="list-group">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>@clientLabel</span>
+                <span>@await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientID("ClientCode", clientLabel, clientNameLabel, "TmkTrademarkLookup", "Trademark", userWidgetId))</span>
+            </li>
+            @foreach (ClientListViewModel client in clients)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="client-code">@client.ClientCode</span>
+                        <span class="client-name">@client.ClientName</span>
+                    </div>
+                    <div class="delete-filter delete-client" data-id="@client.ClientID" title="Remove @client.ClientCode"><i class="fal fa-trash-alt"></i></div>
+                </li>
+            }
+        </ul>
+    </div>
+    <div class="settings-footer mt-4">
+        <button type="button" class="settings-close btn btn-primary float-right"><i class="fa fa-times pr-2"></i>Close</button>
+    </div>
+</div>
+
+
+@(Html.Kendo().Chart(Model)
+    .Name(userWidgetId)
+    .Title(title => title
+        .Text(Localizer["Classes of Trademarks Filed This Year"])
+        .Align(ChartTextAlignment.Center)
+        .Font("13px Arial, Helvetica, sans-serif")
+        .Padding(0,0,0,0)
+        .Margin(0,0,0,0)
+    )
+    .Legend(legend => legend
+        .Visible(true)
+        .Position(ChartLegendPosition.Top)
+    )
+    .ChartArea(chartArea => chartArea
+        .Background("transparent")
+    )
+    .Series(series => series
+        .Column(model => model.Value, model => model.Category)
+        .ColorField("Color")
+        .Overlay(o => o.Gradient(ChartSeriesGradient.None))
+        .Labels(labels => labels
+            .Visible(true)
+            .Template("#= value == null ? '' : value #")
+            .Background("transparent")
+            .Position(ChartBarLabelsPosition.OutsideEnd)
+        )
+    )
+    .DataSource(dataSource => dataSource
+        .Group(group => group.Add(model => model.Group))
+    )
+    .SeriesColors((string[])widget.SeriesColors)
+    .Tooltip(tooltip => tooltip
+        .Visible(true)
+        .Template("#= series.name #: #= value == null ? 0 : value #")
+    )
+    .Pdf(pdf => pdf
+        .FileName(@widget.Title.ToString())
+        //.PaperSize("A4")
+        .Landscape(false)
+        .Margin(m => m
+            .Left(10)
+            .Right(10)
+            .Top(10)
+            .Bottom(10))
+    )
+)

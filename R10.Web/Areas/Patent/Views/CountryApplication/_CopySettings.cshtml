@@ -1,0 +1,51 @@
+﻿@model List<CountryApplicationCopySetting>
+@inject IStringLocalizer<CountryApplicationResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var ownerLabel = settings.LabelOwner;
+    var agentLabel = settings.LabelAgent;
+    var clientRefLabel = settings.LabelClientRef;
+    var oldCaseNumberLabel = settings.LabelOldCaseNumber;
+    var agentRefLabel = settings.LabelAgentRef;
+
+}
+
+<div class="row">
+    @{
+        foreach (var setting in Model)
+        {
+            var id = setting.CopySettingId;
+            var fieldDesc = setting.FieldDesc;
+
+            if (fieldDesc == "Agent")
+            {
+                fieldDesc = agentLabel;
+            }
+            else if (fieldDesc == "Owner")
+            {
+                fieldDesc = ownerLabel;
+            }
+            else if (fieldDesc == "Agent Reference")
+            {
+                fieldDesc = agentRefLabel;
+            }
+            else if (fieldDesc == "Client Reference")
+            {
+                fieldDesc = clientRefLabel;
+            }
+            else if (fieldDesc == "Old Case Number") {
+                fieldDesc = oldCaseNumberLabel;
+            }
+            fieldDesc = Localizer[fieldDesc].ToString();
+
+            <div class="col-md-4">
+                <input type="checkbox" class="k-checkbox" id="ctryAppCopy_@id" name="@id" @(setting.Copy ? "checked" : "")>
+                <label class="k-checkbox-label" for="ctryAppCopy_@id">
+                    @fieldDesc
+                </label>
+            </div>
+
+        }
+    }
+</div>

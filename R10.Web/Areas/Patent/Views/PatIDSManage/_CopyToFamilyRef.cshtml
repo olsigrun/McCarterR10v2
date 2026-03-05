@@ -1,0 +1,65 @@
+﻿@model PatIDSCopyFamilyActionDTO
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var appIdParam = $"{{appId: {Model.AppId}}}";
+}
+
+@(Html.Kendo().Grid<PatIDSRelatedCase>()
+    .Name($"copyToFamilyRelatedCasesGrid")
+    .Columns(columns =>
+    {
+        columns.Select().Width(50).HtmlAttributes(new { @class = "no-dirty" });
+        columns.Bound(p => p.Relationship).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.RelatedCaseNumber).Title(caseNumberLabel).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.RelatedCountry).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.RelatedSubCase).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.RelatedPubNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.RelatedPubDate).ClientTemplate("#= (RelatedPubDate == null) ? '' : kendo.toString(RelatedPubDate,'dd-MMM-yyyy')#");
+        columns.Bound(p => p.RelatedPatNumber).Filterable(ftb => ftb.Multi(true).Search(true));
+        columns.Bound(p => p.RelatedIssDate).ClientTemplate("#= (RelatedIssDate == null) ? '' : kendo.toString(RelatedIssDate,'dd-MMM-yyyy')#");
+
+        @*columns.Bound(r => r.Relationship).ClientHeaderTemplate($"<div class='pb-1'>{Helper.BuildSortableLink("Relationship", Localizer["Relationship"])}</div>");
+        columns.Bound(r => r.RelatedCaseNumber).ClientHeaderTemplate($"<div class='pb-1'>{Helper.BuildSortableLink("RelatedCaseNumber", Localizer[caseNumberLabel])}</div><div>{Helper.BuildSortableLink("RelatedCountry", Localizer["Country"]) + "/" + Helper.BuildSortableLink("RelatedSubCase", Localizer["Sub Case"])}</div>")
+        .ClientTemplate("<div>#=idsManagePage.formatToGridDisplay(RelatedCaseNumber)#</div><div>#=RelatedCountry#&nbsp;#=RelatedSubCase#</div>");
+
+        columns.Bound(r => r.RelatedPubNumber).ClientHeaderTemplate($"<div class='pb-1'>{Helper.BuildSortableLink("RelatedPubNumber", Localizer["Publication No."])}</div><div>{Helper.BuildSortableLink("RelatedPubDate", Localizer["Publication Date"])}</div>")
+        .ClientTemplate("<div>#=idsManagePage.formatToGridDisplay(RelatedPubNumber)#</div><div>#=idsManagePage.formatDateToGridDisplay(RelatedPubDate)#</div>");
+
+        columns.Bound(r => r.RelatedPatNumber).ClientHeaderTemplate($"<div class='pb-1'>{Helper.BuildSortableLink("RelatedPatNumber", Localizer["Patent No."])}</div><div>{Helper.BuildSortableLink("RelatedIssDate", Localizer["Issue Date"])}</div>")
+        .ClientTemplate("<div>#=idsManagePage.formatToGridDisplay(RelatedPatNumber)#</div><div>#=idsManagePage.formatDateToGridDisplay(RelatedIssDate)#</div>");
+
+        columns.Bound(r => r.RelatedFirstNamedInventor).ClientHeaderTemplate($"<div class='pb-1'>{Helper.BuildSortableLink("RelatedFirstNamedInventor", Localizer["Applicant"])}</div><div>{Helper.BuildSortableLink("ReferenceSrc", Localizer["Ref. Source"])}</div>")
+        .ClientTemplate("<div>#=idsManagePage.formatToGridDisplay(RelatedFirstNamedInventor)#</div><div>#=idsManagePage.formatToGridDisplay(ReferenceSrc)#</div>");
+
+        columns.Bound(r => r.ReferenceDate).ClientHeaderTemplate($"<div class='pb-1'>{Helper.BuildSortableLink("ReferenceDate", Localizer["Reference Date"])}</div><div>{Helper.BuildSortableLink("RelatedDateFiled", Localizer["IDS File Date"])}</div>")
+        .ClientTemplate("<div>#=idsManagePage.formatDateToGridDisplay(ReferenceDate)#</div><div>#=idsManagePage.formatDateToGridDisplay(RelatedDateFiled)#</div>");*@
+
+    })
+    .Pageable(p=> p.Responsive(false))
+    .Filterable(ftb => ftb.Enabled(true))
+    .PersistSelection()
+    .Sortable(sort => sort.AllowUnsort(false))
+    .AutoBind(true)
+    .Events(ev => ev.Change($"function() {{idsManagePage.idsCopySelectionChange(this);}}"))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Batch(true)
+        .ServerOperation(false)
+        //.PageSize(settings.SubFormPageSize)
+        .PageSize(20)
+        .Model(model =>
+        {
+            model.Id(r => r.RelatedCasesId);
+        })
+        .Read(create => create.Action("RelatedCasesRead", "PatIDS").Data(@appIdParam))
+        .Sort(sort => sort.Add(c => c.RelatedCountry))
+        .Events(events =>
+        {
+            events.Error("pageHelper.onGridError");
+        })
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+)

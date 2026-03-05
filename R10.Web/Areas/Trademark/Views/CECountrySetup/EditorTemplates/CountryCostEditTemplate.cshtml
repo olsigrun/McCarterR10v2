@@ -1,0 +1,241 @@
+﻿@model TmkCECountryCost
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@{
+    var isCPIAdmin = User.IsSuper();
+}
+<div class="modal-body costGuideEditor">
+    @Html.HiddenFor(model => model.CostId)
+    @Html.HiddenFor(model => model.DefaultValue)
+
+    <div class="form-group">
+        <div class="form-row">
+            <div class="col-md-11">
+                <div class="form-row float-label">
+                    <label for="Description">@Localizer["Cost Description"]</label>
+                    @Html.EditorFor(model => model.Description, "TextArea")
+                    @Html.ValidationMessageFor(model => model.Description)                                 
+                </div>
+            </div>            
+        </div> 
+         <div class="form-row">
+             <div class="col-md-3">
+                <div class="form-row float-label">
+                    <label for="Stage">@Localizer["Stage"]</label>                    
+                    @(Html.Kendo().DropDownList()
+                        .Name("Stage")
+                        .DataTextField("Stage")
+                        .DataValueField("Stage")      
+                        .ValuePrimitive(true)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetStageList","CEStage", new { property = "Stage" });
+                            });
+                        })                       
+                    )                    
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="form-row float-label">
+                    <label for="CostType">@Localizer["Cost Type"]</label>                    
+                    @(Html.Kendo().DropDownList()
+                        .Name("CostType")
+                        .DataTextField("CostType")
+                        .DataValueField("CostType")      
+                        .ValuePrimitive(true)
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetCostTypeList","CECountrySetup", new { property = "CostType" });
+                            });
+                        })                       
+                    )                    
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-row float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="ActiveSwitch" class="custom-control-input"/>
+                        <label asp-for="ActiveSwitch" class="custom-control-label"></label>                       
+                    </div>
+                </div>
+            </div>  
+            <div class="col-md-2">
+                <div class="form-row float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="CPICost" class="custom-control-input" asp-is-readonly="!isCPIAdmin"/>
+                        <label asp-for="CPICost" class="custom-control-label"></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-3">
+                <div class="form-row float-label">
+                    <label for="DataType">@Localizer["Data Type"]</label>                    
+                    @(Html.Kendo().DropDownList()
+                        .Name("DataType")
+                        .DataTextField("Text")
+                        .DataValueField("Value")                        
+                        .DataSource(source =>
+                        {
+                            source.Read(read =>
+                            {
+                                read.Action("GetDataTypeList","CECountrySetup", new { dataSource = "costsetup"});
+                            });
+                        })
+                        .Events(events => {
+                            events.Change("tmkCECountrySetupPage.costSetupDataTypeChange");
+                            events.DataBound("function(e) { if(this.selectedIndex < 0){this.select(0); this.trigger('change');};}");
+                        })
+                    )                    
+                </div>
+            </div>
+
+            <div class="col-md-2" style="display: none;" id="guideDatePicker">
+                <div class="form-row float-label">
+                    <label for="DefaultValueDate">@Localizer["Date"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DefaultValueDate"))                    
+                </div>
+            </div> 
+
+            <div class="col-md-5" style="display: none;" id="guideDateRangePicker">
+                <div class="form-row float-label">                    
+                    @(Html.Kendo().DateRangePicker()
+                      .Name("DefaultValueDateRange") 
+                      .Format("dd-MMM-yyyy")                       
+                      .Messages(msg => msg.StartLabel(Localizer["From"]).EndLabel(Localizer["To"]))                        
+                      .HtmlAttributes(new { style = "width: 100%" })
+                    )                    
+                </div>
+            </div> 
+            
+            <div style="display: none;" id="guideNumeric">
+                <div class="col-md-1" >
+                    <div class="form-row float-label">
+                        <label for="NumericOpt">@Localizer["Opt"]</label>
+                        @(Html.Kendo().DropDownList()
+                            .Name("NumericOpt")
+                            .DataTextField("Text")
+                            .DataValueField("Value")                            
+                            .BindTo(new List<SelectListItem>() {
+                                new SelectListItem { Text = "=", Value = "="},
+                                new SelectListItem { Text = ">", Value = ">"},
+                                new SelectListItem { Text = ">=", Value = ">="},
+                                new SelectListItem { Text = "<", Value = "<"},
+                                new SelectListItem { Text = "<=", Value = "<="}                                
+                            })
+                        )                        
+                    </div>
+                </div>
+                <div class="col-md-2" >
+                    <div class="form-row float-label">
+                        <label for="DefaultValueNumeric">@Localizer["Numeric"]</label>
+                        @(Html.Kendo().NumericTextBox<decimal>()
+                            .Name("DefaultValueNumeric")                        
+                            .Decimals(0)
+                            .Format("0")
+                            .Min(0)                        
+                        )                       
+                    </div>
+                </div>
+            </div>
+            
+            
+            <div class="col-md-2" style="display: none;" id="guideBoolean">
+                <div class="form-row float-label">
+                    <label for="DefaultValueBool">@Localizer["Boolean"]</label>                    
+                    @(Html.Kendo().DropDownList()
+                        .Name("DefaultValueBool")
+                        .DataTextField("Text")
+                        .DataValueField("Value")                        
+                        .BindTo(new List<SelectListItem>() {
+                            new SelectListItem { Text = "Yes", Value = "Yes"},
+                            new SelectListItem { Text = "No", Value = "No"}
+                        })
+                    )                    
+                </div>
+            </div>
+
+            <div class="col-md-2" id="guideDefaultCost">
+                <div class="form-row float-label">
+                    <label for="Cost">@Localizer["Default Cost"]</label>   
+                    @Html.EditorFor(model => model.Cost, "Double")            
+                    @Html.ValidationMessageFor(model => model.Cost)  
+                </div>
+            </div>
+            <div class="col-md-2" id="guideAltCost">
+                <div class="form-row float-label">
+                    <label for="AltCost">@Localizer["Alternate Cost"]</label>   
+                    @Html.EditorFor(model => model.AltCost, "Double")            
+                    @Html.ValidationMessageFor(model => model.AltCost)  
+                </div>
+            </div>
+            <div class="col-md-2" id="guideMultCost">
+                <div class="form-row float-label">
+                    <label for="MultCost">@Localizer["Multiplier Cost"]</label>
+                    @Html.EditorFor(model => model.MultCost, "Double")
+                    @Html.ValidationMessageFor(model => model.MultCost)
+                </div>
+            </div>
+        </div>
+    </div>  
+    <br /><br/>
+    <div class="record-stamp">        
+        <div class="form-row">
+            <div class="col-sm-6 col-lg-2">
+                <div class="form-group float-label active">
+                    <label for="CreatedBy">Created By</label>
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="CreatedBy" style="height:25px !important;"/>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="form-group float-label active">
+                    <label for="DateCreated">Date Created</label>                     
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="DateCreated" style="height:25px !important;"/> 
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <div class="form-group float-label active">
+                    <label for="UpdatedBy">Updated By</label>
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="UpdatedBy" style="height:25px !important;"/>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="form-group float-label active">
+                    <label for="LastUpdate">Last Update</label>
+                    <input type="text" class="form-control form-control-sm" disabled asp-for="LastUpdate" style="height:25px !important;"/>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+    .k-edit-form-container {
+        width: 850px;
+        height: 450px;
+    }
+
+    .k-edit-form-container .modal-body {
+        padding-top: 0;
+        padding-bottom: 0;        
+    }
+
+    .k-edit-form-container .modal-body .form-row>[class*=col-] {
+        padding-right: 10px;
+        padding-left: 10px;
+    }
+    .k-floating-label-container {
+        position: relative;
+        padding-top: 0px;
+    }
+    .k-floating-label-container>.k-label, .k-textbox-container>.k-label {
+        margin: 0;
+        left: 16px !important;
+        top: 23px !important;        
+        position: absolute;
+        z-index: 9;
+    }
+</style>

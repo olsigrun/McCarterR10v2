@@ -1,0 +1,316 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DefaultSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var additionalData = "function() {return documentVerificationPage.getCriteria(documentVerificationPage.refineSearchContainer);}";
+
+    var canVerifyPatAction = (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.DocumentVerificationModify)).Succeeded;
+    var canVerifyTmkAction = (await AuthorizationService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.DocumentVerificationModify)).Succeeded;
+    var canVerifyGMAction = (await AuthorizationService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.DocumentVerificationModify)).Succeeded;
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+}
+<div id="actionVerificationContainer">
+    <form method="post" class="k-listview-wrap tickler"
+          data-save-verify-url="@Url.Action("SaveAllActionVerify", "DocumentVerification")"
+          data-label-verify-title="@Localizer["Verify Action(s)"]"
+          data-label-verify-date="@Localizer["Verify Date"]"
+          data-validation-error="@Localizer["Verify Date is required"]"
+          data-label-verify-warning="@Localizer["Please select action(s) to verify"]">
+        <div class="k-grid">
+            <div class="k-header k-grid-toolbar k-toolbar">
+                <nav class="nav nav-left sidebar-link">
+                    @if (canVerifyPatAction || canVerifyTmkAction || canVerifyGMAction)
+                    {
+                        <a class="nav-link verify-record" href="#" role="button"><i class="fal fa-ballot-check pr-1"></i><span>@Localizer["Verify selected"]</span></a>
+                        <a class="nav-link select-all-record" href="#" role="button"><i class="fal fa-check pr-1"></i><span>@Localizer["Select all"]</span></a>
+                    }
+                    <a class="nav-link print-record" href="#" role="button"><i class="fal fa-print pr-1"></i><span>@Localizer["Print"]</span></a>
+                    <a class="nav-link excel-export" href="#" role="button"><i class="fal fa-file-excel pr-1"></i><span>@Localizer["Export to Excel"]</span></a>
+                </nav>
+            </div>
+        </div>
+        <div class="row k-listview-header" id="dvActionHeaderContainer">
+            <div class="col">
+                <div class="row main">
+                    <div class="col col-1 d-md-block"></div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col" data-field="BaseDate"><a id="Act_BaseDate" href="#">@Localizer["Base Date"]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-2">
+                        <div class="row">
+                            <div class="col" data-field="ActionType"><a id="Act_ActionType" href="#">@Localizer["Action Type"]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-3">
+                        <div class="row">
+                            <div class="col" data-field="DocName">@Localizer["Document"]</div>
+                        </div>
+                    </div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col" data-field="CaseNumber"><a id="Act_CaseNumber" href="#">@caseNumberLabel</a></div>
+                        </div>
+                        <div class="row">
+                            <div class="col" data-field="Status"><a id="Act_Status" href="#">@Localizer["Status"]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col" data-field="Country"><a id="Act_Country" href="#">@Localizer["Country"]</a></div>
+                        </div>
+                        <div class="row">
+                            <div class="col" data-field="AppNumber"><a id="Act_AppNumber" href="#">@Localizer["Application No."]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col" data-field="SubCase"><a id="Act_SubCase" href="#">@Localizer["Sub Case"]</a></div>
+                        </div>
+                        <div class="row">
+                            <div class="col" data-field="FilDate"><a id="Act_FilDate" href="#">@Localizer["Filing Date"]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col" data-field="CaseType"><a id="Act_CaseType" href="#">@Localizer["Case Type"]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col" data-field="System"><a id="Act_System" href="#">@Localizer["System"]</a></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row due">
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col"><a id="Act_DueDate" href="#">@Localizer["Due Date"]</a></div>
+                        </div>
+                    </div>
+                    <div class="col col-1">
+                        <div class="row">
+                            <div class="col">@Localizer["Indicator"]</div>
+                        </div>
+                    </div>
+                    <div class="col col-3">
+                        <div class="row">
+                            <div class="col"><a id="Act_ActionDue" href="#">@Localizer["Action Due"]</a></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @(
+            Html.Kendo().ListView<DocumentVerificationActionDTO>()
+            .Name("actionVerificationGrid")
+            .TagName("div")
+            .ContentElement("")
+            .ClientTemplateId("dvActionTemplate")
+            .Events(e =>
+            {
+                e.DataBound("documentVerificationPage.actionDataBound");
+            })
+            .AutoBind(true)
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .ServerOperation(true)
+            .Read(read => read.Action("ActionVerification_Read", "DocumentVerification")
+            .Data(additionalData))
+            .Sort(sort => { sort.Add(c => c.DueDate).Ascending(); })
+            .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+            )
+            .Pageable(pageable => pageable
+            .Refresh(true)
+            .ButtonCount(5)
+            .PageSizes(settings.SearchResultsPageSizeOptions)
+            )
+            )
+    </form>
+    <div class="cpiContainerPopup"></div>
+</div>
+<script type="text/x-kendo-tmpl" id="dvActionTemplate">
+    <div class="row k-listview-row tickler-row">
+        <div class="col">
+            <div class="row main family-header">
+                <div class="col col-1 d-md-block">
+                    #if((System==="P" && "@canVerifyPatAction.ToString().ToLower()"==="true") || (System==="T" && "@canVerifyTmkAction.ToString().ToLower()"==="true") || (System==="G" && "@canVerifyGMAction.ToString().ToLower()"==="true")) {#
+                        <input type="checkbox" class="click" name="chkActVerify" value="#:FamilyId#"/>
+                    #}#
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#= kendo.toString(BaseDate,'dd-MMM-yyyy')#</div>
+                    </div>
+                </div>
+                <div class="col col-2">
+                    <div class="row">
+                        <div class="col">
+                            <a href="javascript:documentVerificationPage.redirectToAction('#:System#', #:ActId#)"><i class="fal fa-search-plus pr-1"></i>#=ActionType#</a>
+                            #if((System==="P" && "@canVerifyPatAction.ToString().ToLower()"==="true") || (System==="T" && "@canVerifyTmkAction.ToString().ToLower()"==="true") || (System==="G" && "@canVerifyGMAction.ToString().ToLower()"==="true")) {#
+                                <span id="verify_icon_#=UId#" class="fal fa-edit act-verify-icon" data-u-id="#=UId#" data-system="#=System#"></span>
+                            #}#
+                        </div>
+                    </div>
+                </div>
+                <div class="col col-3">
+                    <div class="row">
+                        <div class="col">
+                            #=parseDocuments(DocNames, System, ParentId, DocLibrary)#
+                        </div>
+                    </div>
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#=CaseNumber#</div>
+                    </div>
+                    <div class="row">
+                        <div class="col">#=Status#</div>
+                    </div>
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#=(Country == null) ? '&nbsp' : Country#</div>
+                    </div>
+                    <div class="row">
+                            <div class="col">#=(AppNumber == null) ? '&nbsp' : AppNumber#</div>
+                    </div>
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#=(SubCase == null) || (SubCase == '') ? '&nbsp' : SubCase#</div>
+                    </div>
+                    <div class="row">
+                            <div class="col">#=(FilDate == null) ? '&nbsp' :  kendo.toString(FilDate,'dd-MMM-yyyy')#</div>
+                    </div>
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#=(CaseType == null) ? '' : CaseType#</div>
+                    </div>
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">
+                            #if(System === 'P') {#
+                                #=getDVLabel('patentLabel')#
+                            #}
+                            else if(System === 'T') {#
+                                #=getDVLabel('trademarkLabel')#
+                            #}
+                            else if (System === 'G') {#
+                                #=getDVLabel('genMatterLabel')#
+                            #}#
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row family-header">
+                <div class="col col-3">
+                    <div class="row">
+                        <div class="col">
+                            <div id="verify_edit_#=UId#" class="edit-verify d-none">
+                                <input type="hidden" id="ActId_#=UId#" value="#=ActId#" />
+                                <input type="hidden" id="System_#=UId#" value="#=System#" />
+                                <div class="form-row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="verifyLabel">#=getDVLabel('verifyLabel')#</label>
+                                            <input class="verified-date-entry" id="VerifiedDate_#=UId#"  data-value="#=VerifiedDate#"/>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="pl-1">
+                                            <div class="save-verify-icon pt-1" style="cursor:pointer" title="#=getDVLabel('saveLabel')#"><i class="fas fa-check"></i></div>
+                                            <div class="cancel-verify-icon pt-2" style="cursor:pointer" title="#=getDVLabel('cancelLabel')#"><i class="fas fa-times"></i></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row due">
+                 <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#= kendo.toString(DueDate,'dd-MMM-yyyy')#</div>
+                    </div>
+                </div>
+                <div class="col col-1">
+                    <div class="row">
+                        <div class="col">#=Indicator#</div>
+                    </div>
+                </div>
+                <div class="col col-3">
+                    <div class="row">
+                        <div class="col">#=ActionDue#</div>
+                    </div>
+                </div>
+                <div class="col col-2 d-block"></div>
+                <div class="col col-4 d-block"></div>
+            </div>
+        </div>
+    </div>
+</script>
+
+<style>
+    #actionVerificationGrid .family-wrap {
+        border-bottom: 1px solid var(--separator) !important;
+        /* border-top: 1px solid var(--separator) !important; */
+    }
+
+    #actionVerificationGrid .family-header {
+        /* border-bottom: 0.1em solid var(--separator) !important; */
+    }
+
+    .act-verify-icon {
+        /*color: #CF4315;*/
+        color: var(--btn-primary);
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+    .verifyLabel {
+        font-size: .75rem;
+    }
+
+    .edit-verify {
+        padding-left: 50px;
+    }
+
+    #dvActionHeaderContainer a, #dvActionHeaderContainer a:hover {
+        color: var(--link-label);
+        font-weight: 400;
+        font-size: .9rem;
+        text-decoration: none;
+    }
+</style>
+<script>    
+    function parseDocuments(docNames, systemType, parentId, docLibrary) {
+        if (docNames) {
+            var holderStr = `<a href='javascript: documentVerificationPage.viewDocument("${systemType}", "DocFileName", ${parentId})'> <i class='fal fa-file pr-1'></i>DocName</a > `;
+
+            if ('@isSharePointIntegrationOn.ToString().ToLower()' === 'true') {
+                holderStr = `<a href='javascript: documentVerificationPage.viewSPDocument("${docLibrary}", "DocFileName")'> <i class='fal fa-file pr-1'></i>DocName</a > `;
+            } 
+
+            var template = "";
+            var docArr = docNames.split(";");
+            docArr.forEach(function (item, indx) {
+                var itemArr = item.split("|");
+                template += holderStr.replace('DocFileName', itemArr[0]).replace('DocName', itemArr[1]);
+            });
+            if (template > "") {
+                return template;
+            }
+        }
+        return "";
+    }
+</script>

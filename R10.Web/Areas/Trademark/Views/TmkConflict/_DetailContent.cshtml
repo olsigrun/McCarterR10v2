@@ -1,0 +1,324 @@
+﻿@model TmkConflictDetailViewModel
+@inject IStringLocalizer<ConflictOppResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.ConflictId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var descriptionLabel = Localizer["Description"];
+
+    var agentLabel = Localizer[settings.LabelAgent];
+    var agentNameLabel = Localizer[settings.LabelAgentName];
+    var canAccessSharedAuxiliary = (await AuthService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+    var pageId = ViewData["PageId"];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+}
+
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" :"Save")" delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."] data-tmk-info-url="@Url.Action("GetTmkInfo")">
+    <input type="hidden" asp-for="ConflictId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-12 col-sm-12 col-md-4 col-lg-4 col-xl-3">
+                <div class="form-group float-label">
+                    <label for="CaseNumber" class="required">@caseNumberLabel</label>
+                    @if (isReadOnly)
+                    {
+                <div class="d-flex">
+                    <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" disabled />
+                    <i cpi-button-link url="@Url.Action("DetailLink", "TmkTrademark", new { id = Model.TmkId })"></i>
+                </div>
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new {
+                       name = "CaseNumber",
+                       defaultValue = Model.CaseNumber,
+                       controller = "TmkTrademarkLookup",
+                       enablePaging = enableComboPaging,
+                       pagingSize = comboPagingSize,
+                       valueMapper = "tmkConflictPage.caseNumberDetailValueMapper",
+                       onChange = "function() {tmkConflictPage.onCaseNumberChange(this);}",
+                       //required = true,
+                       validationMessage = Localizer["The Case Number field is required."].Value,
+                       limitToListMessage = Localizer["Please enter a valid Case Number."].Value,
+                       linkButtonURL = Url.Action("DetailLink", "TmkTrademark", new { id = Model.TmkId }),
+                       linkButtonData = "function() {return tmkConflictPage.caseNumberLinkData();}"
+                   });
+                        <span asp-validation-for="CaseNumber"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-6 col-sm-6 col-md-2 col-lg-2 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country">@countryLabel</label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Country" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new {
+                       name = "Country",
+                       defaultValue = Model.Country,
+                       action = "GetTmkCountryList",
+                       listWidth = 500,
+                       headerTemplate = ComboBoxHelper.GetHeaderTemplate(countryLabel, countryNameLabel),
+                       itemTemplate = ComboBoxHelper.GetItemTemplate("Country", "CountryName"),
+                       onChange = "function() {tmkConflictPage.onCountryChange(this);}",
+                       data = "tmkConflictPage.getTmkCountryListData",
+                       //required = true,
+                       validationMessage = Localizer["The Country field is required."].Value
+                   })
+                        <span asp-validation-for="Country"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-4 col-lg-4 col-xl-5 order-last">
+                <div class="form-group float-label">
+                    <label for="Country_@(pageId)_Name">@Localizer["Country Name"]</label>
+                    <input id="Country_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.CountryName) ? "" : Model.CountryName)" disabled="disabled" />
+                </div>
+            </div>
+            <div class="col-6 col-sm-6 col-md-2 col-lg-2 col-xl-2 order-md-last">
+                <div class="form-group float-label">
+                    <label asp-for="SubCase">@Localizer["Sub Case"]</label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="SubCase" disabled />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new {
+                       name = "SubCase",
+                       defaultValue = Model.SubCase,
+                       onChange = "function() {tmkConflictPage.onSubCaseChange(this);}",
+                       data = "tmkConflictPage.getTmkSubCaseListData",
+                       action = "GetTmkSubCaseList"
+                   })
+                        <span asp-validation-for="SubCase"></span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label asp-for="TrademarkName">@Localizer["Trademark Name"]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="TrademarkName" disabled />
+                </div>
+            </div>
+            <div class="col-2">
+                <div class="form-group float-label">
+                    <label asp-for="TrademarkStatus">@Localizer["Trademark Status"]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="TrademarkStatus" disabled />
+                </div>
+            </div>
+            <div class="col-2">
+                <div class="form-group float-label">
+                    <label asp-for="CaseType">@Localizer["Case Type"]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="CaseType" disabled />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label asp-for="ConflictOppNumber">@Localizer["Conflict/Opposition No."]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ConflictOppNumber" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="ConflictOppNumber"></span>
+                </div>
+            </div>
+            <div class="col-2">
+                <div class="form-group float-label">
+                    <label asp-for="Direction">@Localizer["Direction"]</label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="Direction" disabled />
+                    }
+                    else
+                    {
+                        @(Html.Kendo().DropDownList()
+                        .Name("Direction")
+                        .DataTextField("Text")
+                        .DataValueField("Value")
+                        .BindTo(new List<SelectListItem>()
+                        {
+                            new SelectListItem()
+                            {
+                                Text = "By",
+                                Value = "By"
+                            },
+                            new SelectListItem()
+                            {
+                                Text = "Vs",
+                                Value = "Vs"
+                            },
+                        })
+                        .Value(Model.Direction)
+                        .HtmlAttributes(new { style = "width: 100%" })
+                    )
+                        <span asp-validation-for="Direction"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-2">
+                <div class="form-group float-label">
+                    <div class="form-group float-label">
+                        <label asp-for="ConflictStatus"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="ConflictStatus" disabled />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                controller: "ConflictStatus",
+                                action: "GetConflictStatusList",
+                                name: "ConflictStatus",
+                                labels: new string[] { Localizer["Conflict Status"], descriptionLabel },
+                                columns: new string[] { "ConflictStatus", "Description" },
+                                defaultValue: Model.ConflictStatus,
+                                validationMessage: Localizer["The Conflict Status field is required."]
+                                ))
+                            <span asp-validation-for="ConflictStatus"></span>
+                        }
+                    </div>
+                </div>
+
+            </div>
+            <div class="col-2">
+                <div class="form-group float-label">
+                    <label asp-for="StatusDate"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="StatusDate" disabled value="@(((DateTime?)Model.StatusDate).FormatToDisplay())" />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("StatusDate") { Value = Model.StatusDate })
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label asp-for="OtherParty"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OtherParty" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label asp-for="OtherPartyMark"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OtherPartyMark" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+            <div class="col-2">
+                <div class="form-group float-label">
+                      <label for="AgentID">@agentLabel</label>
+                                @if (isReadOnly)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="AgentCode" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.AgentCode))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Agent", new {area="Shared",code=Model.AgentCode })"></i>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AgentWithLink("AgentID", agentLabel, agentNameLabel, Model.AgentId, Model.AgentCode, true, Localizer["City"].ToString(), Localizer["Country"].ToString()))
+                                }
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label for="AgentName">@agentNameLabel</label>
+                    <input type="text" class="form-control form-control-sm" id="@($"AgentID_{pageId}_Name")" asp-is-readonly="true" asp-for="AgentName" />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label asp-for="OPAppNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OPAppNumber" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label asp-for="OPPubNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OPPubNumber" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+            <div class="col-3">
+                <div class="form-group float-label">
+                    <label asp-for="OPRegNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OPRegNumber" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="tmkConflictTab" role="tablist">
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a id="tmkConflictDetailRemarksTab" href="#tmkConflictDetailRemarksTabContent" class="nav-link active @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" data-toggle="tab" role="tab" aria-controls="tmkConflictDetailRemarksTabContent">@Localizer["Remarks"]</a>
+            </li>
+        }
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(!detailPagePermission.HasLimitedRead ? "" : "active")" id="tmkConflictDetailCorrespondenceTab" data-toggle="tab" role="tab" aria-controls="tmkConflictDetailCorrespondenceTabContent" aria-selected="false" href="#tmkConflictDetailCorrespondenceTabContent">@Localizer["Correspondence"]</a>
+            </li>
+        }
+    </ul>
+    <div class="tab-content detail">
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane active show page-content" id="tmkConflictDetailRemarksTabContent" role="tabpanel" aria-labelledby="tmkConflictDetailRemarksTab">
+                <div class="form-row">
+                    <div class="col cpiMainEntry">
+                        <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks"></textarea>
+                        <span asp-validation-for="Remarks"></span>
+                    </div>
+                </div>
+            </div>
+        }
+        @if (!addMode)
+        {
+            <div class="tab-pane @(!detailPagePermission.HasLimitedRead ? "" : "active show")" id="tmkConflictDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="tmkConflictDetailCorrespondenceTab">
+                @await Component.InvokeAsync("GridDocsOut", new { systemType = "T", parentKey = "ConflictId", parentValue = id, screenCode = ScreenCode.TmkConflict })
+            </div>
+        }
+        @if (!addMode)
+        {
+            <div class="content-stamp">
+                <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+            </div>
+        }
+    </div>
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+<script>
+    tmkConflictPage.init(@addMode.ToString().ToLower());
+</script>

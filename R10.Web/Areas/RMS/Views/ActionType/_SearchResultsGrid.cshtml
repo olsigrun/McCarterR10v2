@@ -1,0 +1,30 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<RMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<RMSInstrxTypeAction>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.ActionType).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: InstrxTypeActionId#", fromSearch = true }), "ActionType"));
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("RenewalActionTypeList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "ActionType")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("rmsActionTypePage.searchResultGridError"))
+                .Events(events => events.RequestEnd("rmsActionTypePage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "ActionType")
+                .Data("rmsActionTypePage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.ActionType))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

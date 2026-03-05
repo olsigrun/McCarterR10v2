@@ -1,0 +1,51 @@
+﻿@inject IStringLocalizer<MatterResource> Localizer
+@inject IAuthorizationService AuthService
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var customFieldsLabel = settings.GmCustomFieldsTabLabel;
+    var isProductsOn = settings.IsProductsOn && (await AuthService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.CanAccessProducts)).Succeeded;
+    var isFullReadUser = (await AuthService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.FullRead)).Succeeded;
+}
+<li class="nav-item">
+    <a id="matterSearchCaseInfoTab" href="#matterSearchCaseInfoTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="matterSearchCaseInfoTabContent" title="@Localizer["Case Info"]">@Localizer["Case Info"]</a>
+</li>
+<li class="nav-item">
+    <a id="matterSearchEntitiesTab" href="#matterSearchEntitiesTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchEntitiesTabContent" title="@Localizer["Entities"]">@Localizer["Entities"]</a>
+</li>
+<li class="nav-item">
+    <a id="matterSearchOtherPartiesTab" href="#matterSearchOtherPartiesTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchOtherPartiesTabContent" title="@Localizer["Other parties"]">@Localizer["Other parties"]</a>
+</li>
+<li class="nav-item">
+    <a id="matterSearchPatentsTab" href="#matterSearchPatentsTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchPatentsTabContent" title="@Localizer["Patents"]">@Localizer["Patents"]</a>
+</li>
+<li class="nav-item">
+    <a id="matterSearchTrademarksTab" href="#matterSearchTrademarksTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchTrademarksTabContent" title="@Localizer["Trademarks"]">@Localizer["Trademarks"]</a>
+</li>
+<li class="nav-item">
+    <a id="matterSearchActionsTab" href="#matterSearchActionsTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchActionsTabContent" title="@Localizer["Actions"]">@Localizer["Actions"]</a>
+</li>
+@if (isFullReadUser)
+{
+    <li class="nav-item">
+        <a id="matterSearchCostTab" href="#matterSearchCostTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchCostTabContent" title="@Localizer["Costs"]">@Localizer["Costs"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="matterDocumentsInfoTab" href="#matterDocumentsInfoTabContent" role="tab" aria-controls="matterDocumentsInfoTabContent" aria-selected="false">@Localizer["Documents"]</a>
+</li>
+@if (isProductsOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="matterProductsInfoTab" href="#matterProductsInfoTabContent" role="tab" aria-controls="matterProductsInfoTabContent" aria-selected="false">@Localizer["Products"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a id="matterSearchOtherInfoTab" href="#matterSearchOtherInfoTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="matterSearchOtherInfoTabContent" title="@Localizer["Other Info"]">@Localizer["Other Info"]</a>
+</li>
+@if (settings.IsShowCustomFieldOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="matterSearchCustomFieldsTab" href="#matterSearchCustomFieldsTabContent" role="tab" aria-controls="matterSearchCustomFieldsTabContent" aria-selected="false">@Localizer[customFieldsLabel]</a>
+    </li>
+}

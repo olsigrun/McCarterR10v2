@@ -1,0 +1,79 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{    
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var desCountryLabel = Localizer["Designated Country"];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="genAppSearchCaseInfoTabContent" aria-labelledby="genAppSearchCaseInfoTab" role="tabpanel">
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CaseNumber">@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", textProperty = "CaseNumber", action = "GetCaseNumberList" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="ParentCountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "ParentCountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="ParentCountry">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions("ParentCountry")
+                    {
+                        Action = "GetParentCountryList",
+                        DataTextProperty = "Country",
+                        ListWidth = 500,
+                        HeaderTemplate = ComboBoxHelper.GetHeaderTemplate(countryLabel, countryNameLabel),
+                        ItemTemplate = ComboBoxHelper.GetItemTemplate("Country", "CountryName")
+                    })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="Country">@desCountryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("Country", countryLabel, countryNameLabel))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ClientCode">@clientsLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("ClientCode", clientLabel, clientNameLabel))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="FFDue.CloseDateFrom">@Localizer["Close Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FFDue.CloseDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="FFDue.CloseDateTo">@Localizer["Close Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FFDue.CloseDateTo"))
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

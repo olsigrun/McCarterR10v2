@@ -1,0 +1,34 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+<div class="tab-pane show active" id="previewHistoryTabContent" role="tabpanel" aria-labelledby="previewHistoryTab">
+    @(Html.Kendo().Grid<DMSPreview>()
+                .Name("previewHistoryGrid")
+                .Columns(columns =>
+                {
+                    columns.Bound(c => c.Remarks);
+                    columns.Bound(d => d.DateCreated).ClientTemplate("#= (DateCreated == null) ? '' : kendo.toString(DateCreated,'dd-MMM-yyyy hh:mm tt')#");
+                    columns.Bound(d => d.CreatedBy).MinScreenWidth(992);
+
+                })
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .Pageable()
+                .Sortable(s => s.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model =>
+                    {
+                        model.Id(d => d.DMSPreviewId);
+                    })
+                    .Read(read => read.Action("PreviewHistoryGridRead", "Preview", new { dmsId = Model }))
+                    .Sort(sort => sort.Add(d => d.DateCreated))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid k-grid-popup" })
+    )
+</div>

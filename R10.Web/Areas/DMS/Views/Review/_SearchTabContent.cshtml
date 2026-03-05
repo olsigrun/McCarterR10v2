@@ -1,0 +1,160 @@
+﻿@model DMSReviewPageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    var caseNumberLabel = settings.LabelCaseNumber;
+    var ownerLabel = settings.LabelOwner;
+    var ownerNameLabel = settings.LabelOwnerName;
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+
+    var screen = Model.PageId;
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var showRating = settings.IsRatingOn;
+}
+
+<div class="tab-content search page-content">
+
+    <div class="tab-pane show active" id="disclosureReviewMainInfoTabContent" role="tabpanel" aria-labelledby="disclosureReviewMainInfoTab">
+        <div class="form-row">
+            <div class="col col-12 col-sm-6 col-lg-3">
+                <div class="form-group float-label">
+                    <label for="DisclosureNumber">@Localizer[disclosureNumberLabel]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "DisclosureNumber", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-lg-3">
+                <div class="form-group float-label">
+                    <label for="Recommendation">@Localizer["Recommendation"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Recommendation", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+            <div class="col col-12 col-lg-6">
+                <div class="form-group float-label">
+                    <label for="DisclosureTitle">@Localizer["Title"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "DisclosureTitle", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-lg-3">
+                <div class="form-group float-label">
+                    <label for="SubmittedDateFrom">@Localizer["Submitted Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("SubmittedDateFrom"))
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-lg-3">
+                <div class="form-group float-label">
+                    <label for="SubmittedDateTo">@Localizer["Submitted Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("SubmittedDateTo"))
+                </div>
+            </div>
+            <div class="col col-12 col-lg-6">
+                <div class="form-group float-label">
+                    <label for="Keywords.Keyword">@Localizer["Keywords"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Keywords.Keyword", action = "GetKeywordList", textProperty = "Keyword", controller = "Review", area = "DMS" }) @*, textProperty = "Keyword", controller = "DMSKeyword", valueProperty = "Keyword", area = "DMS", screen = screen, requiredRelation = "" })*@
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+        </div>
+
+        @if(showRating) {
+            <div class="form-row">
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <div><label for="ShowRated">@Localizer["Show"]</label></div>
+                        <div class="btn-group btn-group-toggle" data-toggle="buttons">
+                            <label class="btn btn-outline">
+                                <input type="radio" name="ShowRated" class="form-control" value="true" data-role="option"> @Localizer["Rated"]
+                            </label>
+                            <label class="btn btn-outline">
+                                <input type="radio" name="ShowRated" class="form-control" value="false" data-role="option"> @Localizer["Unrated"]
+                            </label>
+                            <label class="btn btn-outline active">
+                                <input type="radio" name="ShowRated" class="form-control" value="" data-role="option"> @Localizer["All"]
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col col-12 col-sm-6 col-lg-3">
+                    <div class="form-group float-label">
+                        @*todo: Reviewers name will be changed*@
+                        <label for="Reviewers.RatingDateFrom">@Localizer["Rating Date From"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Reviewers.RatingDateFrom"))
+                    </div>
+                </div>
+                <div class="col col-12 col-sm-6 col-lg-3">
+                    <div class="form-group float-label">
+                        @*todo: Reviewers name will be changed*@
+                        <label for="Reviewers.RatingDateTo">@Localizer["Rating Date To"]</label>
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("Reviewers.RatingDateTo"))
+                    </div>
+                </div>
+            </div>
+        }
+        
+    </div>
+
+    <div class="tab-pane" id="disclosureReviewEntitiesTabContent" role="tabpanel" aria-labelledby="disclosureReviewEntitiesTab">
+        <div class="form-row">
+            <div class="col col-12 col-sm-6 col-md-5 col-lg-4 col-xl-3">
+                <div class="form-group float-label">
+                    <label for="Client.ClientCode">@Localizer[clientLabel]</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientCode("Client.ClientCode", clientLabel, clientNameLabel, controller:"Review", area:"DMS"))
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-md-7 col-lg-8 col-xl-9">
+                <div class="form-group float-label">
+                    <label for="Client.ClientName">@Localizer[clientNameLabel]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Client.ClientName", textProperty = "ClientName", action = "GetClientList", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-12 col-sm-6 col-md-5 col-lg-4 col-xl-3">
+                <div class="form-group float-label">
+                    <label for="Attorney.AttorneyCode">@attorneyLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyCode("Attorney.AttorneyCode", attorneyLabel, attorneyNameLabel, controller:"Review", area:"DMS"))
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-md-7 col-lg-8 col-xl-9">
+                <div class="form-group float-label">
+                    <label for="Attorney.AttorneyName">@attorneyNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Attorney.AttorneyName", textProperty = "AttorneyName", action = "GetAttorneyList", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col col-12 col-sm-6 col-md-5 col-lg-4 col-xl-3">
+                <div class="form-group float-label">
+                    <label for="Owner.OwnerCode">@ownerLabel</label>
+                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.OwnerCode("Owner.OwnerCode", ownerLabel, ownerNameLabel, controller:"Review", area:"DMS"))
+                </div>
+            </div>
+            <div class="col col-12 col-sm-6 col-md-7 col-lg-8 col-xl-9">
+                <div class="form-group float-label">
+                    <label for="Owner.OwnerName">@ownerNameLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Owner.OwnerName", textProperty = "OwnerName", action = "GetOwnerList", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Inventor">@Localizer["Inventor"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "Inventor", action = "GetInventorList", controller = "Review", area = "DMS" })
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

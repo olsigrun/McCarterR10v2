@@ -1,0 +1,45 @@
+﻿@model PatIDSCopyFamilyActionDTO
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var appIdParam = $"{{appId: {Model.AppId}}}";
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+}
+
+@(Html.Kendo().Grid<PatIDSNonPatLiterature>()
+            .Name($"copyToFamilyNonPatLiteratureGrid")
+            .Columns(columns =>
+            {
+                columns.Select().Width(50).HtmlAttributes(new { @class = "no-dirty" });
+                columns.Bound(r => r.NonPatLiteratureInfo).ClientTemplate("#if(NonPatLiteratureInfo.length>150){# # var literature =NonPatLiteratureInfo; #  # var litDisplay = literature.substring(0,150); # <span>#=kendo.toString(litDisplay)#</span> #}else{# <span>#=NonPatLiteratureInfo#</span> #}#")
+                .Filterable(ftb => ftb.Multi(true).Search(true));
+                columns.Bound(r => r.RelatedDateFiled).Format("{0:dd-MMM-yyyy}").Width(150).EditorTemplateName("Date")
+    .Filterable(ftb => ftb.Multi(true).Search(true));
+                columns.Bound(r => r.ActiveSwitch).ClientTemplate("<i class='fa fal #: ActiveSwitch ? 'fa-check' : ''#'></i>").Width(100).EditorTemplateName("CheckBox");
+            })
+            .Pageable(p=> p.Responsive(false))
+            .Filterable(ftb => ftb.Enabled(true))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .PersistSelection()
+            .AutoBind(true)
+            .Events(ev => ev.Change($"function() {{idsManagePage.idsCopySelectionChange(this);}}"))
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Batch(true)
+                .ServerOperation(false)
+                //.PageSize(settings.SubFormPageSize)
+                .PageSize(20)
+                .Model(model =>
+                {
+                    model.Id(r => r.NonPatLiteratureId);
+                })
+                .Read(create => create.Action("NonPatLiteratureRead", "PatIDS").Data(@appIdParam))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                })
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

@@ -1,0 +1,31 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PatCEFee>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.CEFeeSetupName).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: FeeSetupId#", fromSearch = true }), "CEFeeSetupName"));
+                    columns.Bound(m => m.Description);
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("CEFeeSetupList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CEFeeSetup")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "CEFeeSetup")
+                .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.CEFeeSetupName))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

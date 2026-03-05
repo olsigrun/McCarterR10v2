@@ -1,0 +1,47 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+
+    var toolbarTemplate = Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"],true,Localizer["Export Settings"]);
+    toolbarTemplate = toolbarTemplate.Replace("k-grid-excel", "k-grid-excel-server");
+    var exportToExcelUrl = Url.Action("ExportToExcel");
+    var exportToExcelSettingsUrl = Url.Action("GetExportSettings");
+}
+
+@(Html.Kendo().Grid<GMMatterSearchResultViewModel>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(a => a.CaseNumber).Title(caseNumberLabel)
+                        .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", "Matter", new { id = "#: MatId#", fromSearch = true }), "CaseNumber"))
+                        .HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(i => i.SubCase).MinScreenWidth(576)
+                        .HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(i => i.MatterType);
+                    columns.Bound(i => i.MatterStatus).MinScreenWidth(576);
+                    columns.Bound(i => i.ClientCode).Title(clientLabel).MinScreenWidth(768)
+                        .HtmlAttributes(new { @class = "text-nowrap"});
+                    columns.Bound(i => i.MatterTitle).MinScreenWidth(1200)
+                        .HtmlAttributes(new { style = "max-width: 400px;" });
+                    columns.Bound(i => i.Countries).MinScreenWidth(576).HtmlAttributes(new { @class = "text-nowrap" }).Sortable(false);  //Andrew's Modifications
+                })
+                .ToolBar(tools => tools.ClientTemplate(toolbarTemplate))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .ColumnMenu()
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Events(events => events.Error(settings.IsSharePointIntegrationOn ? "gmMatterPage.searchResultGridSharePointError" : "gmMatterPage.searchResultGridError"))
+                    .Events(events => events.RequestEnd("gmMatterPage.searchResultGridRequestEnd"))
+                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                    .Read(read => read.Action("PageRead", "Matter").Data("gmMatterPage.gridMainSearchFilters"))
+                    .Sort(sort => sort.Add(i => i.CaseNumber))
+                )
+                .HtmlAttributes(new { @class = $"kendo-Grid {(settings.ShowSearchButtonInMainScreens ? "no-refine-search" : "")}", data_export_excel_url = @exportToExcelUrl, data_export_excel_settings_url = @exportToExcelSettingsUrl })
+)

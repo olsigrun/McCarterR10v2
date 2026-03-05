@@ -1,0 +1,39 @@
+﻿@model TLUpdatePageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<TrademarkLinksResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsLinkUrl = Url.Action("Detail", "TmkTrademark", new { id = "#: TMSTmkId#" });
+    var detailsLinkTemplate = $"<a href='{detailsLinkUrl}' target='_blank' class='details-link'>#: TMSCaseNumber#</a>";
+    var gridName = $"{Model.PageId}-Grid";
+    var toolbarPlaceHolder = $"<nav class='nav nav-right'></nav>";
+}
+    
+@(Html.Kendo().Grid<TLActionComparePTO>()
+                .Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(t => t.TMSCaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate)
+                           .HtmlAttributes(new { @class = "text-nowrap" }).Width(300);
+                    columns.Bound(t => t.TMSCountry).Width(100);
+                    columns.Bound(t => t.TMSSubCase).Width(150);
+                    columns.Bound(t => t.Action);
+                    columns.Bound(t => t.BaseDate).Format("{0:dd-MMM-yyyy}").Width(250);
+                })
+                .AutoBind(false)
+                .ToolBar(tools => tools.ClientTemplate(toolbarPlaceHolder))
+                .Pageable(page => page.PageSizes(true).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("tmkPTOUpdateActionPage.searchResultGridError"))
+                .Events(events => events.RequestEnd("tmkPTOUpdateActionPage.searchResultGridRequestEnd"))
+                .PageSize(Model.GridPageSize)
+                .Read(read => read.Action("ActionUpdateRead", "TLUpdate")
+                .Data("tmkPTOUpdateActionPage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(t => t.TMSCaseNumber))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

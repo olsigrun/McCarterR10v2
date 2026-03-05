@@ -1,0 +1,137 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var tmkIdParam = $"{{tmkId: {Model.Id}}}";
+    var fullModify = Model.Permission.CanEditRecord && (!Model.Permission.CanEditRemarksOnly);
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var detailsUrl = Url.Action("Detail", "TmkTrademark", new { area = "Trademark", id = "#: GenTmkId#" });
+    //var detailsLinkTemplate = $"<a href='{detailsUrl}' class='details-link' data-id='#: GentmkId#'>#: DesCountry#</a>";
+    //var desCountryTemplate = $"#if (GenTmkId > 0) {{#{detailsLinkTemplate}#}} else {{#<span>#=DesCountry#</span>#}}#";
+
+    var detailsLinkTemplate = $"<a href='{detailsUrl}' target='_blank' class='details-link #if (GenTmkId == 0 || GenTmkId == null) {{#d-none#}}#'><i class='btn btn-link fal '></i></a>";
+    //   var desCountryTemplate = $"#if (GenTmkId > 0) {{#{detailsLinkTemplate}#}}#";
+    var clientLabel = settings.LabelClient;
+}
+
+<div class="col-md-12" id="tmkDesCountryContainer"
+     data-tmkid="@Model.Id" data-url-load="@Url.Action("DesignateCountries", "TmkDesignation")" data-url-select="@Url.Action("SelectCountries", "TmkDesignation", new {tmkId = Model.Id})" data-url-generate="@Url.Action("GenerateTrademarks", "TmkDesignation")"
+     data-msg-confirm-title="@Localizer["Please Confirm"]"
+     data-msg-confirm-gen="@Localizer["This action will generate the trademark record for {country}.\n\nDo you want to continue?"]"
+     data-msg-confirm-cl="@Localizer["This will add ALL default country designations. Do you want to continue?"]"
+     data-msg-confirm-client="@Localizer[$"This will add the default country designations for this {clientLabel}.\n\nDo you want to continue?"]">
+    @(Html.Kendo().Grid<TmkDesignatedCountry>()
+                          .Name("tmkDesignatedCountriesGrid")
+                          .Columns(columns =>
+                          {
+                              columns.Bound(d => d.DesCountry).EditorTemplateName("ComboBox")
+                                  .EditorViewData(new
+                                  { action = "GetSelectableDesignatedCountries",
+                                      controller = "TmkDesignation", area = "Trademark",
+                                      property = "DesCountry",
+                                      dataValueField = "DesCountry",
+                                      serverFiltering = false,
+                                      headerTemplate = ComboBoxHelper.GetHeaderTemplate(@Localizer["Country"], @Localizer["Country Name"]),
+                                      template = ComboBoxHelper.GetItemTemplate("DesCountry", "CountryName"),
+                                      onSelect = "tmkTrademarkPage.getDefaultCaseType",
+                                      readData = "tmkTrademarkPage.getDesCountryParam" }).Width(150)
+                                      .HtmlAttributes(new { @class = "editable-cell" })
+                                      .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+                              columns.Template(detailsLinkTemplate).Width(50);
+                              columns.Bound(d => d.DesCaseType).EditorTemplateName("ComboBox")
+                                  .EditorViewData(new { action = "GetSelectableDesignatedCaseTypes", controller = "TmkDesignation", area = "Trademark", property = "DesCaseType", readData = "tmkTrademarkPage.getDesCaseTypeParam" })
+                                  .Width(150)
+                                  .HtmlAttributes(new { @class = "des-case-type editable-cell" })
+                                  .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+                              columns.Bound(d => d.Remarks).HtmlAttributes(new { @class = "editable-cell" });
+                              columns.Bound(d => d.GenCaseNumber).Title(caseNumberLabel).Width(200);
+                              columns.Bound(d => d.GenSubCase).Width(200).HtmlAttributes(new { @class = "editable-cell" })
+                                     .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+                              columns.Bound(d => d.GenDate).Format("{0:dd-MMM-yyyy}").Width(200);
+                              columns.Bound(d => d.GenApp).ClientTemplate("<i class='fa fal #: GenApp ? 'fa-check' : ''#'></i>")
+                                     .EditorTemplateName("CheckBox").Width(100).HtmlAttributes(new { align = "center", style = "vertical-align:top; padding-top:0px !important", @class = "editable-cell" })
+                                     .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+
+                              columns.Bound(d => d.GenSingleClassApp).ClientTemplate("<i class='fa fal #: GenSingleClassApp ? 'fa-check' : ''#'></i>")
+                                     .EditorTemplateName("CheckBox").Width(100).HtmlAttributes(new { align = "center", style = "vertical-align:top; padding-top:0px !important", @class = "editable-cell" })
+                                     .Editable($"function(data) {{return {fullModify.ToString().ToLower()} && isDesignationGridColumnEditable(data);}}");
+
+                              columns.Command(command =>
+                              {
+                                  if (Model.Permission.CanAddRecord)
+                                      command.Custom("Generate").Text(Localizer["Generate"]).Click("function(e) {tmkTrademarkPage.generateTrademark(e,this)}").IconClass("k-icon fal fa-file")
+                                             .Visible("tmkTrademarkPage.showGenerateApp");
+
+
+                              }).Width(150);
+                              columns.Command(command =>
+                              {
+                                  if (Model.Permission.CanDeleteRecord)
+                                      command.Custom("Delete").Text(Localizer["Delete"]).Click("function(e) {tmkTrademarkPage.deleteGridRow(e,this)}").IconClass("k-icon fal fa-trash-alt");
+
+                              }).Width(150);
+                          })
+                          .Pageable(page => page.Responsive(false))
+                          .Sortable(sort => sort.AllowUnsort(false))
+                          //.Scrollable()
+                          .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                          .ToolBar(toolbar =>
+                          {
+                              if (Model.Permission.CanAddRecord)
+                              {
+                                  toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]);
+                              }
+                              if (Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly)
+                              {
+                                  toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                                  toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                              }
+
+                              if (Model.Permission.CanAddRecord)
+                              {
+                                  toolbar.Custom().Name("LoadCL").IconClass("k-icon fal fa-globe").Text(Localizer["Load From Country Law"]);
+                                  toolbar.Custom().Name("LoadCS").IconClass("k-icon fal fa-tasks").Text(Localizer[$"Load From {clientLabel} Settings"]);
+                                  toolbar.Custom().Name("GenerateAll").IconClass("k-icon fal fa-bolt").Text(Localizer["Generate Apps"]);
+
+                              }
+
+                          })
+                          .Editable(editable => editable.Enabled(Model.Permission.CanEditRecord || Model.Permission.CanEditRemarksOnly)
+                              .Mode(GridEditMode.InCell).
+                              ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+                          .AutoBind(false)
+                          .DataSource(dataSource => dataSource
+                              .Ajax()
+                              .Batch(true)
+                              .PageSize(settings.SubFormPageSize)
+                              .ServerOperation(false)
+                              .Model(model =>
+                              {
+                                  model.Id(d => d.DesId);
+                                  model.Field(d => d.GenCaseNumber).Editable(false);
+                                  model.Field(d => d.GenDate).Editable(false);
+                              })
+                              .Read(create => create.Action("DesignatedCountriesRead", "TmkDesignation").Data(@tmkIdParam))
+                              .Update(create => create.Action(Model.Permission.CanEditRemarksOnly ? "DesignatedCountriesUpdateRemarksOnly":"DesignatedCountriesUpdate", "TmkDesignation").Data(@tmkIdParam))
+                              .Destroy(create => create.Action("DesignatedCountriesDelete", "TmkDesignation"))
+                              .Events(events =>
+                              {
+                                  events.Error("pageHelper.onGridError");
+                              })
+                          )
+                          .Events(events => events.DataBound("tmkTrademarkPage.onDesCountryDataBound"))
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+
+    )
+
+
+</div>
+<script>
+    function isDesignationGridColumnEditable(data) {
+        var readOnly = data.ReadOnly === undefined ? false : data.ReadOnly;
+        const editable = !(data.GenTmkId > 0 || readOnly);
+        return editable;
+    }
+</script>

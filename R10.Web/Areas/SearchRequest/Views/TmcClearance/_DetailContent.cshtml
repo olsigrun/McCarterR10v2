@@ -1,0 +1,559 @@
+﻿@model TmcClearanceDetailViewModel
+@inject ISystemSettings<TmcSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.TmcId;
+    var screen = ViewData["PageId"];
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber ?? ""];
+
+    var clientLabel = Localizer[settings.LabelClient ?? ""];
+    var clientNameLabel = Localizer[settings.LabelClientName ?? ""];
+    var clientRefLabel = Localizer[settings.LabelClientRef ?? ""];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keywords"];
+
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.SearchRequest);
+    var entityFilter = User.GetEntityFilterType();
+
+    var addMode = id == 0;
+    var addFromSearch = ViewBag.FromSearch != null && (bool)ViewBag.FromSearch;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var questionTabCount = Model.TmcQuestionTabList.Count;
+    var questionTabNames = String.Join("|", Model.TmcQuestionTabList.Select(r => r.GroupName));
+    var questionTabIds = String.Join("|", Model.TmcQuestionTabList.Select(r => r.GroupId.ToString()));
+
+    var childViewModel = new ChildViewModel { Id = id, Permission = detailPagePermission };
+    var childImageViewModel = new ChildImageViewModel { ParentId = id, Area = "SearchRequest", Controller = "TmcImage", Permission = detailPagePermission, ActivePage = ViewBag.ActivePage,
+                DocumentLink = "C|Tmc|TmcId|" + id.ToString(),
+                SharePointDocLibrary = SharePointDocLibrary.TmkRequest,
+                SharePointDocLibraryFolder = SharePointDocLibraryFolder.TmkRequest,
+                SharePointRecKey = Model.CaseNumber,
+                AllowDownload = true
+    }; 
+
+    string submitTitle = @Localizer["Confirm Search Request Submission"];
+    string submitMessage = @Localizer["You are about to submit this search request."];
+
+    var isTmkOn = User.IsSystemEnabled(SystemType.Trademark);
+
+    ViewData["ClearanceStatus"] = Model.ClearanceStatus;
+    
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var isSharePointIntegrationOnInString = isSharePointIntegrationOn.ToString().ToLower();
+}
+
+<input id="questionTabs" type="hidden" value="@questionTabNames" />
+<input id="questionTabIds" type="hidden" value="@questionTabIds" />
+
+<div id="clearanceParameters"
+     data-submission-email-url="@Url.Action("EmailSubmit", "TmcClearance")"
+     data-auto-email-url="@Url.Action("SendAutoEmail", "TmcClearance")"
+     data-status-remark-url="@Url.Action("StatusRemark", "TmcClearance")">
+</div>
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" :"Save")"
+      delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."]
+      data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper","TmcClearance")"
+      data-check-workflow="@Url.Action("CheckWorkflow","TmcClearance")"
+      data-check-status-history-remark="@Url.Action("CheckStatusHistoryRemark","TmcClearance")">
+    <input type="hidden" asp-for="TmcId" />
+    <input type="hidden" asp-for="UserId" />
+    <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="@Model.CaseNumber" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-6">
+
+                <div class="form-row">
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label class="required" for="CaseNumber">@caseNumberLabel</label>
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" asp-is-readonly="@isReadOnly" />    
+                            @if (isReadOnly)
+                            {
+                                <input type="hidden" asp-for="CaseNumber" />
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label class="required" for="Requestor">@Localizer["Requestor's Name"]</label>
+                            <div class="d-flex">
+                                @if (isReadOnly)
+                                {
+                    <input type="text" class="form-control form-control-sm" asp-for="Requestor" readonly /> }
+                                else
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="Requestor" data-val-required="@Localizer["Requestor's Name field is required."]" />
+                                }
+
+                            </div>
+                            <span asp-validation-for="Requestor"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label asp-for="DateRequested"></label>
+                            @if (isReadOnly)
+                            {
+                <input type="text" class="form-control form-control-sm" readonly value="@(Model.DateRequested.FormatToDisplay())" /> }
+            else
+            {
+@await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateRequested") { Value = Model.DateRequested })}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="col-md-8">
+                        <input type="hidden" asp-for="IsActive" class="boolean">
+                        <div class="form-group float-label">
+                            <label asp-for="ClearanceStatus"></label>
+                            @if (isReadOnly)
+                            {
+                <input type="text" class="form-control form-control-sm" asp-for="ClearanceStatus" readonly /> }
+            else
+            {
+@await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                 name: "ClearanceStatus",
+                                 labels: new string[] { Localizer["Status"], Localizer["Description"] },
+                                 columns: new string[] { "ClearanceStatus", "Description" },
+                                 defaultValue: Model.ClearanceStatus,
+                                 validationMessage: Localizer["The Search Request Status field is required."]
+                                 ))
+                <span asp-validation-for="ClearanceStatus"></span>}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label asp-for="ClearanceStatusDate"></label>
+                            @if (isReadOnly)
+                            {
+                <input type="text" class="form-control form-control-sm" readonly value="@(Model.ClearanceStatusDate.FormatToDisplay())" /> }
+            else
+            {
+@await Component.InvokeAsync("DatePicker", new DatePickerOptions("ClearanceStatusDate") { Value = Model.ClearanceStatusDate })}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label class="required" asp-for="ClientCode">@Localizer["Division/Segment"]</label>
+                            @if (isReadOnly)
+                            {
+                <input type="text" class="form-control form-control-sm" asp-for="ClientCode" readonly /> }
+            else
+            {
+@await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientWithLink("ClientID", clientLabel, clientNameLabel, Model.ClientID, Model.ClientCode, true, Localizer["The Division/Segment field is required."], "GetClearanceClientList", ""))
+                <span asp-validation-for="ClientID"></span>}
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="form-group disabled float-label">
+                            <label for="ClientID_@(screen)_Name">@clientNameLabel</label>
+                            <input id="ClientID_@(screen)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.ClientName) ? "" : Model.ClientName)" disabled="disabled" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    @*<div class="col-md-4">
+                            <div class="form-group float-label">
+                                <label asp-for="Brand"></label>
+                                @if (isReadOnly)
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="Brand" readonly /> }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", new
+                                    {
+                                        name = "Brand",
+                                        controller = "TmcClearanceLookup",
+                                        //action = "GetBrandList",
+                                        area = "SearchRequest",
+                                        textProperty = "Brand",
+                                        valueProperty = "Brand",
+                                        defaultValue = Model.Brand,
+                                        defaultText = Model.Brand
+                                    })
+                                    <span asp-validation-for="Brand"></span>
+                                }
+                            </div>
+                        </div>*@
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label asp-for="AttorneyID"></label>
+                            @if (isReadOnly)
+                            {
+                <input type="text" class="form-control form-control-sm" asp-for="AttorneyCode" readonly /> }
+            else
+            {
+@await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("AttorneyID", Localizer["Attorney"], Localizer["Attorney Name"], Model.AttorneyID, Model.AttorneyCode, true, "GetClearanceAttorneyList"))
+                <span asp-validation-for="AttorneyID"></span>}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            @if (!addMode)
+            {
+<div class="col-md-6">
+    
+    <div id="clearanceStatus_stepper"></div>
+
+</div> 
+            }
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="clearanceDetailTab" role="tablist">
+        @*<li class="nav-item">
+            <a class="nav-link" id="clearanceDetailCaseInfoTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailCaseInfoTabContent" aria-selected="true" href="#clearanceDetailCaseInfoTabContent">@Localizer["Case Info"] </a>
+        </li>*@
+        @{ for (var tabNo = 0; tabNo < questionTabCount; tabNo++)
+            {
+                var groupName = Model.TmcQuestionTabList[tabNo].GroupName;
+                var tabLabel = Model.TmcQuestionTabList[tabNo].TabLabel;
+    <li class="nav-item @(addMode ? "d-none" : "")">
+        <a class="nav-link @(tabNo == 0 ? "show active" : "")" id="@groupName" data-toggle="tab" href="#@(groupName)Content" role="tab" aria-controls="@(groupName)Content" aria-selected="true">@Localizer[tabLabel]</a>
+    </li> } }
+
+        <li class="nav-item">
+            <a class="nav-link" id="clearanceDetailCountryInfoTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailCountryInfoTabContent" aria-selected="false" href="#clearanceDetailCountryInfoTabContent">@Localizer["Country Information"]</a>
+        </li>
+
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+    <li class="nav-item">
+        <a class="nav-link" id="clearanceDetailRequestedTermsTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailRequestedTermsTabContent" aria-selected="false" href="#clearanceDetailRequestedTermsTabContent">@Localizer["Requested Terms"]</a>
+    </li>
+                    <li class="nav-item @(addMode ? "d-none" : "")">
+                        <a class="nav-link" id="clearanceDetailKeywordsTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailKeywordsTabContent" aria-selected="false" href="#clearanceDetailKeywordsTabContent">@keywordLabel</a>
+                    </li>}
+
+        <li class="nav-item @(addMode ? "d-none" : null)">
+            <a class="nav-link" id="clearanceDetailDiscussionsTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailDiscussionsTabContent" aria-selected="false" href="#clearanceDetailDiscussionsTabContent">@Localizer["Discussions"]</a>
+        </li>
+
+        <li class="nav-item @(addMode ? "d-none" : "")">
+            <a class="nav-link documents-tab" id="clearanceDetailDocumentsTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailDocumentsTabContent" aria-selected="false" href="#clearanceDetailDocumentsTabContent">@Localizer["Documents"]</a>
+        </li>
+
+        @if (isTmkOn)
+        {
+    <li class="nav-item @(addMode ? "d-none" : null)">
+        <a class="nav-link" data-toggle="tab" id="clearanceDetailRelatedTrademarksTab" href="#clearanceDetailRelatedTrademarksTabContent" role="tab" aria-controls="clearanceDetailRelatedTrademarksTabContent" aria-selected="false">@Localizer["Related Trademarks"]</a>
+    </li>}
+        <li class="nav-item @(addMode ? "d-none" : null)">
+            <a class="nav-link" data-toggle="tab" id="clearanceDetailListItemsTab" href="#clearanceDetailListItemsTabContent" role="tab" aria-controls="clearanceDetailListItemsTabContent" aria-selected="false">@Localizer["List"]</a>
+        </li>
+
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+    <li class="nav-item">
+        <a class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" id="clearanceDetailRemarksTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailRemarksTabContent" aria-selected="false" href="#clearanceDetailRemarksTabContent">@Localizer["Remarks"]</a>
+    </li>
+                    //<li class="nav-item @(addMode ? "d-none" : "")">
+                    //    <a class="nav-link" id="clearanceDetailCorrespondenceTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailCorrespondenceTabContent" aria-selected="false" href="#clearanceDetailCorrespondenceTabContent">@Localizer["Correspondence"]</a>
+                    //</li>
+                                    <li class="nav-item @(addMode ? "d-none" : "")">
+                                        <a class="nav-link" id="clearanceDetailStatusHistoryTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailStatusHistoryTabContent" aria-selected="false" href="#clearanceDetailStatusHistoryTabContent">@Localizer["Status History"]</a>
+                                    </li>}
+
+    </ul>
+
+    <div class="tab-content detail">
+        @*<div class="cpiMainEntry tab-pane page-content cpiMainEntry" id="clearanceDetailCaseInfoTabContent" role="tabpanel" aria-labelledby="clearanceDetailCaseInfoTab">
+            <div class="form-row">
+
+            </div>
+        </div>*@
+        @{ for (var tabNo = 0; tabNo < questionTabCount; tabNo++)
+            {
+                var groupName = Model.TmcQuestionTabList[tabNo].GroupName;
+                var groupId = Model.TmcQuestionTabList[tabNo].GroupId;
+    <div class="tab-pane @(tabNo == 0 ? "show active" : "")" id="@(groupName)Content" role="tabpanel" aria-labelledby="@groupName">
+        @await Html.PartialAsync("_GridQuestions", new TmcQuestionGridOptions { TmcId = id, GroupId = groupId, GroupName = groupName })
+
+    </div> } }
+
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+    <div class="tab-pane page-content cpiMainEntry" id="clearanceDetailCountryInfoTabContent" role="tabpanel" aria-labelledby="clearanceDetailCountryInfoTab">
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="NAmerica"></label>
+                    <div class="d-flex">
+                        @*<input type="text" class="form-control form-control-sm" asp-for="NAmerica" />*@
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="NAmerica" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="NAmerica"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry","TmcClearance", new { tmcId = @id, areaCode = "N AMERICA", areaFieldName = "NAmerica" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="CSAmerica"></label>
+                    <div class="d-flex">
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="CSAmerica" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="CSAmerica"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry", "TmcClearance", new { tmcId = @id, areaCode = "CS AMERICA", areaFieldName = "CSAmerica" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="Europe"></label>
+                    <div class="d-flex">
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="Europe" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="Europe"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry", "TmcClearance", new { tmcId = @id, areaCode = "EUROPE", areaFieldName = "Europe" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="MiddleEast"></label>
+                    <div class="d-flex">
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="MiddleEast" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="MiddleEast"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry", "TmcClearance", new { tmcId = @id, areaCode = "MID EAST", areaFieldName = "MiddleEast" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="Africa"></label>
+                    <div class="d-flex">
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="Africa" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="Africa"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry", "TmcClearance", new { tmcId = @id, areaCode = "AFRICA", areaFieldName = "Africa" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="Asia"></label>
+                    <div class="d-flex">
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="Asia" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="Asia"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry", "TmcClearance", new { tmcId = @id, areaCode = "ASIA", areaFieldName = "Asia" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col-md-10">
+                <div class="form-group float-label">
+                    <label asp-for="Oceana"></label>
+                    <div class="d-flex">
+                        @if (isReadOnly)
+                        {
+        <textarea class="form-control form-control-sm" rows="2" asp-for="Oceana" readonly></textarea> }
+    else
+    {
+    <textarea class="form-control form-control-sm" rows="2" asp-for="Oceana"></textarea>
+                        <a class="showCountrySelection" href="#" title="Select country" role="button" data-url="@Url.Action("SelectCountry", "TmcClearance", new { tmcId = @id, areaCode = "AUPACIFIC", areaFieldName = "Oceana" })" data-popup="true" data-container="@screen">
+                            <i class="btn btn-link fal fa-search-plus" style="position:absolute;"></i>
+                        </a>}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+                    <div class="tab-pane page-content" id="clearanceDetailRequestedTermsTabContent" role="tabpanel" aria-labelledby="clearanceDetailRequestedTermsTab">
+                        <div class="form-row">
+                            <div class="col-12 col-md-12 col-lg-12 col-xl-12 cpiMainEntry">
+                                <div class="form-row">
+                                    <div class="col col-12 col-sm-6 col-md-4 col-lg-5 col-xl-4">
+                                        <div class="form-group float-label">
+                                            <label asp-for="MarkName"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="MarkName" asp-is-readonly="@isReadOnly" />
+                                            <span asp-validation-for="MarkName"></span>
+                                        </div>
+                                    </div>
+                                    <div class="col col-12 col-sm-6 col-md-10 col-lg-7 col-xl-8">
+                                        <div class="form-group float-label">
+                                            <label asp-for="ProposedUse"></label>
+                                            @*<input type="text" class="form-control form-control-sm" asp-for="ProposedUse" asp-is-readonly="@isReadOnly" />
+                                            <span asp-validation-for="ProposedUse"></span>*@
+                                            <textarea class="form-control form-control-sm" rows="2" asp-for="ProposedUse" asp-is-readonly="@isReadOnly"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>}
+        @if (!addMode)
+        {
+    <div class="tab-pane" id="clearanceDetailKeywordsTabContent" role="tabpanel" aria-labelledby="clearanceDetailKeywordsTab">
+        @await Component.InvokeAsync("GridKeyword", new GridOptions { ParentId = id, Controller = "TmcKeyword", Permission = childViewModel.Permission })
+    </div>
+
+                    <div class="tab-pane page-content" id="clearanceDetailDiscussionsTabContent" role="tabpanel" aria-labelledby="clearanceDetailDiscussionsTab">
+                        @await Html.PartialAsync("_GridDiscussion", new ChildViewModel { Id = id, Code = Model.CaseNumber, Permission = detailPagePermission })
+                    </div>
+
+                                    <div class="tab-pane documents-tab" id="clearanceDetailDocumentsTabContent" role="tabpanel" aria-labelledby="clearanceDetailDocumentsTab">
+                                                         @await Component.InvokeAsync("Documents", new MainDocumentOptions
+            {
+            SystemType = SystemTypeCode.Clearance,
+            ParentKey = "TmcId",
+            ScreenCode = ScreenCode.Clearance,
+            ParentValue = id,
+            ChildImageViewModel = childImageViewModel
+            }) 
+                                    </div>}
+
+        @if (isTmkOn)
+        {
+    <div class="tab-pane" id="clearanceDetailRelatedTrademarksTabContent" role="tabpanel" aria-labelledby="clearanceDetailRelatedTrademarksTab">
+        @await Html.PartialAsync("_GridRelatedTrademarks", childViewModel)
+    </div>}
+
+        <div class="tab-pane" id="clearanceDetailListItemsTabContent" role="tabpanel" aria-labelledby="clearanceDetailListItemsTab">
+            @await Html.PartialAsync("_GridListItems", Model.TmcId)
+        </div>
+
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+    <div class="tab-pane page-content" id="clearanceDetailRemarksTabContent" role="tabpanel" aria-labelledby="clearanceDetailRemarksTab">
+        <fieldset class="cpiMainEntry">
+            <div class="row">
+                <div class="col-md">
+                    <textarea class="form-control form-control-sm" rows="10" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks">Remarks</textarea>
+                </div>
+            </div>
+        </fieldset>
+    </div>}
+
+        @if (!addMode)
+        {
+    //<div class="tab-pane" id="clearanceDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="clearanceDetailCorrespondenceTab">
+    //    @await Component.InvokeAsync("GridDocsOut", new { systemType = "C", parentKey = "TmcId", parentValue = id })
+    //</div>
+                    <div class="tab-pane" id="clearanceDetailStatusHistoryTabContent" role="tabpanel" aria-labelledby="clearanceDetailStatusHistoryTab">
+                        @await Html.PartialAsync("_GridStatusHistory", id)
+                    </div>}
+
+    </div>
+
+    @if (!addMode)
+    {
+<div class="content-stamp">
+    <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+</div>}
+
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+
+        tmcClearancePage.editableGrids = [
+            {
+                name: "keywordsGrid", filter: { parentId: @id }, afterSubmit: this.updateRecordStamps
+            },
+            {
+                name: 'clearanceRelatedTrademarksGrid', isDirty: false, filter: { tmcId: @id}, afterSubmit: tmcClearancePage.updateRecordStamps
+            },
+            {
+                name: 'clearanceListItemsGrid', isDirty: false, filter: { tmcId: @id}, afterSubmit: tmcClearancePage.updateRecordStamps
+            }
+        ];
+
+        const questionTabs = $("#questionTabs").val().split("|");
+        const questionTabIds = $("#questionTabIds").val().split("|");
+        for (let i = 0; i < questionTabs.length; i++) {
+            let objGrid = { name: `${questionTabs[i]}Grid_@screen`, isDirty: false, filter: { tmcId: @id, groupId: parseInt(questionTabIds[i]) }, afterSubmit: tmcClearancePage.updateRecordStamps };
+            tmcClearancePage.editableGrids.push(objGrid);
+        }
+
+        tmcClearancePage.initialize('@screen', @id, @isSharePointIntegrationOnInString);
+        tmcClearancePage.setSubmitButton("@submitTitle", "@submitMessage");
+
+        //var steps = [{ label: "draft", icon: "user", enabled: false }, { label: "filed", selected: true }];
+        var steps = [];
+        var statusList = @Html.Raw(Json.Serialize(Model.StatusStepperList));
+
+        //console.log(statusList);
+        if (statusList && statusList.length > 0) {
+            for (let i = 0; i < statusList.length; i++) {
+                var step = statusList[i];
+                steps.push({
+                    label: step.Label,
+                    icon: step.Icon,
+                    enabled: false,
+                    selected: step.Selected
+                })
+            }
+            $("#clearanceStatus_stepper").kendoStepper({
+                label: true,
+                indicator: true,
+                steps: steps
+            })
+        }
+    });
+</script>

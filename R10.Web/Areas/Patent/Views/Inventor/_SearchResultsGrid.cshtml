@@ -1,0 +1,38 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<PatInventorSearchResultViewModel>()
+                                .Name($"{Model.PageId}-Grid")
+                                .Columns(columns =>
+                                {
+                                    columns.Bound(c => c.LastName)
+                                    .ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: InventorID#", fromSearch = true }), "LastName"));
+                                    columns.Bound(c => c.FirstName);
+                                    columns.Bound(c => c.MiddleInitial);
+                                    columns.Bound(c => c.CreatedBy).Hidden();
+                                    columns.Bound(c => c.UpdatedBy).Hidden();
+                                    columns.Bound(c => c.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+                                    columns.Bound(c => c.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+                                })
+                                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                                .AutoBind(false)
+                                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                                .Sortable(sort => sort.AllowUnsort(false))
+                                //.Selectable(selectable=>selectable.Mode(GridSelectionMode.Single))
+                                //.ColumnMenu()
+                                .Excel(excel => excel.FileName("InventorList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Inventor")))
+                                .DataSource(dataSource => dataSource
+                                    .Ajax()
+                                    .Events(events => events.Error("patInventorPage.searchResultGridError"))
+                                    .Events(events => events.RequestEnd("patInventorPage.searchResultGridRequestEnd"))
+                                    .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                                    .Read(read => read.Action("PageRead", "Inventor")
+                                    .Data("patInventorPage.gridMainSearchFilters"))
+                                .Sort(sort => sort.Add(c => c.LastName))
+                            )
+                            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

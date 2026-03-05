@@ -1,0 +1,210 @@
+﻿@model int
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    int id = Model;
+    bool addMode = id == 0;
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var countryLabel = Localizer["Country"];
+
+}
+<div class="col-4">
+    @(Html.Kendo().Grid<TmkCostEstimatorCountryViewModel>()
+        .Name("tmkCostEstimatorCountryDetailGrid")
+        .Columns(columns =>
+        {
+            columns.Bound(mc => mc.Country)
+                .Width(150)
+                .Title(countryLabel);
+            columns.Bound(mc => mc.CountryName);                                   
+                                    
+        })
+        .Pageable()
+        .Selectable(selectable => selectable
+            .Mode(GridSelectionMode.Single))
+        .PersistSelection(true)          
+        .DataSource(dataSource => dataSource
+            .Ajax()            
+            .PageSize(settings.MultipleEntitiesPageSize)            
+            .Model(model =>
+            {
+                model.Id(mc => mc.EntityId);                                        
+                model.Field(mc => mc.CountryName).Editable(false);
+            })
+            .Read(read => read.Action("GridRead", "CostEstimatorCountry", new { id = id }))                                    
+            .Events(events =>
+            {
+                events.Error("pageHelper.onGridError");                
+            })
+        )
+        .Events(events => {
+            events.Change("tmkCostEstimatorPage.onCountryDetailGridChange");
+        })
+        .HtmlAttributes(new { @class = "k-grid-border" })
+    )
+</div>
+<div class="col-8">
+    @(Html.Kendo().Grid<TmkCEQuestionCountryViewModel>()
+        .Name("tmkCEQuestionCountryGrid")
+        .Columns(columns =>
+        {         
+            columns.Bound(c => c.EntityId).Hidden();            
+            columns.Bound(c => c.QuestionGuide)       
+                .Title(Localizer["Country Specific Question(s)"])                
+                .HtmlAttributes(new { style = "width: 60%; height:auto;" });
+            columns.Bound(c => c.Answer)   
+                .Title(Localizer["Answer"])
+                .ClientTemplate("#= (Answer == null) ? '' : AnswerType == 'Boolean' ? boolTemplate(data) : AnswerType == 'Date' ? dateTemplate(data) : AnswerType == 'Numeric' ? numericTemplate(data) : AnswerType == 'Date Range' ? dateTemplate(data) : AnswerType == 'Selection' ? selectionTemplate(data) : AnswerType == 'Numeric Range' ? numericTemplate(data) : kendo.htmlEncode(Answer)#")                          
+                .HtmlAttributes(new { @class = "answer-box " });
+        })
+        .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+        .Pageable()
+        .ToolBar(toolbar =>
+        {
+            if (fullModify)
+            {
+                toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+            }
+
+        })
+        .Editable(editable => editable.Enabled(fullModify).Mode(GridEditMode.InCell))
+        .AutoBind(false)
+        .DataSource(dataSource => dataSource
+            .Ajax()
+            .Batch(true)
+            .ServerOperation(false)
+            .PageSize(settings.SubFormPageSize)            
+            .Model(model =>
+            {
+                model.Id(q => q.EntityId);
+                model.Field(q => q.QuestionGuide).Editable(false);
+                model.Field(q => q.IsNumericGrp).Editable(false);
+            })
+            .Read(read => read.Action("GridRead", "CEQuestionCountry", new { id = id }).Data("tmkCostEstimatorPage.getSelectedCountry"))
+            .Update(update => update.Action("GridUpdate", "CEQuestionCountry", new { id = id }))
+            .Events(events =>
+            {
+                events.Error("page.gridErrorHandler");
+                //FORMAT DATE ANSWER
+                events.Change("function (e) {if (e.field === 'Answer' && (e.items[0].AnswerType == 'Date' || e.items[0].AnswerType == 'Date Range')) { const answer = e.items[0].Answer; e.items[0].Answer = kendo.toString(kendo.parseDate(answer, \"ddd MMM dd yyyy HH:mm:ss 'GMT'zzz\", 'en-US'),'yyyy-MM-ddTHH:mm:ss');}; }");               
+                events.RequestEnd("function (e) {tmkCostEstimatorPage.getEstimateCosts();}");
+            })
+        )
+         .Events(events =>
+         {
+             events.DataBound("function (e) { var grid = this; this.tbody.find('tr').each(function () { var item = grid.dataItem(this); kendo.bind(this, item); }) }");
+         })
+        .HtmlAttributes(new { @class = "k-grid-border" })
+)
+</div>
+
+<style>
+    #tmkCostEstimatorCountryDetailGrid tr:hover {
+        cursor:pointer;
+    }
+    #tmkCostEstimatorCountryDetailGrid tr.k-state-selected {
+        background-color: var(--grid-hover) !important;
+    }
+     #tmkCostEstimatorCountryDetailGrid .k-grid-content {
+        min-height: 100px;
+        max-height: 450px;
+    }
+    
+</style>
+
+<script id="textArea-template" type="text/x-kendo-template">
+    @if (fullModify)
+    {
+        <textarea class="form-control #=EntityId#" rows="2" style="width:95%;" data-bind="value:Answer">#=Answer#</textarea>
+    }
+    else
+    {
+        <textarea class="form-control #=EntityId#" rows="2" style="width:95%;" data-bind="value:Answer" readonly>#=Answer#</textarea>
+    }
+</script>
+
+<script id="date-template" type="text/x-kendo-template">
+    @if (fullModify)
+    {
+        <input style="width:60%; height:auto;" class="dateInput_#=CostId#" id="dateInput_#=EntityId#" data-role="datepicker" data-bind="value: Answer" data-format="dd-MMM-yyyy" data-date-input="true" value="#=kendo.toString(kendo.parseDate(Answer),'dd-MMM-yyyy')#"/>
+    }
+    else
+    {
+        <input style="width:60%; height:auto;" type="text" id="dateInput_#=EntityId#" class="form-control dateInput_#=EntityId#" readonly value="#= (Answer) ? kendo.toString(kendo.parseDate(Answer),'dd-MMM-yyyy') : ''#" />        
+    }
+</script>
+
+<script id="boolean-template" type="text/x-kendo-template">
+    @if (fullModify)
+    {
+        <input id="boolInput" style="width:50%; height:auto;" data-bind="value: Answer" data-value-field="Value" data-text-field="Text" data-source="yesNoDS" data-role="dropdownlist" value="#=Answer#"/>
+    }
+    else
+    {
+        <input style="width:50%; height:auto;" type="text" class="form-control" readonly value="#=Answer#" />
+    }        
+</script>
+
+<script id="numeric-template" type="text/x-kendo-template">
+    @if (fullModify)
+    {
+        <input class="form-control" style="width:50%; height:auto;" data-bind="value: Answer" data-value-field="Value" type="number" value="#=Answer#"/>
+    }
+    else
+    {
+        <input style="width:50%; height:auto;" type="text" class="form-control" readonly value="#=Answer#" />      
+    }
+</script>
+
+<script id="dateRange-template" type="text/x-kendo-template">
+    @if (fullModify)
+    {
+        @(Html.Kendo().DateRangePicker()
+                      .Name("Answer") 
+                      .Format("dd-MMM-yyyy")                       
+                      .Messages(msg => msg.StartLabel(Localizer["From"]).EndLabel(Localizer["To"]))                        
+                      .HtmlAttributes(new { style = "width: 60%; height:auto;" })
+                      .ToClientTemplate()
+                    ) 
+    }
+    else
+    {
+        <input style="width:60%; height:auto;" type="text" class="form-control" readonly value="#=Answer#" />      
+    }
+</script>
+
+<script>    
+    var textTemplate = kendo.template($('#textArea-template').html());
+    var dateTemplate = kendo.template($('#date-template').html());
+    var boolTemplate = kendo.template($('#boolean-template').html());
+    var numericTemplate = kendo.template($('#numeric-template').html());
+    var dateRangeTemplate = kendo.template($('#dateRange-template').html());
+
+    var yesNoDS = new kendo.data.DataSource({
+        data: [{ Value: "", Text: "" }, { Value: "Yes", Text: "Yes" }, { Value: "No", Text: "No" }]
+    });  
+
+    var selectionDS;   
+    function selectionTemplate(e) {        
+        if (e.SelectionItems) {
+            var tempDS = [{ Value: "", Text: "" }];
+            e.SelectionItems.forEach(item => {
+                tempDS.push({ Value: item, Text: item });
+            });
+            selectionDS = new kendo.data.DataSource({
+                data: tempDS
+            });   
+            
+            if ('@fullModify' ==  'True') {
+                return kendo.format("<input style='width:300px; height:auto;' data-bind='value: Answer' data-value-field='Value' data-text-field='Text' data-source='selectionDS' data-role='dropdownlist' value='{0}'/>", e.Answer); 
+            }
+            else {
+                return kendo.format("<input style='width:50%; height:auto;' type='text' class='form-control' readonly value='{0}'/>", e.Answer); 
+            }          
+        }
+    }    
+</script>

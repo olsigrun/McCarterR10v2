@@ -1,0 +1,457 @@
+﻿@model GMActionDueDetailViewModel
+@using R10.Core.Identity
+@inject ICPiSystemSettingManager SystemSettingManager
+@inject IStringLocalizer<ActionDueResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.ActId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var attorneyLabel = Localizer["Responsible Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+    var descriptionLabel = Localizer["Description"];
+
+    var pageId = ViewData["PageId"];
+
+    //TODO: COMBOBOX PAGING KINDA BUGGY
+    //var enableComboPaging = false;
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var childImageViewModel = new ChildImageViewModel
+            {
+                ParentId = id,
+                Area = "GeneralMatter",
+                Controller = "MatterImageAct",
+                Permission = detailPagePermission,
+                ActivePage = ViewBag.ActivePage,
+                DocumentLink = "G|Act|ActId|" + id.ToString() + $"|{Model.RespOffice}",
+                RoleLink = $"GM,{Model.MatId}|GMAct,{id}",
+                SharePointDocLibrary = SharePointDocLibrary.GeneralMatter,
+                SharePointDocLibraryFolder = SharePointDocLibraryFolder.Action,
+                SharePointRecKey = SharePointViewModelService.BuildGMActionRecKey(Model.CaseNumber, Model.SubCase, Model.ActionType, Model.BaseDate)
+            };
+
+    var countryLawAction = Model.ComputerGenerated;
+    var deDocketOn = settings.IsDeDocketOn;
+    var isDeDocketer = deDocketOn && User.IsDeDocketer(SystemType.GeneralMatter, Model.RespOffice);
+    var copyOptions = ViewBag.CopyOptions;
+
+    if (!childImageViewModel.Permission.CanUploadDocuments && isDeDocketer)
+    {
+        childImageViewModel.Permission.CanUploadDocuments = true;
+    }
+
+    var canAccessSharedAuxiliary = (await AuthService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+    var canAccessActionType = (await AuthService.AuthorizeAsync(User, GeneralMatterAuthorizationPolicy.CanAccessActionType)).Succeeded;
+
+    var deDocketFields = new DeDocketFields();
+    var isDeDocketerModify = false;
+
+    if (isDeDocketer)
+    {
+        deDocketFields = await SystemSettingManager.GetSystemSetting<DeDocketFields>();
+        isDeDocketerModify = deDocketFields.GeneralMatterDueDate != null;
+    }
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.GeneralMatter);
+
+    var canUploadDueDateDocument = isDeDocketer;
+    var canDownloadDueDateDocument = true;
+    var showDocuments = true;
+    if (settings.IsSharePointIntegrationOn)
+    {
+        canUploadDueDateDocument = canUploadDueDateDocument && ViewBag.IsAuthenticatedToSharePoint;
+        canDownloadDueDateDocument = ViewBag.IsAuthenticatedToSharePoint ?? false;
+        if (SharePointViewModelService.IsSharePointIntegrationMainScreenOnly)
+            showDocuments = false;
+    }
+    var showDocumentVerification = settings.IsDocumentVerificationOn && Model.ShowVerifyAction;
+}
+
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : isDeDocketerModify ? "SaveDeDocket" :"Save")" delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."]
+      data-matter-info-url="@Url.Action("GetMatterInfo")" data-duedate-letter-url="@Url.Action("Letter", "ActionDueDate")"
+      data-duedate-email-url="@Url.Action("EmailDueDate", "ActionDue")"
+      data-duedate-delegate-url="@Url.Action("DelegateDueDate", "ActionDue")">
+    <input type="hidden" asp-for="ActId" />
+    <input type="hidden" asp-for="ActionTypeID" />
+    <input type="hidden" asp-for="ComputerGenerated" class="boolean" />
+    <input type="hidden" name="CopyOptions" value="@(copyOptions ?? "")" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-12 col-sm-8 col-md-4 col-lg-4 col-xl-2">
+                <div class="form-group float-label">
+                    <label for="CaseNumber" class="required">@caseNumberLabel</label>
+                    @if (isReadOnly || countryLawAction)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" disabled />
+                            @*<i cpi-button-link url="@Url.Action("DetailLink", "Invention", new { caseNumber = Model.CaseNumber })"></i>*@
+                            <i cpi-button-link class="case-number-link" url="@Url.Action("DetailLink", "Matter", new { id = Model.MatId })"></i>
+                        </div>
+                        @if (countryLawAction)
+                        {
+                            <input type="hidden" asp-for="CaseNumber" />
+                        }
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "CaseNumber",
+                    defaultValue = Model.CaseNumber,
+                    controller = "Matter",
+                    enablePaging = enableComboPaging,
+                    pagingSize = comboPagingSize,
+                    valueMapper = "gmActionDuePage.caseNumberDetailValueMapper",
+                    onChange = "gmActionDuePage.onCaseNumberChange",
+                    //required = true,
+                    validationMessage = Localizer["The Case Number field is required."].Value,
+                    limitToListMessage = Localizer["Please enter a valid Case Number."].Value,
+                    //linkButtonURL = Url.Action("DetailLink", "Invention", new { caseNumber = "actualValue" })
+                    linkButtonURL = Url.Action("DetailLink", "Matter"),
+                    linkButtonData = "function() {return gmActionDuePage.matterLinkData();}"
+                    })
+                        ;
+                        <span asp-validation-for="CaseNumber"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md-2 col-lg-2 col-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="SubCase">@Localizer["Sub Case"]</label>
+                    @if (isReadOnly || countryLawAction)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="SubCase" disabled />
+                        @if (countryLawAction)
+                        {
+                            <input type="hidden" asp-for="SubCase" />
+                        }
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "SubCase",
+                    defaultValue = Model.SubCase,
+                    onChange = "gmActionDuePage.onSubCaseChange",
+                    data = "gmActionDuePage.getMatterSubCaseListData",
+                    action = "GetMatterSubCaseList"
+                    })
+                        <span asp-validation-for="SubCase"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="MatterType">@Localizer["Matter Type"]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="MatterType" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2 col-xl-2 order-1 order-lg-2 order-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="MatterStatus">@Localizer["Status"]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="MatterStatus" disabled />
+                </div>
+            </div>
+            <div class="col-12 col-sm-8 col-md-6 col-lg-4 col-xl-5 order-2 order-sm-3 order-md-2 order-lg-3 order-xl-3">
+                <div class="form-group float-label">
+                    <label asp-for="ActionType"></label>
+                    @if (isReadOnly || countryLawAction)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="ActionType" disabled />
+                            @if (canAccessActionType)
+                            {
+                                @*todo: link to countrylaw if computer generated*@
+                                <i cpi-button-link url="@Url.Action("DetailLink", "ActionType", new { actionType = Model.ActionType })"></i>
+                            }
+                        </div>
+                        @if (countryLawAction)
+                        {
+                            <input type="hidden" asp-for="ActionType" />
+                        }
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "ActionType",
+                    defaultValue = Model.ActionType,
+                    onChange = "gmActionDuePage.onActionTypeChange",
+                    data = "gmActionDuePage.getActionTypeListData",
+                    action = "GetActionTypeList",
+                    controller = "ActionType",
+                    validationMessage = Localizer["The Action Type field is required."].Value,
+                    linkButtonURL = Url.Action("DetailLink", "ActionType"),
+                    linkButtonData = "function() {return gmActionDuePage.actionTypeLinkData();}"
+                    })
+                        <span asp-validation-for="ActionType"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2 order-3 order-sm-2 order-md-3 order-lg-4 order-xl-4">
+                <div class="form-group float-label">
+                    <label asp-for="BaseDate"></label>
+                    @if (isReadOnly || countryLawAction)
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="BaseDate" disabled value="@(((DateTime?)Model.BaseDate).FormatToDisplay())" />
+                        @if (countryLawAction)
+                        {
+                            <input type="hidden" asp-for="BaseDate" value="@(((DateTime?)Model.BaseDate).FormatToSave())" />
+                        }
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("BaseDate") { Value = addMode && copyOptions == null ? null : (DateTime?)Model.BaseDate, ValidationMessage = Localizer["The Base Date field is required."].Value })
+                        <span asp-validation-for="BaseDate"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2 order-4 order-lg-5 order-xl-5 d-flex response-date">
+                <div class="form-group float-label">
+                    <label asp-for="ResponseDate"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" disabled value="@(Model.ResponseDate.FormatToDisplay())" />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ResponseDate") { Value = Model.ResponseDate })
+                    }
+                </div>
+                @if (!isReadOnly)
+                {
+                    <div class="pl-2" style="padding-top:15px;cursor:pointer;">
+                        <span class="response-date-default" title="@Localizer["Set to current date"]"><i class="fal fa-calendar-check"></i></span>
+                    </div>
+                }
+            </div>
+            <div class="col-6 col-sm-4 col-md-4 col-lg-2 order-5 order-lg-1 order-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="ResponsibleID" class="d-none d-xl-block">@attorneyLabel</label>
+                    <label asp-for="ResponsibleID" class="d-xl-none">@Localizer["Responsible"]</label>
+                    @if (isReadOnly || !Model.CanModifyAttorney)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="ResponsibleCode" disabled />
+                            @if (canAccessSharedAuxiliary)
+                            {
+                                <i cpi-button-link url="@Url.Action("DetailLink", "Attorney", new { area = "shared", id = Model.ResponsibleID })"></i>
+                            }
+                        </div>
+
+                        @if (!Model.CanModifyAttorney)
+                        {
+                            <input type="hidden" asp-for="ResponsibleID" />
+                        }
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("ResponsibleID", attorneyLabel, attorneyNameLabel, Model.ResponsibleID, Model.ResponsibleCode))
+                        <span asp-validation-for="ResponsibleID"></span>
+                    }
+                </div>
+            </div>
+            <div class="d-none d-sm-block col-sm-8 col-md-8 col-lg-4 col-xl-3 order-6 order-xl-2">
+                <div class="form-group float-label">
+                    <label for="ResponsibleID_@(pageId)_Name">@attorneyNameLabel</label>
+                    <input id="ResponsibleID_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.ResponsibleName) ? "" : Model.ResponsibleName)" disabled="disabled" />
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            @if (showDocumentVerification)
+            {
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2 order-9 order-sm-9 order-md-7 order-lg-9 order-xl-11">
+                    <div class="form-group float-label">
+                        <label asp-for="VerifiedBy"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="VerifiedBy" readonly />
+                    </div>
+                </div>
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2 order-10 order-sm-10 order-md-8 order-lg-10 order-xl-12 d-flex verified-date">
+                    <div class="form-group float-label">
+                        <label asp-for="DateVerified"></label>
+                        @if (Model.CanVerifyAction)
+                        {
+                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateVerified") { Value = Model.DateVerified })
+                        }
+                        else
+                        {
+                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.DateVerified.FormatToDisplay())" />
+                            <input type="hidden" asp-for="DateVerified" value="@Model.DateVerified.FormatToSave()" />
+                        }
+                    </div>
+                    @if (!isReadOnly && Model.CanVerifyAction)
+                    {
+                        <div class="pl-2" style="padding-top:15px;cursor:pointer;">
+                            <span class="verified-date-default" title="@Localizer["Set to current date"]"><i class="fal fa-calendar-check"></i></span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="actionDueTab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a id="actionDueDetailDueDatesTab" href="#actionDueDetailDueDatesTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="actionDueDetailDueDatesTabContent" aria-selected="true">@Localizer["Due Dates"]</a>
+            </li>
+        }
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a id="actionDueDetailRemarksTab" href="#actionDueDetailRemarksTabContent" class="nav-link @(addMode ? "active" : "") @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" data-toggle="tab" role="tab" aria-controls="actionDueDetailRemarksTabContent">@Localizer["Remarks"]</a>
+            </li>
+        }
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link documents-tab" id="actionDueDetailDocumentsTab" data-toggle="tab" role="tab" aria-controls="actionDueDetailDocumentsTabContent" aria-selected="false" href="#actionDueDetailDocumentsTabContent">@Localizer[showDocuments ? "Documents" : "Correspondence"]</a>
+            </li>
+        }
+        @* @if (!addMode)
+        {
+        <li class="nav-item">
+        <a class="nav-link" id="actionDueDetailCorrespondenceTab" data-toggle="tab" role="tab" aria-controls="actionDueDetailCorrespondenceTabContent" aria-selected="false" href="#actionDueDetailCorrespondenceTabContent">@Localizer["Correspondence"]</a>
+        </li>
+        }*@
+    </ul>
+    <div class="tab-content detail">
+        @if (!addMode)
+        {
+            <div class="tab-pane active show" id="actionDueDetailDueDatesTabContent" aria-labelledby="actionDueDetailDueDatesTab" role="tabpanel">
+                @await Component.InvokeAsync("GridAction" + (deDocketOn ? "DeDocket" : ""), new ActionGridOptions { ParentId = id, Controller = "ActionDueDate", ComputerGenerated = Model.ComputerGenerated, IsUserDeDocketer = isDeDocketer,CanUploadDueDateDocument=canUploadDueDateDocument,CanDownloadDueDateDocument=canDownloadDueDateDocument, IsIDSAction = false,Area="GeneralMatter" })
+            </div>
+        }
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane page-content @(addMode ? "active show" : "")" id="actionDueDetailRemarksTabContent" role="tabpanel" aria-labelledby="actionDueDetailRemarksTab">
+                <div class="form-row">
+                    <div class="col cpiMainEntry">
+                        @if (isDeDocketerModify)
+                        {
+                            <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@(!deDocketFields.GeneralMatterDueDate.Remarks)"></textarea>
+                            @if (!deDocketFields.GeneralMatterDueDate.Remarks)
+                            {
+                                <input type="hidden" asp-for="Remarks" />
+                            }
+                            @if (isRespOfficeOn)
+                            {
+                                <input type="hidden" asp-for="RespOffice" />
+                            }
+                        }
+                        else
+                        {
+                            <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks"></textarea>
+                        }
+                        <span asp-validation-for="Remarks"></span>
+                    </div>
+                </div>
+            </div>
+        }
+        @if (!addMode)
+        {
+            <div class="tab-pane" id="actionDueDetailDocumentsTabContent" role="tabpanel" aria-labelledby="actionDueDetailDocumentsTab">
+                @if (showDocuments)
+                {
+                    @await Component.InvokeAsync("Documents", new MainDocumentOptions
+            {
+            SystemType = SystemTypeCode.GeneralMatter,
+            ParentKey = "ActId",
+            ScreenCode = ScreenCode.Action,
+            ParentValue = id,
+            ChildImageViewModel = childImageViewModel,
+            RoleLink = childImageViewModel.RoleLink
+            })
+
+                }
+                else
+                {
+                    @await Component.InvokeAsync("GridDocsOut", new { systemType = SystemTypeCode.GeneralMatter, parentKey = "ActId", parentValue = id, screenCode = ScreenCode.Action })
+                }
+
+            </div>
+        }
+        @*        @if (!addMode)
+        {
+        <div class="tab-pane " id="actionDueDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="actionDueDetailCorrespondenceTab">
+        @await Component.InvokeAsync("GridDocsOut", new { systemType = "G", parentKey = "ActId", parentValue = id, screenCode = "Act" })
+        </div>
+        }*@
+        @if (!addMode)
+        {
+            <div class="content-stamp">
+                <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+            </div>
+        }
+    </div>
+</form>
+
+@if (settings.IsDeDocketOn)
+{
+    <form method="post" id="deDocketFileUpload" asp-action="DeDocketFileUpload" asp-controller="ActionDueDate">
+        <input type="hidden" id="DeDocketId" name="DeDocketId">
+        <input type="hidden" id="ParentId" name="ParentId" value="@id">
+        <input type="hidden" id="DDId" name="DDId">
+        <input type="file" name="DocFile" style="display: none">
+    </form>
+}
+<div class="cpiContainerPopup"></div>
+
+<script>
+    gmActionDuePage.init(@addMode.ToString().ToLower(), @id, '@pageId');
+</script>
+@if (!isReadOnly)
+{
+    <script>
+        //attempt to fix the kendo loading issue
+        $(document).ready(function () {
+            const responsibleDropdown = $("#ResponsibleID_actionDueDetail").closest("span.k-combobox");
+            if (responsibleDropdown.length === 0) {
+                const nodes = cpiBreadCrumbs.getNodes();
+                if (nodes.length > 0 && nodes[nodes.length - 1].name === "actionDueDetail") {
+                    const url = location.origin + nodes[nodes.length - 1].url.replace("recid", @id);
+                    location.href = url;
+                }
+                else {
+                    location.reload();
+                }
+            }
+        });
+    </script>
+}
+
+<script>
+    $(document).ready(function () {
+        $("#delegateActionButton").off("click").on("click", function (e) {
+            var delegateButton = $("#delegateActionButton")[0];
+            var url = delegateButton.dataset.url;
+            $.ajax({
+                url: url,
+                //data: { actId: actId, ddId: ddId },
+                success: function (result) {
+                    var popupContainer = $(".cpiContainerPopup").last();
+                    popupContainer.html(result);
+                },
+                error: function (e) {
+                    pageHelper.showErrors(e);
+                }
+            });
+        });
+
+    });
+    pageHelper.showGMLink('@ViewData["PageId"].ToString()', '@Localizer["General Matter"]', @(isReadOnly ? "true" : "false"));
+</script>

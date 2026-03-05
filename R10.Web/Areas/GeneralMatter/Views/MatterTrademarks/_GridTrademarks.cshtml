@@ -1,0 +1,116 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{ var settings = await Settings.GetSetting();
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+
+    var tmkLink = $"<a href = '{Url.Action("Detail", "TmkTrademark", new { area = "Trademark", id = "#: TmkId#", fromSearch = true })}' class='details-link'>#: Country#</a>";
+    var detailsLinkTemplate = $"#if (!(Country===null || Country==='')) {{# {tmkLink} #}}#";
+    var headerTemplate = $"<div class='row combobox-header'><div class='col-sm-2'><span>{caseNumberLabel}</span></div><div class='col-sm-2'><span>{Localizer["Country/SCase"]}</span></div><div class='col-sm-5'><span>{Localizer["Trademark"]}</span></div></div>";
+    var template = "<div class='row combobox-item'><div class='col-sm-2'><span class='k-state-default'>#: data.CaseNumber #</span></div><div class='col-sm-2'><span class='k-state-default'>#: data.CountrySCase #</span></div><div class='col-sm-5'><span class='k-state-default'>#: data.Trademark #</span></div></div>";
+
+    var pageName = ViewBag.ActivePage;
+    int id = Model;
+    bool addMode = id == 0;
+    //var idParam = $"{{id: {id}}}";
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var Controller = "MatterTrademarks";
+    var area = "GeneralMatter";}
+
+
+@(Html.Kendo().Grid<GMMatterTrademarkViewModel>()
+          .Name("gmMatterTrademarksGrid") // difference than Shared\Components\GridRelatedTrademark
+          .Columns(columns =>
+          {
+              columns.Bound(r => r.RelatedCaseNumber)
+              .Width(200)  // difference than Shared\Components\GridRelatedTrademark
+              .EditorTemplateName("ComboBox")
+              .EditorViewData(new
+              {
+                  dataValueField = "CaseNumber",
+                  action = "GetTrademarkList",
+                  controller = Controller,
+
+                  //headerTemplate = headerTemplate, 
+                  //template = template,
+                  headerTemplate = ComboBoxHelper.GetHeaderTemplate(new Dictionary<string, int>() { { caseNumberLabel, 200 }, { Localizer["Country/SCase"], 100 }, { Localizer["Trademark"], 400 } }),
+                  template = ComboBoxHelper.GetItemTemplate(new Dictionary<string, int>() { { "CaseNumber", 200 }, { "CountrySCase", 100 }, { "Trademark", 400 } }),
+
+                  area = area,
+                  enablePaging = enableComboPaging,
+                  valueMapper = "gmMatterPage.caseNumberDetailValueMapper", //copied patent ones
+                  onSelect = "gmMatterPage.onChange_RelatedTrademark", //copied patent ones
+                  name = "RelatedCaseNumber",
+                  listWidth = 850 // difference than Shared\Components\GridRelatedTrademark
+              })
+              .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);
+              columns.Bound(r => r.Country).ClientTemplate(detailsLinkTemplate).Width(150).HtmlAttributes(new { @class = "country-field" });
+              columns.Bound(r => r.SubCase).Width(180).HtmlAttributes(new { @class = "subCase-field" });
+              columns.Bound(r => r.CaseType).Width(180).HtmlAttributes(new { @class = "caseType-field" });
+              columns.Bound(r => r.Trademark).HtmlAttributes(new { @class = "trademarkName-field" });
+              columns.Command(command =>
+              {
+                  if (detailPagePermission.CanDeleteRecord)
+                      command.Custom("Delete")
+                              .Click("function(e) {gmMatterPage.deleteGridRow(e,this)}")
+                              .IconClass("k-icon fal fa-trash-alt")
+                              .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                              .HtmlAttributes(new { @class = "grid-action" });
+
+              }).Width(10);
+          })
+
+          .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+          .ToolBar(toolbar =>
+          {
+              if (detailPagePermission.CanEditRecord && detailPagePermission.CanAddRecord & !addMode)
+              {
+                  toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+              }
+              if (detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+              {
+                  toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                  toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+              }
+
+          })
+           .Editable(editable => editable.Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                                .Mode(GridEditMode.InCell).
+                                ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+          .Sortable(sort => sort.AllowUnsort(false))
+          .Pageable()
+          .AutoBind(false)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .Batch(true)
+              .PageSize(settings.SubFormPageSize)
+              .ServerOperation(false)
+              .Model(model =>
+              {
+                  model.Id(r => r.GMTId);
+                  model.Field(r => r.RelatedCaseNumber).Editable(fullModify);
+                  model.Field(r => r.Country).Editable(false);
+                  model.Field(r => r.SubCase).Editable(false);
+                  model.Field(r => r.CaseType).Editable(false);
+                  model.Field(r => r.Trademark).Editable(false);
+              })
+              .Read(create => create.Action("RelatedTrademarksRead", Controller, new { id = id }))
+              .Update(update => update.Action("RelatedTrademarksUpdate", Controller, new { id = id }))
+              .Destroy(destroy => destroy.Action("RelatedTrademarkDelete", Controller))
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+              })
+          )
+          .Events(events =>
+          {
+              events.DataBound("gmMatterPage.setGridReadOnlyRow");
+          })
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+          )
+

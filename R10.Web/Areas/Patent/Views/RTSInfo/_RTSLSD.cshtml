@@ -1,0 +1,25 @@
+﻿@model List<RTSSearchLSDDTO>
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsSearchLSDGrid")
+                  .Columns(columns =>
+                  {
+                      columns.Bound(p => p.EventDate).Format("{0:dd-MMM-yyyy}");
+                      columns.Bound(p => p.EventCode);
+                      columns.Bound(p => p.Description);
+                      columns.Bound(p => p.EffectivityDate).Format("{0:dd-MMM-yyyy}");
+                  })
+                  .Pageable()
+                  .Sortable(sort => sort.AllowUnsort(false))
+                  .AutoBind(true)
+                  .DataSource(dataSource => dataSource
+                      .Ajax()
+                      .PageSize(10)
+                      .ServerOperation(false)
+                      .Events(events =>
+                      {
+                          events.Error("pageHelper.onGridError");
+                      })
+                  )
+                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

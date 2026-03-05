@@ -1,0 +1,39 @@
+﻿@model SystemSettingsViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="col-lg-8 col-xl-6">
+    <ul class="list-group">
+        <li class="d-flex justify-content-between">
+            <span>Status</span>
+            <span>
+                @(Html.Kendo().DropDownList()
+                                                .Name("SystemStatus").AutoWidth(true)
+                                                .OptionLabel(" ")
+                                                .Value(((int)Model.SystemStatus.StatusType).ToString())
+                                                .DataTextField("Text")
+                                                .DataValueField("Value")
+                                                .BindTo(Html.GetEnumSelectList<SystemStatusType>().OrderBy(o => o.Text))
+                                                .HtmlAttributes(new { @class = "k-control" })
+                )
+            </span>
+        </li>
+        <li class="d-flex justify-content-between">
+            <label for="ShowNotification">Show Notification</label>
+            <span class="pl-4">
+                <label class="toggle-switch">
+                    <input id="ShowNotification" type="checkbox" checked="@Model.SystemStatus.Notification?.Active" class="toggle-option">
+                    <span class="slider round"></span>
+                </label>
+            </span>
+        </li>
+        <li>
+            <label asp-for="SystemStatus.Notification.Message">Message</label>
+            <div style="width: 100%; padding-top: 5px;">
+                <textarea class="form-control" style="width: 100%" rows="4" asp-for="SystemStatus.Notification.Message" data-val-required="Please enter a notification message."></textarea>
+            </div>
+        </li>
+    </ul>
+</div>
+<div class="col-12 mb-5">
+    <button id="SaveStatus" class="btn btn-primary mt-2" data-confirm-title="@ViewData["Title"]" data-confirm-msg="@Localizer["System Status will be updated. Do you want to continue?"]" )>@Localizer["Update status"]</button>
+</div>

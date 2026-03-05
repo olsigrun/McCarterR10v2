@@ -1,0 +1,164 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+<div id="patentWatchContainer">
+    <div class="sidebar-link"></div>
+    <table id="patentWatchTable">
+        <thead id="pwHeaderContainer">
+            <tr>
+                <th>
+                    <a id="Title" class="k-link" data-field="Title" href="#">@Localizer["Title"]</a>
+                </th>
+                <th style="width:10%">
+                    <a id="AppNumber" class="k-link" data-field="AppNo" href="#">@Localizer["Application No."]</a>
+                </th>
+                <th style="width:10%">
+                    <a id="FilDate" class="k-link" data-field="FilDate" href="#">@Localizer["Filing Date"]</a>
+                </th>
+            </tr>
+        </thead>
+        @(Html.Kendo().ListView<RTSPFSPatentWatchOutput>()
+              .Name($"{Model.PageId}-Grid")
+              .TagName("tbody")
+              .ClientTemplateId("pwTemplate")
+              .AutoBind(false)
+              .Events(e =>
+                  e.DataBound("patentWatch.dataBound")
+              )
+
+                 .DataSource(dataSource => dataSource
+                    .Ajax().Events(events => events.Error("patentWatch.searchResultGridError"))
+                    .Events(events => events.RequestEnd("patentWatch.searchResultGridRequestEnd"))
+                    .PageSize(10)
+                    .ServerOperation(false)
+                    .Read(read => read.Action("PageRead", "PatentWatch")
+                    .Data("patentWatch.gridMainSearchFilters")
+                    )
+                    .Sort(sort => sort.Add(m => m.FilDate).Descending())
+                    )
+              .Pageable(page => page.PageSizes(true).Refresh(false))
+              .HtmlAttributes(new { @class = "kendo-listView" })
+
+            )
+    </table>
+    <script type="text/x-kendo-tmpl" id="pwTemplate">
+        <tr class="item">
+            <td>
+                <span>#=Title#</span>
+            </td>
+            <td style="width:10%">
+                <span>#=(AppNo == null) ? '' : AppNo#</span>
+            </td>
+            <td style="width:10%">
+                <span>#=(FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#</span>
+            </td>
+        </tr>
+        <tr class="item">
+            <td colspan="3">
+                <div class="d-flex pl-5 pb-1">
+                    <div class="d-flex w-25">
+                        <div class="pw-label">@Localizer["Publication No."]</div>
+                        <div>#=(PubNo == null) ? '' : PubNo#</div>
+                    </div>
+                    <div class="d-flex">
+                        <div class="pw-label">@Localizer["Publication Date"]</div>
+                        <div>#=(PubDate == null) ? '' : kendo.toString(PubDate,'dd-MMM-yyyy')#</div>
+                    </div>
+                </div>
+                <div class="d-flex pl-5 pb-1">
+                    <div class="d-flex w-25">
+                        <div class="pw-label">@Localizer["Patent No."]</div>
+                        <div>#=(PatNo == null) ? '' : PatNo#</div>
+                    </div>
+                    <div class="d-flex">
+                        <div class="pw-label">@Localizer["Issue Date"]</div>
+                        <div>#=(IssDate == null) ? '' : kendo.toString(IssDate,'dd-MMM-yyyy')#</div>
+                    </div>
+                </div>
+                <div class="d-flex pl-5 pb-1">
+                    <div class="pw-label">@Localizer["Owner"]</div>
+                    <div>#=(OwnerName == null) ? '' : OwnerName#</div>
+                </div>
+                <div class="d-flex pl-5 pb-1">
+                    <div class="pw-label">@Localizer["Inventors"]</div>
+                    <div>#=(Inventors == null) ? '' : Inventors#</div>
+
+                </div>
+                <div class="d-flex pl-5 pb-1">
+                    <div class="pw-fixed-label">@Localizer["Abstract"]</div>
+                    <div>#=(Abstract == null) ? '' : Abstract#</div>
+                </div>
+                <div class="d-flex pl-1 pb-1">
+                    <div class="pw-ls-label">@Localizer["Legal Status Events"]<i class="far fa-plus-circle pw-ls-toggle pl-1" data-ifd-header="#=Header#"></i></div>
+                    <div class="pw-ls-container"></div>
+                </div>
+            </td>
+
+        </tr>
+    </script>
+</div>
+<div class="cpiContainerPopup"></div>
+
+<style>
+    #patentWatchContainer table {
+        width: 100%;
+        table-layout: fixed;
+        font-size: .8rem;
+    }
+
+    .kendo-listView {
+        border-style: none;
+        /*overflow: auto;*/
+    }
+
+
+    .altItem {
+        background-color: #e5eef4;
+    }
+
+    #pwHeaderContainer td, #pwHeaderContainer th, .item td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        border-spacing: 1px;
+        padding: .5em .6em .4em .6em;
+        text-align: left;
+        font-weight: normal;
+        font-size: .9rem;
+        outline: 0;
+    }
+
+    #pwHeaderContainer th {
+        border-bottom: 1px solid var(--control-border);
+    }
+
+    .titleHeader {
+        color: var(--link-text);
+    }
+
+    .pw-label {
+        width: 110px;
+        color: #787878;
+    }
+
+    .pw-fixed-label {
+        width: 110px;
+        flex: 0 0 110px;
+        color: #787878;
+    }
+
+    .pw-ls-label {
+        width: 150px;
+        flex: 0 0 150px;
+        color: #787878;
+    }
+
+    .pw-ls-toggle {
+        cursor: pointer;
+    }
+</style>
+
+

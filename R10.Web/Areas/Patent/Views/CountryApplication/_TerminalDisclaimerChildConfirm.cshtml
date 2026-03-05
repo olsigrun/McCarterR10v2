@@ -1,0 +1,79 @@
+﻿@model int
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var appId = Model;
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    var dialogName = "patTerminalDisclaimerChildDialog";
+
+}
+
+<div class="modal fade" id="@dialogName" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["Expiration Date Update"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body py-0">
+                <div class="container-fluid">
+                    <p class="pt-2">@Localizer["The Expiration Date has been updated or the status has been changed. The following record(s) have terminal disclaimers attached. Do you want to update the Expiration Dates for these record(s)?"]</p>
+                    @(Html.Kendo().Grid<PatTerminalDisclaimerChildDTO>()
+                                                          .Name("terminalDisclaimerChildUpdateGrid")
+                                                          .Columns(columns =>
+                                                          {
+                                                              columns.Bound(r => r.CaseNumber).Title(Localizer[caseNumberLabel]).Width(200);
+                                                              columns.Bound(r => r.Country);
+                                                              columns.Bound(r => r.SubCase);
+                                                              columns.Bound(r => r.CaseType);
+                                                              columns.Bound(r => r.ExpDate).Format("{0:dd-MMM-yyyy}").Width(200);
+                                                              columns.Bound(r => r.NewExpDate).Format("{0:dd-MMM-yyyy}").Width(200);
+                                                              columns.Select().Width(50);
+
+                                                          })
+                                                          .Pageable()
+                                                          .Sortable(sort => sort.AllowUnsort(false))
+                                                          .Events(ev => ev.Change($"function() {{patCountryAppPage.terminalDisclaimerChildUpdateSelectionChange('{@dialogName}');}}"))
+                                                          .PersistSelection()
+                                                          .DataSource(dataSource => dataSource
+                                                              .Ajax()
+                                                              .Model(model => model.Id(r => r.AppId))
+                                                              .PageSize(10)
+                                                              .Read(read => read.Action("GetTerminalDisclaimerChildren","CountryApplication")
+                                                              .Data($"{{appId: {appId}}}"))
+                                                              .Sort(sort => { sort.Add(r => r.CaseNumber); sort.Add(r => r.Country); })
+
+                                                          )
+                                  .HtmlAttributes(new { @class = "kendo-Grid" })
+                            )
+
+
+
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal" id="cancel"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                <button type="button" class="btn btn-primary" disabled id="copy"><i class="fa fa-copy pr-2"></i>@Localizer["Update"]</button>
+            </div>
+
+        </div>
+    </div>
+    <style>
+        button {
+            cursor: not-allowed;
+        }
+    </style>
+</div>
+
+
+
+
+
+

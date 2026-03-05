@@ -1,0 +1,116 @@
+﻿@model AMSReminderPreviewViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var labelSend = Localizer["Send"].ToString();
+    var labelCancel = Localizer["Cancel"].ToString();
+
+    var hideCc = string.IsNullOrEmpty(Model.CcRecipients);
+    var hideBcc = string.IsNullOrEmpty(Model.BccRecipients);
+}
+
+<div class="reminder-preview">
+    <div class="message"
+        data-send-url="@Url.Action("Send")">
+        <form method="post" class="editor">
+            <input type="hidden" asp-for="ClientCode" />
+            <input type="hidden" asp-for="ClientName" />
+            <input type="hidden" asp-for="ClientContactID" />
+            <input type="hidden" asp-for="ContactID" />
+            <input type="hidden" asp-for="Contact" />
+            <input type="hidden" asp-for="ContactName" />
+            <input type="hidden" asp-for="ContactEmail" />
+            <input type="hidden" asp-for="ContactFirstName" />
+            <input type="hidden" asp-for="ContactLastName" />
+            <input type="hidden" asp-for="LanguageCulture" />
+            <input type="hidden" asp-for="ReceiveReminderOnline" />
+            <input type="hidden" asp-for="ReceiveReminderReport" />
+            <div class="d-flex">
+                <span class="mr-auto">
+                </span>
+                <span class="more-recipients">
+                    @if (hideCc)
+                    {
+                        <a href="#" class="more-cc action">Cc</a>
+                    }
+                    @if (hideBcc)
+                    {
+                        <a href="#" class="more-bcc action">Bcc</a>
+                    }
+                </span>
+            </div>
+            <div class="form-row recipients">
+                <div class="col col-12 to-recipients">                    
+                    <div class="form-group float-label">
+                        <label asp-for="ToRecipients"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="ToRecipients" asp-is-readonly/>
+                        <span asp-validation-for="ToRecipients"></span>
+                    </div>
+                </div>
+                <div class="col col-12 cc-recipients" style="@(hideCc ? "display: none;" : "")">
+                    <div class="form-group float-label">
+                        <label asp-for="CcRecipients"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="CcRecipients" />
+                        <span asp-validation-for="CcRecipients"></span>
+                    </div>
+                </div>
+                <div class="col col-12 bcc-recipients" style="@(hideBcc ? "display: none;" : "")">                    
+                    <div class="form-group float-label">
+                        <label asp-for="BccRecipients"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="BccRecipients" />
+                        <span asp-validation-for="BccRecipients"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col col-12">
+                    <div class="form-group float-label">
+                        <label asp-for="Subject"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="Subject" />
+                        <span asp-validation-for="Subject"></span>
+                    </div>
+                </div>
+            </div>
+            @(Html.Kendo().Editor()
+                .Name("Body")
+                .HtmlAttributes(new { style = "width: 100%; height: 400px;" })
+                .Resizable(resizable => resizable.Content(true).Toolbar(false))
+                .Tools(tools => tools.Clear()
+                    .Bold().Italic().Underline().Strikethrough()
+                    .JustifyLeft().JustifyCenter().JustifyRight().JustifyFull().InsertUnorderedList().InsertOrderedList()
+                    .Outdent().Indent().CreateLink().Unlink().InsertImage().ViewHtml().Print()
+                    .Formatting().CleanFormatting()
+                    .FontName().FontSize().ForeColor().BackColor()
+                    .TableEditing()
+                )
+            )
+        </form>
+    </div>
+</div>
+<style>
+    .reminder-preview .more-recipients {
+        font-size: .8rem;
+        margin-top: -10px;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        const form = $(".reminder-preview").find("form.editor");
+
+        form.floatLabels();
+        form.find(".more-recipients .more-cc").on("click", (e) => {
+            e.preventDefault();
+            $(e.target).hide();
+            form.find(".cc-recipients").show();
+        });
+        form.find(".more-recipients .more-bcc").on("click", (e) => {
+            e.preventDefault();
+            $(e.target).hide();
+            form.find(".bcc-recipients").show();
+        });
+        
+        //fix kendo editor popups
+        $("#Body").closest("#cpiConfirm").on("shown.bs.modal", function () {
+            $(document).off("focusin.modal");
+        });
+    });
+</script>

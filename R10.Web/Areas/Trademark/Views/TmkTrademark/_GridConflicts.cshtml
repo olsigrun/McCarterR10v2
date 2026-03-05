@@ -1,0 +1,44 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.Id;
+    var tmkIdParam = $"{{tmkId: {Model.Id}}}";
+    var detailPagePermission = Model.Permission ?? (DetailPagePermission)ViewData["PagePermission"];
+    //var permission = Model.Permission;
+}
+
+@(Html.Kendo().Grid<TmkTrademarkConflictViewModel>()
+            .Name("conflictsGrid")
+            .Columns(columns =>
+            {
+                columns.Bound(c => c.ConflictOppNumber)
+                       .ClientTemplate(Html.GetDetailsLinkTemplate(Url.Action("DetailLink", "TmkConflict", new { id = "#: ConflictId#" }), "ConflictOppNumber"));
+                columns.Bound(c => c.OtherParty);
+                columns.Bound(c => c.OtherPartyMark);
+            })
+            .Sortable(sort => sort.AllowUnsort(false))
+            .Pageable(p=>p.Refresh(true).Responsive(false))
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .ToolBar(toolbar =>
+            {
+                if (detailPagePermission.CanAddRecord)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action details-link", href = Url.Action("DetailLink", "TmkConflict", new { id = 0, parentId = id }) });
+                }
+            })
+            .AutoBind(false)
+            .Editable(editable => editable.Enabled(false))
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .PageSize(settings.SubFormPageSize)
+                .ServerOperation(false)
+                .Model(model =>
+                {
+                    model.Id(c => c.ConflictId);
+                })
+                .Read(read => read.Action("GridRead", "TmkConflict").Data(tmkIdParam))
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

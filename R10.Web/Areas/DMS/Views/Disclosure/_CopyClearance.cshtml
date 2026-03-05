@@ -1,0 +1,110 @@
+﻿@model DisclosureCopyClearanceViewModel
+@inject ISystemSettings<DMSSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelDisclosureNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var ownerLabel = Localizer[settings.LabelOwner];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keyword"];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    //var questionCopyCount = Model.DMSQuestionCopyList.Count;
+    //var questionCopyNames = String.Join("|", Model.DMSQuestionCopyList.Select(r => r.GroupName));
+    //var questionCopyIds = String.Join("|", Model.DMSQuestionCopyList.Select(r => r.GroupId.ToString()));
+}
+
+
+<div class="modal fade" id="disclosureCopyClearanceDialog" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-lg" role="document" >
+        <div class="modal-content">
+            <form method="post" asp-action="EditCopiedClearance">            
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Copy Disclosure"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="container-fluid">                        
+                        <input type="hidden" asp-for="CopyDMSId" />
+                       @* <div class="row">
+                            <div class="col-md-6 pl-0">
+                                <div class="form-group float-label">
+                                    <label for="CopyCaseNumber" class="required">@caseNumberLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" readonly />
+                                    <span asp-validation-for="CaseNumber"></span>
+                                </div>
+                            </div>
+                        </div>*@
+
+                        <div class="data-to-copy">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Data to Copy:"]</h5>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 d-flex">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyCaseInfo">
+                                        <label class="k-checkbox-label" asp-for="CopyCaseInfo"></label>
+                                    </div>
+                                    <span class="case-info-set" title="@Localizer["Settings"]" style="cursor:pointer"><i class="pl-3 fal fa-cog mt-2"></i></span>
+                                </div>  
+                                <div class="col-md-4">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="k-checkbox" asp-for="CopyKeywords">
+                                        <label class="k-checkbox-label" asp-for="CopyKeywords">@keywordLabel</label>
+                                    </div>
+                                </div>
+                            </div>                            
+                            @*<div class="row dmsQuestions">
+                                @{
+                                    for (var tabNo = 0; tabNo < questionCopyCount; tabNo++)
+                                    {
+                                        var groupName = Model.DMSQuestionCopyList[tabNo].GroupName;
+                                        var groupId = Model.DMSQuestionCopyList[tabNo].GroupId;
+                                        var tabLabel = Model.DMSQuestionCopyList[tabNo].TabLabel;
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input type="checkbox" class="k-checkbox" id="group_@groupName" name="@groupId" checked>
+                                                <label class="k-checkbox-label" for="group_@groupName">@Localizer[tabLabel]</label>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </div>*@
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                            </div>
+                        </div>
+                        <div class="case-info-settings">
+                            <div class="row mt-4" style="color: white; background-color: var(--btn-primary)">
+                                <h5 class="pl-3">@Localizer["Case Info fields to copy:"]</h5>
+                            </div>
+                            <div class="case-info-settings-fields"></div>
+                            <div class="modal-footer" style="border-top:none">
+                                <button type="button" class="btn btn-secondary case-info-set-cancel"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Close"]</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        disclosurePage.showCopyClearanceScreen();
+        disclosurePage.mainCopyClearanceInitialize(@Model.CopyDMSId);
+    });
+</script>

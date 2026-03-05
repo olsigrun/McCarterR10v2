@@ -1,0 +1,85 @@
+﻿@model InventorAwardsMassUpdateViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    var screen = "AwardMassUpdateEntry";
+    var controller = Model.Controller ?? "PatInventorAward";
+}
+
+<div class="modal fade" id="inventorAwardMassUpdateEntryDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-md" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="AwardsMassUpdateSave" asp-controller="@controller" id="AwardsMassUpdateEntryForm"
+                  data-save-message="@Localizer["Record has been saved successfully."]"
+                  >
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Payment Date Mass Update"]</h4>
+
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="MassUpdateInventorId" />
+                        <input type="hidden" asp-for="MassUpdateAppId" />
+                        <input type="hidden" asp-for="MassUpdateInvId" />
+                        <div class="form-row group">
+                            <div class="form-group float-label col-12">
+                                <label for="MassUpdatePaymentDate">@Localizer["Payment Date"]</label>
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("MassUpdatePaymentDate"))
+                            </div>
+                        </div>
+                        <div class="form-row group">
+                            <div class="form-group float-label col-8">
+                                <label for="MassUpdateAwardType">@Localizer["Award Type"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "MassUpdateAwardType", textProperty = "AwardType", valueProperty = "AwardType", controller = "PatInventorAward", action = "GetSearchAwardTypeList", area = "Patent"})
+                            </div>
+                        </div>
+                        <div class="form-row group">
+                            <div class="form-group float-label col-6">
+                                <label for="MassUpdateAwardDateFrom">@Localizer["Award Date"]</label>
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("MassUpdateAwardDateFrom"))
+                            </div>
+
+                            <div class="form-group float-label col-6">
+                                <label for="MassUpdateAwardDateTo">@Localizer["To"]</label>
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("MassUpdateAwardDateTo"))
+                            </div>
+                        </div>
+                        <div class="form-row group">
+                            <div class="form-group col-md-auto">
+                                <label for="MassUpdatePaymentDateOption">@Localizer["Update"]</label><br />
+                                <input name="MassUpdatePaymentDateOption" type="radio" value="1" checked>
+                                <label>@Localizer["Empty Dates only"]</label><br />
+                                <input name="MassUpdatePaymentDateOption" type="radio" value="2">
+                                <label>@Localizer["Non-Empty Dates only"]</label><br />
+                                <input name="MassUpdatePaymentDateOption" type="radio" value="3">
+                                <label>@Localizer["Specific Date"]</label><br />
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("MassUpdateSpecificPaymentDate"))<br />
+                                <input name="MassUpdatePaymentDateOption" type="radio" value="4">
+                                <label>@Localizer["All"]</label><br />
+                            </div>
+                        </div>
+                        @if (controller == "PatInventorInv")
+                        {
+                            <div class="form-row group">
+                                <div class="form-group col-md-auto">
+                                    <label for="MassUpdateInventionInventorOnly">@Localizer["Inventors"]</label><br />
+                                    <input name="MassUpdateInventionInventorOnly" type="radio" value="1" >
+                                    <label>@Localizer["Invention Inventors Only"]</label><br />
+                                    <input name="MassUpdateInventionInventorOnly" type="radio" value="2" checked>
+                                    <label>@Localizer["All"]</label><br />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Update"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

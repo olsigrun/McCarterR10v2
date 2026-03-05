@@ -1,0 +1,47 @@
+﻿@model List<GMMatterCopySetting>
+@inject IStringLocalizer<MatterResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+   
+    var agentLabel = settings.LabelAgent;
+    var clientRefLabel = settings.LabelClientRef;
+    var clientLabel = settings.LabelClient;
+    var agentRefLabel = settings.LabelAgentRef;
+
+}
+<div class="row">
+    @{
+        foreach (var setting in Model)
+        {
+            var id = setting.CopySettingId;
+            var fieldDesc = setting.FieldDesc;
+
+            if (fieldDesc == "Agent")
+            {
+                fieldDesc = agentLabel;
+            }
+            else if (fieldDesc == "Agent Reference")
+            {
+                fieldDesc = agentRefLabel;
+            }
+            else if (fieldDesc == "Client")
+            {
+                fieldDesc = clientLabel;
+            }
+            else if (fieldDesc == "Client Reference")
+            {
+                fieldDesc = clientRefLabel;
+            }
+
+            fieldDesc = Localizer[fieldDesc].ToString();
+            <div class="col-md-4">
+                <input type="checkbox" class="k-checkbox" id="gmMatterCopy_@id" name="@id" @(setting.Copy ? "checked" : "")>
+                <label class="k-checkbox-label" for="gmMatterCopy_@id">
+                    @fieldDesc
+                </label>
+            </div>
+
+        }
+    }
+</div>

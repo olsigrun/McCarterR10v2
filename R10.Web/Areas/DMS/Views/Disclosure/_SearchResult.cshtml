@@ -1,0 +1,77 @@
+﻿@using Microsoft.AspNetCore.Mvc.Localization
+@inject IStringLocalizer<PatentResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    ViewBag.Title = Localizer["Search Results"];
+    ViewBag.Url = Url.Action("Search", "Disclosure").ToLower();
+    var detailsUrl = Url.Action("Detail", "Disclosure", new { id = "#: DMSId#", fromSearch = true });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+    var resultsGrid = "disclosureSearchResultGrid";
+    var container = "disclosureSearchResult";
+}
+
+<div id="@container">
+    <div class="mb-md-2 text-right">
+        <div class="row">
+            <div class="col-md-4 text-left">
+                <h3 class="page-title">@ViewData["Title"]</h3>
+            </div>
+            <div class="col-md mb-md-2 ml-md-3 pt-3 text-right cpiButtonsSearch">
+                <button class="btn btn-link cpiButtonSearch" data-url="@ViewBag.SearchUrl"><span class="fas fa-binoculars"></span> @Localizer["Back to Search"]</button>
+            </div>
+        </div>
+    </div>
+    @(Html.Kendo().Grid<DisclosureSearchResultViewModel>
+    ()
+    .Name(resultsGrid)
+    .Columns(columns =>
+    {
+    columns.Bound(d => d.DisclosureNumber).ClientHeaderTemplate($"<span>{Localizer[disclosureNumberLabel]}</span>").ClientTemplate(detailsLinkTemplate).Width(200);
+        columns.Bound(d => d.DisclosureStatus).Width(180).MinScreenWidth(475);
+    columns.Bound(d => d.DisclosureDate).Format("{0:dd-MMM-yyyy}").Width(160).MinScreenWidth(575);
+    columns.Bound(d => d.DisclosureTitle).MinScreenWidth(650);
+    columns.Bound(d => d.ClientCode).ClientHeaderTemplate($"<span>{Localizer[clientLabel]}</span>").Width(160).MinScreenWidth(800);
+    columns.Bound(d => d.Recommendation).Width(180).MinScreenWidth(900);
+    columns.Bound(d => d.Inventors).Width(240).MinScreenWidth(1100);
+    columns.Bound(d => d.CreatedBy).Hidden();
+    columns.Bound(d => d.UpdatedBy).Hidden();
+    columns.Bound(d => d.DateCreated).Format("{0:dd-MMM-yyyy}").Hidden();
+    columns.Bound(d => d.LastUpdate).Format("{0:dd-MMM-yyyy}").Hidden();
+    })
+    .ToolBar(tools => tools.Excel())
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(true).Refresh(true))
+    .Sortable()
+    .ColumnMenu()
+    .Excel(excel => excel.FileName("List.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "Disclosure")))
+    .DataSource(dataSource => dataSource
+    .Ajax()
+    .Events(events => events.RequestEnd("disclosurePage.searchResultGridRequestEnd"))
+    .PageSize(10)
+    .Read(read => read.Action("PageRead", "Disclosure")
+    .Data("page.gridMainSearchFilters('#disclosureSearchForm')"))
+    .Sort(sort => sort.Add(d => d.DisclosureNumber))
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+
+    <script>
+        var title = '@ViewBag.Title';
+        var url = '@ViewBag.Url';
+
+        $(document).ready(function () {
+            page.initializeSearchResultGrid(disclosurePage, "@resultsGrid");
+              page.breadCrumbs.addNode({
+                  name: '@container', label: title, url: url, refresh: true, updateHistory: true, refreshHandler: disclosurePage.refreshSearchResultGrid
+              });
+               $("#@container").find(".cpiButtonsSearch").cpiMainButtons();
+        });
+    </script>
+</div>
+
+

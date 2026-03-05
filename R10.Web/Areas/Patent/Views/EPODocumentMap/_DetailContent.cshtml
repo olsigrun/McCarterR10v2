@@ -1,0 +1,179 @@
+﻿@model PatEPODocumentMap
+@inject IStringLocalizer<PatentResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.MapId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="MapId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="MapName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="MapName" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="MapName"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="OrderOfEntry"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" disabled value="@Model.OrderOfEntry" />
+                    }
+                    else
+                    {
+                        @(Html.Kendo().NumericTextBox<int>()
+                            .Name("OrderOfEntry")
+                            .Value(Model.OrderOfEntry)
+                            .HtmlAttributes(new { style = "width: 100%", id = $"OrderOfEntry_{ViewBag.PageId}" })
+                            .Enable(!isReadOnly)
+                            .Format("#")
+                            .Decimals(0)
+                            .Min(0)
+                            )
+                        <span asp-validation-for="OrderOfEntry"></span>
+                    }
+                </div>
+            </div>
+            <div class="col col-sm-8 col-md-7 col-lg-6 col-xl-5">
+                <div class="form-group float-label">
+                    <label asp-for="FileName"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="FileName" asp-is-readonly="@isReadOnly" />
+                    <span asp-validation-for="FileName"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="Enabled" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="Enabled" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="Enabled"></span>
+                </div>
+            </div>
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <div class=" custom-control custom-checkbox">
+                        <input asp-for="StopProcessing" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                        <label asp-for="StopProcessing" class="custom-control-label">
+                        </label>
+                    </div>
+                    <span asp-validation-for="StopProcessing"></span>
+                </div>
+            </div>
+        </div>        
+    </div>
+    @if (!addMode)
+    {
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+            <li class="nav-item">
+                <a id="epoDocumentMapDetailGuideTab" href="#epoDocumentMapDetailGuideTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="epoDocumentMapDetailGuideTabContent" title="@Localizer["Mappings)"]">@Localizer["Mappings"]</a>
+            </li>
+        </ul>
+        <div class="tab-content detail">
+            <div class="tab-pane active show" id="epoDocumentMapDetailGuideTabContent" role="tabpanel" aria-labelledby="epoDocumentMapDetailGuideTab">
+                @(Html.Kendo().Grid<PatEPODocumentMapGuide>()
+                    .Name("epoDocumentMapGuideGrid")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(ma => ma.OrderOfEntry)
+                        .ClientTemplate($"<i class='fal fa-grip-lines sort-handler epoMapGuide-item-handler' title='{Localizer["Sort"]}'></i>")
+                        .ClientHeaderTemplate("&nbsp;")
+                        .Visible(fullModify)
+                        .Width(50);
+                        columns.Bound(ma => ma.GuideFileName)
+                        .Editable("epoDocumentMapPage.isGridColumnEditable")  
+                        .HtmlAttributes(fullModify ? new { @class = "editable-cell" } : null);                        
+                        columns.Command(command =>
+                        {
+                            if (detailPagePermission.CanDeleteRecord)
+                                command.Custom("Delete")
+                            .Click("function(e) {epoDocumentMapPage.deleteGridRow(e,this)}")
+                            .IconClass("k-icon fal fa-trash-alt")
+                            .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                            .HtmlAttributes(new { @class = "grid-action" });
+
+                        }).Width(10);
+                    })
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                    .ToolBar(toolbar =>
+                    {
+                        if (detailPagePermission.CanAddRecord && !addMode)
+                        {
+                            toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                        }
+                        if (detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                        {
+                            toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                            toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                        }
+                    })
+                    .Editable(editable => editable
+                        .Enabled(detailPagePermission.CanEditRecord && !detailPagePermission.CanEditRemarksOnly)
+                        .Mode(GridEditMode.InCell)
+                        .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false)
+                    )
+                    .Pageable(page => page.PageSizes(new int[] { 2, 5, 10 }).Refresh(true).Responsive(false))                    
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Batch(true)
+                        .PageSize(settings.MultipleEntitiesPageSize)
+                        .ServerOperation(false) //allow pending changes to persist when paging or sorting
+                        .Model(model =>
+                        {
+                            model.Id(ma => ma.GuideId);
+                            model.Field(ma => ma.OrderOfEntry).Editable(false);
+                            model.Field(ma => ma.GuideFileName).Editable(fullModify);
+                        })
+                        .Read(read => read.Action("GuidesRead", "EPODocumentMap", new { mapId = id }))
+                        .Update(update => update.Action("GuidesUpdate", "EPODocumentMap").Data($"{{mapId: {id}}}"))
+                        .Destroy(destroy => destroy.Action("GuideDelete", "EPODocumentMap"))
+                        .Events(events =>
+                        {
+                            events.Error("pageHelper.onGridError");
+                        })
+                    )
+                    .Events(events =>
+                    {
+                        events.DataBound("epoDocumentMapPage.setGridReadOnlyRow");
+                    })
+                    .HtmlAttributes(new { @class = "kendo-grid" })
+                    )
+                @(Html.Kendo().Sortable()
+                    .For("#epoDocumentMapGuideGrid")
+                    .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+                    .Cursor("grabbing")
+                    .Handler(".epoMapGuide-item-handler")
+                    .HintHandler("pageHelper.hint")
+                    .PlaceholderHandler("pageHelper.placeholder")
+
+                    .ContainerSelector("#epoDocumentMapGuideGrid tbody")
+                    .Events(events => events.Change($"function (e) {{ epoDocumentMapPage.onGridReorder(e, '{Url.Action("GuideReorder", "EPODocumentMap")}') }}"))
+                    )
+            </div>
+        </div>
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<script>
+    epoDocumentMapPage.editableGrids = [
+        {
+            title: '@Localizer["Mappings"]', name: 'epoDocumentMapGuideGrid', isDirty: false, filter: { mapId: '@Model.MapId'}, afterSubmit: epoDocumentMapPage.updateRecordStamps
+        }
+    ];
+</script>

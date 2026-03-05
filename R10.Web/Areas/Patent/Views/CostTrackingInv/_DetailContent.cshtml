@@ -1,0 +1,378 @@
+﻿@model PatCostTrackingInvDetailViewModel
+@inject IStringLocalizer<CostTrackingResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.CostTrackInvId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+    bool isLawFirm = !settings.IsCorporation;
+    // bool isTimeTrackerOn = settings.IsTimeTrackerOn && isLawFirm;
+    // bool isFromTimeTracker = Model.CostType != null && Model.CostType.Equals("Hours") && !(Model.BillingAttorneyId == null);
+    // bool isShowingTimeTrackerInfo = isTimeTrackerOn && isFromTimeTracker;
+
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var agentLabel = Localizer[settings.LabelAgent];
+    var agentNameLabel = Localizer[settings.LabelAgentName];
+    var descriptionLabel = Localizer["Description"];
+
+    var pageId = ViewData["PageId"];
+
+    //TODO: COMBOBOX PAGING KINDA BUGGY
+    //var enableComboPaging = false;
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var childImageViewModel = new ChildImageViewModel { ParentId = id, Area = "Patent", Controller = "CostTrackingInvImage", 
+    Permission = detailPagePermission, ActivePage = ViewBag.ActivePage, 
+    DocumentLink = "P|CostInv|CostTrackInvId|" + id.ToString(),
+    SharePointDocLibrary = SharePointDocLibrary.Patent,
+    SharePointDocLibraryFolder = SharePointDocLibraryFolder.InventionCostTracking,
+    SharePointRecKey = SharePointViewModelService.BuildInventionCostTrackingRecKey(Model.CaseNumber, Model.CostType, Model.InvoiceNumber, Model.InvoiceDate)
+    };
+    var copyOptions = ViewBag.CopyOptions;
+
+    var canAccessSharedAuxiliary = (await AuthService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+    var canAccessAuxiliary = (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessAuxiliary)).Succeeded;
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var isSharePointIntegrationOnInString = isSharePointIntegrationOn.ToString().ToLower();
+
+    var showDocuments = true;
+    if (settings.IsSharePointIntegrationOn && SharePointViewModelService.IsSharePointIntegrationMainScreenOnly)
+    {
+        showDocuments = false;
+    }
+}
+
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" :"Save")" delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."] data-
+="@Url.Action("GetInvInfo")">
+    <input type="hidden" asp-for="CostTrackInvId" />
+    <input type="hidden" name="OldCostType" value="@Model.CostType" />
+    <input type="hidden" name="CopyOptions" value="@(copyOptions ?? "")" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-12 col-sm-12 col-md-4 col-lg-4 col-xl-3">
+                <div class="form-group float-label">
+                    <label for="CaseNumber" class="required">@caseNumberLabel</label>
+                    @if (isReadOnly)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" disabled />
+                            <i cpi-button-link url="@Url.Action("DetailLink", "Invention", new { caseNumber = Model.CaseNumber })"></i>
+                        </div>
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "CaseNumber",
+                    defaultValue = Model.CaseNumber,
+                    controller = "Invention",
+                    enablePaging = enableComboPaging,
+                    pagingSize = comboPagingSize,
+                    valueMapper = "costTrackingInvPage.caseNumberDetailValueMapper",
+                    onChange = "function() {costTrackingInvPage.onCaseNumberChange(this);}",
+                    //required = true,
+                    validationMessage = Localizer["The Case Number field is required."].Value,
+                    limitToListMessage = Localizer["Please enter a valid Case Number."].Value,
+                    linkButtonURL = Url.Action("DetailLink", "Invention", new { caseNumber = "actualValue" })
+                    })
+                        ;
+                        <span asp-validation-for="CaseNumber"></span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label asp-for="InvTitle">@Localizer["Invention Title"]</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="InvTitle" disabled />
+                </div>
+            </div>
+        </div>
+    </div>
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="costTrackingInvTab" role="tablist">
+        <li class="nav-item">
+            <a id="costTrackingInvDetailCaseInfoTab" href="#costTrackingInvDetailCaseInfoTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="costTrackingInvDetailCaseInfoTabContent" aria-selected="true">@Localizer["Case Info"]</a>
+        </li>
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a id="costTrackingInvDetailRemarksTab" href="#costTrackingInvDetailRemarksTabContent" class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" data-toggle="tab" role="tab" aria-controls="costTrackingInvDetailRemarksTabContent">@Localizer["Remarks"]</a>
+            </li>
+        }
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="costTrackingInvDetailDocumentsTab" data-toggle="tab" role="tab" aria-controls="costTrackingInvDetailDocumentsTabContent" aria-selected="false" href="#costTrackingInvDetailDocumentsTabContent">@Localizer[showDocuments ? "Documents" : "Correspondence"]</a>
+            </li>
+        }
+    </ul>
+    <div class="tab-content detail">
+        <div class="tab-pane page-content active show cpiMainEntry" id="costTrackingInvDetailCaseInfoTabContent" aria-labelledby="costTrackingInvDetailCaseInfoTab" role="tabpanel">
+            <div class="form-row">
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="DisclosureStatus">@Localizer["Status"]</label>
+                        <input type="text" class="form-control form-control-sm" asp-for="DisclosureStatus" disabled />
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="AgentID">@agentLabel</label>
+                        @if (isReadOnly || !Model.CanModifyAgent)
+                        {
+                            <div class="d-flex">
+                                <input type="text" class="form-control form-control-sm" asp-for="AgentCode" disabled />
+                                @if (canAccessSharedAuxiliary)
+                                {
+                                    <i cpi-button-link url="@Url.Action("DetailLink", "Agent", new { area = "shared", id = Model.AgentID })"></i>
+                                }
+                            </div>
+
+                            @if (!Model.CanModifyAgent)
+                            {
+                                <input type="hidden" asp-for="AgentID" />
+                            }
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AgentWithLink("AgentID", agentLabel, agentNameLabel, Model.AgentID, Model.AgentCode, true, Localizer["City"].ToString(), Localizer["Country"].ToString()))
+                            <span asp-validation-for="AgentID"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group float-label">
+                        <label for="AgentID_@(pageId)_Name">@agentNameLabel</label>
+                        <input id="AgentID_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.AgentName) ? "" : Model.AgentName)" disabled="disabled" />
+                    </div>
+                </div>
+            </div>
+            @* @if (isShowingTimeTrackerInfo)
+            {
+            <div class="form-row">
+            <div class="col-md-3">
+            <div class="form-group float-label">
+            <label asp-for="BillingAttorneyId">@Localizer["Billing Attorney"]</label>
+            <div class="d-flex">
+            <input type="text" class="form-control form-control-sm" asp-for="BillingAttorneyCode" disabled />
+            @if (canAccessSharedAuxiliary)
+            {
+            <i cpi-button-link url="@Url.Action("DetailLink", "Attorney", new { area = "shared", id = Model.BillingAttorneyId })"></i>
+            }
+            </div>
+            </div>
+            </div>
+            <div class="col-md-6">
+            <div class="form-group float-label">
+            <label for="BillingAttorneyID_@(pageId)_Name">@Localizer["Billing Attorney Name"]</label>
+            <input id="BillingAttorneyID_@(pageId)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.BillingAttorneyName) ? "" : Model.BillingAttorneyName)" disabled="disabled" />
+            </div>
+            </div>
+            <div class="col-md-3">
+            <div class="form-group float-label">
+            <label asp-for="HourlyRate">@Localizer["Hourly Rate"]</label>
+            <div class="d-flex">
+            <input type="text" class="form-control form-control-sm" disabled value="@(((decimal)Model.HourlyRate).FormatToDisplay())" />
+            </div>
+            </div>
+            </div>
+            </div>
+            } *@
+            <div class="form-row mt-2">
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="CostType"></label>
+                        @if (isReadOnly)
+                        {
+                            <div class="d-flex">
+                                <input type="text" class="form-control form-control-sm" asp-for="CostType" disabled />
+                                @if (canAccessAuxiliary)
+                                {
+                                    <i cpi-button-link url="@Url.Action("DetailLink", "CostType", new { id = Model.CostType })"></i>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                        name: "CostType",
+                        labels: new string[] { Localizer["Cost Type"], descriptionLabel },
+                        columns: new string[] { "CostType", "Description" },
+                        defaultValue: Model.CostType,
+                        onSelect: "costTrackingInvPage.onCostTypeSelect",
+                        validationMessage: Localizer["The Cost Type field is required."]
+                        ))
+                            <span asp-validation-for="CostType"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="InvoiceNumber"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="InvoiceNumber" asp-is-readonly="@isReadOnly" />
+                        <span asp-validation-for="InvoiceNumber"></span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="InvoiceDate"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="InvoiceDate" disabled value="@(((DateTime?)Model.InvoiceDate).FormatToDisplay())" />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("InvoiceDate") { Value = addMode && copyOptions == null ? null : (DateTime?)Model.InvoiceDate, ValidationMessage = Localizer["The Invoice Date field is required."].Value })
+                            <span asp-validation-for="InvoiceDate"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="InvoiceAmount"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" disabled value="@(Model.InvoiceAmount.FormatToDisplay())" />
+                        }
+                        else
+                        {
+                            @(Html.Kendo().NumericTextBox<decimal>()
+                                .Name("InvoiceAmount")
+                                .Value(Model.InvoiceAmount)
+                                .HtmlAttributes(new { style = "width: 100%", id = $"InvoiceAmount_{ViewBag.PageId}" })
+                                .Enable(!isReadOnly)
+                                )
+                            <span asp-validation-for="InvoiceAmount"></span>
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="PayDate"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" disabled value="@(Model.PayDate.FormatToDisplay())" />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("PayDate") { Value = Model.PayDate })
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="CurrencyType"></label>
+                        @if (isReadOnly)
+                        {
+                            <div class="d-flex">
+                                <input type="text" class="form-control form-control-sm" asp-for="CurrencyType" disabled />
+                                @if (canAccessAuxiliary)
+                                {
+                                    <i cpi-button-link url="@Url.Action("DetailLink", "CurrencyType", new { area = "shared", id = Model.CurrencyType })"></i>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.CurrencyWithLink("CurrencyType", Localizer["Currency Type"], descriptionLabel, Model.CurrencyType, true))
+                        }
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="ExchangeRate"></label>
+                        <div class="d-flex">
+                            <input type="number" min="0" id="CurrencyType_costTrackingInvDetail_Name" class="form-control form-control-sm" asp-for="ExchangeRate" asp-is-readonly="@isReadOnly" />
+                            <span asp-validation-for="ExchangeRate"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="form-group float-label">
+                        <label asp-for="NetCost"></label>
+                        <input type="text" class="form-control form-control-sm" disabled value="@(((decimal)Model.NetCost).FormatToDisplay())" />
+                    </div>
+                </div>
+            </div>
+        </div>
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane page-content" id="costTrackingInvDetailRemarksTabContent" role="tabpanel" aria-labelledby="costTrackingInvDetailRemarksTab">
+                <div class="form-row">
+                    <div class="col cpiMainEntry">
+                        <textarea rows="12" class="form-control form-control-sm" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks"></textarea>
+                        <span asp-validation-for="Remarks"></span>
+                    </div>
+                </div>
+            </div>
+        }
+        @if (!addMode)
+        {
+            <div class="tab-pane" id="costTrackingInvDetailDocumentsTabContent" role="tabpanel" aria-labelledby="costTrackingInvDetailDocumentsTab">
+                @if (showDocuments)
+                {
+                    @await Component.InvokeAsync("Documents", new MainDocumentOptions
+            {
+            SystemType = SystemTypeCode.Patent,
+            ParentKey = "CostTrackInvId",
+            ScreenCode = ScreenCode.CostTracking,
+            ParentValue = id,
+            ChildImageViewModel = childImageViewModel,
+            })
+
+                }
+                else
+                {
+                    @await Component.InvokeAsync("GridDocsOut", new { systemType = SystemTypeCode.Patent, parentKey = "CostTrackInvId", screenCode = ScreenCode.CostTracking, parentValue = id })
+                }
+            </div>
+        }
+        @if (!addMode)
+        {
+            <div class="content-stamp">
+                <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+            </div>
+        }
+    </div>
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+<script>
+    costTrackingInvPage.init(@addMode.ToString().ToLower(), @isSharePointIntegrationOnInString);
+    pageHelper.showInventionLink('@pageId', '@Localizer["Invention"]', @(isReadOnly ? "true" : "false"));
+</script>
+@* @if (!isReadOnly)
+{
+    <script>
+    //attempt to fix the kendo loading issue
+     $(document).ready(function () {
+         const countryDropdown = $("#Country_costTrackingDetail").closest("span.k-combobox");
+         if (countryDropdown.length === 0) {
+              const nodes = cpiBreadCrumbs.getNodes();
+             if (nodes.length > 0 && nodes[nodes.length - 1].name === "costTrackingDetail") {
+                 const url = location.origin + nodes[nodes.length - 1].url.replace("recid",@id);
+                 location.href = url;
+             }
+             else {
+                 location.reload();
+             }
+         }
+     });
+    </script>
+} *@

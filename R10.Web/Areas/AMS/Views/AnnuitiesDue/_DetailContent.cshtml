@@ -1,0 +1,461 @@
+﻿@model AMSDueDetailViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var id = Model.DueID;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var clientDataTabLabel = Localizer[$"{settings.LabelClient} Data"];
+
+    var pageId = ViewData["PageId"];
+
+    //SETTINGS USED TO TOGGLE DISPLAY IN THIS PAGE:
+    var isCorporation = settings.IsCorporation;
+    var portfolioHasRemarks = settings.PortfolioHasRemarks;
+    var hasServiceFee = settings.HasServiceFee;
+    var hasVAT = settings.HasVAT;
+    //PortfolioHasCostToExpiration SETTING IS ONLY FOR TOGGLING CTE DISPLAY IN PORTFOLIO REVIEW AND REMINDERS
+    var showCostToExpiration = true; //settings.PortfolioHasCostToExpiration;
+    var showExchangeRate =settings.HasCPIExchangeRate;
+    var hasConfirmation = settings.HasConfirmation;
+    var hasAgentResp = settings.HasAgentResp;
+}
+
+    <form cpi-detail-form>
+        <input type="hidden" asp-for="DueID" />
+        <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+        <div class="page-content cpiMainEntry">
+            <div class="form-row">
+                <div class="col-12 col-sm-7 col-md-5 col-lg-4 col-xl-4">
+                    <div class="form-group float-label">
+                        <label for="CaseNumber" class="required">@caseNumberLabel</label>
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" disabled />
+                            <i cpi-button-link url="@Url.Action("DetailLink", "Main", new { id = Model.AnnID })"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-2 col-md-2 col-lg-2 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="Country"></label>
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="Country" disabled />
+                            @*<i cpi-button-link url="@Url.Action("DetailLink", "Main", new { id = Model.AnnID })"></i>*@
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3 col-md-2 col-lg-2 col-xl-2">
+                    <div class="form-group float-label">
+                        <label asp-for="SubCase"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="SubCase" disabled />
+                    </div>
+                </div>
+                <div class="col-6 col-sm-2 col-md-3 col-lg-2 col-xl-2 order-sm-5 order-md-4">
+                    <div class="form-group float-label">
+                        <label asp-for="CPICaseType"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="CPICaseType" disabled />
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3 col-md-3 col-lg-2 col-xl-2 order-10 order-sm-6 order-md-6 order-lg-5">
+                    <div class="form-group float-label">
+                        <label asp-for="CPIStatus"></label>
+                        <input type="text" class="form-control form-control-sm" asp-for="CPIStatus" disabled />
+                    </div>
+                </div>
+                <div class="col-12 col-sm-7 col-md-9 col-lg-12 order-11 order-sm-4 order-md-5 order-lg-6">
+                    <div class="form-group float-label">
+                        <label asp-for="CPITitle"></label>
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="CPITitle" disabled />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist" id="annuitiesDueDetailTab">
+            <li class="nav-item">
+                <a id="annuitiesDueDetailInfoTab" href="#annuitiesDueDetailInfoTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="annuitiesDueDetailInfoTabContent" aria-selected="true">@Localizer["Annuity Info"]</a>
+            </li>
+            <li class="nav-item">
+                <a id="annuitiesDueDetailCPiDataTab" href="#annuitiesDueDetailCPiDataTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="annuitiesDueDetailCPiDataTabContent" aria-selected="true">@Localizer["CPI Data"]</a>
+            </li>
+            <li class="nav-item">
+                <a id="annuitiesDueDetailClientDataTab" href="#annuitiesDueDetailClientDataTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="annuitiesDueDetailClientDataTabContent" aria-selected="true">@clientDataTabLabel</a>
+            </li>
+            <li class="nav-item">
+                <a id="annuitiesDueDetailInstructionHistoryTab" href="#annuitiesDueDetailInstructionHistoryTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="annuitiesDueDetailInstructionHistoryTabContent" aria-selected="true">@Localizer["Instruction History"]</a>
+            </li>
+            @if (Model.UseDecisionMgt)
+            {
+                <li class="nav-item">
+                    <a id="annuitiesDueDetailDecisioMgtTab" href="#annuitiesDueDetailDecisionMgtTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="annuitiesDueDetailDecisionMgtTabContent" aria-selected="true">@Localizer["Decision Management"]</a>
+                </li>
+            }
+            <li class="nav-item">
+                <a id="annuitiesDueDetailCorrespondenceTab" href="#annuitiesDueDetailCorrespondenceTabContent" class="nav-link" data-toggle="tab" role="tab" aria-controls="annuitiesDueDetailCorrespondenceTabContent" aria-selected="false">@Localizer["Correspondence"]</a>
+            </li>
+        </ul>
+        <div class="tab-content detail">
+            <div class="tab-pane page-content  active show" id="annuitiesDueDetailInfoTabContent" aria-labelledby="annuitiesDueDetailInfoTab" role="tabpanel">
+                <div class="form-row">
+                    <div class="col-12 col-sm-12 col-md-6 col-lg-5 col-xl-4 pb-2">
+                        <div class="form-row">
+                            <div class="col-6 ">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIAppNo"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIAppNo" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 ">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIFilDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIFilDate" disabled value="@(Model.CPIFilDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="col-6 ">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIPatNo"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIPatNo" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 ">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIIssDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIIssDate" disabled value="@(Model.CPIIssDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-12 col-md-6 col-lg-7 col-xl-8">
+                        <div class="form-row">
+                            <div class="col-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="PaymentType"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="PaymentType" disabled />
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="AnnuityNoDue"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="AnnuityNoDue" disabled />
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="AnnuityYear"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="AnnuityYear" disabled />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="col-6 col-xl-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="AnnuityDueDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="AnnuityDueDate" disabled value="@((Model.AnnuityDueDate).FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="AnnuityCost"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="AnnuityCost" disabled value="@($"{(Model.AnnuityCost).FormatToDisplay()}{Model.AnnuityCostFlag}")" />
+                                </div>
+                            </div>
+                            @if (showExchangeRate)
+                            {
+                                <div class="col-6 col-xl-3">
+                                    <div class="form-group float-label">
+                                        <label asp-for="CPIExchangeRate"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="CPIExchangeRate" disabled value="@((Model.CPIExchangeRate ?? 0).FormatToDisplay())" />
+                                    </div>
+                                </div>
+                                <div class="col-6 col-xl-3">
+                                    <div class="form-group float-label">
+                                        <label asp-for="CPIExchangeRateAmt"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="CPIExchangeRateAmt" disabled value="@((Model.CPIExchangeRateAmt ?? 0).FormatToDisplay())" />
+                                    </div>
+                                </div>
+                            }
+                            <div class="col-6 col-xl-3">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIExpireDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIExpireDate" disabled value="@((Model.CPIExpireDate).FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                @if (showCostToExpiration)
+                                {
+                                    <div class="form-group float-label">
+                                        <label asp-for="CostToExpiration"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="CostToExpiration" disabled value="@((Model.CostToExpiration).FormatToDisplay())" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                @if (hasServiceFee)
+                                {
+                                    <div class="form-group float-label">
+                                        <label asp-for="ServiceFee"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="ServiceFee" disabled value="@((Model.ServiceFee).FormatToDisplay())" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                @if (hasVAT)
+                                {
+                                    <div class="form-group float-label">
+                                        <label asp-for="VATAmount"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="VATAmount" disabled value="@((Model.VATAmount).FormatToDisplay())" />
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane page-content" id="annuitiesDueDetailCPiDataTabContent" aria-labelledby="annuitiesDueDetailCPiDataTab" role="tabpanel">
+                <div class="form-row">
+                    <div class="col-12 col-md-6">
+                        <div class="form-row pb-2">
+                            <div class="col-12">
+                                <h5>@Localizer["Instruction"]</h5>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIClientCode"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIClientCode" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIInstructionType"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIInstructionType" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIInstructionDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIInstructionDate" disabled value="@(Model.CPIInstructionDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row pb-2">
+                            <div class="col-12">
+                                <h5>@Localizer["Invoice Info"]</h5>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIInvoiceNo"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIInvoiceNo" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIInvoiceDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIInvoiceDate" disabled value="@(Model.CPIInvoiceDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5 offset-6 offset-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIInvoicePaidDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIInvoicePaidDate" disabled value="@(Model.CPIInvoicePaidDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="form-row pb-2">
+                            <div class="col-12">
+                                <h5>@Localizer["Payments and Receipts"]</h5>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIPaymentDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIPaymentDate" disabled value="@(Model.CPIPaymentDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPIReceiptPostDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIReceiptPostDate" disabled value="@(Model.CPIReceiptPostDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row pb-2">
+                            <div class="col-12">
+                                <h5>@Localizer["Settlement Info"]</h5>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPISettleNo"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPISettleNo" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPISettleDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPISettleDate" disabled value="@(Model.CPISettleDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPISettleAmount"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPISettleAmount" disabled value="@(Model.CPISettleAmount.FormatToDisplay())" />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="CPISettlePaidDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPISettlePaidDate" disabled value="@(Model.CPISettlePaidDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane page-content" id="annuitiesDueDetailClientDataTabContent" aria-labelledby="annuitiesDueDetailClientDataTab" role="tabpanel">
+                <div class="form-row">
+                    <div class="col-12 col-md-6">
+                        <div class="form-row pb-2">
+                            <div class="col-12">
+                                <h5>@clientLabel</h5>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label for="CPIClient">@clientLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="CPIClient" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label for="ClientRef">@clientRefLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientRef" disabled />
+                                </div>
+                            </div>
+                            <div class="col-12 col-xl-10">
+                                <div class="form-group float-label">
+                                    <label for="ClientName">@clientNameLabel</label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientName" disabled />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row pb-2">
+                            <div class="col-12">
+                                <h5>@Localizer["Instruction"]</h5>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="ClientInstruction"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientInstruction" disabled />
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="ClientInstructionDate"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientInstructionDate" disabled value="@(Model.ClientInstructionDate.FormatToDisplay())" />
+                                </div>
+                            </div>
+                            @if (!isCorporation)
+                            {
+                                <div class="col-6 col-xl-5 pt-3 text-right">
+                                    <div class="form-group float-label">
+                                        <div class=" custom-control custom-checkbox">
+                                            <input asp-for="PayBeforeSending" class="custom-control-input" asp-is-readonly=true />
+                                            <label asp-for="PayBeforeSending" class="custom-control-label">
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-xl-5">
+                                    <div class="form-group float-label">
+                                        <label asp-for="ClientPaymentDate"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="ClientPaymentDate" disabled value="@(Model.ClientPaymentDate.FormatToDisplay())" />
+                                    </div>
+                                </div>
+                            }
+                            <div class="col-6 col-xl-5 offset-6 offset-xl-5">
+                                <div class="form-group float-label">
+                                    <label asp-for="ClientInstructionSentToCPI"></label>
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientInstructionSentToCPI" disabled value="@(Model.ClientInstructionSentToCPI.FormatToDisplay())" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        @if (portfolioHasRemarks)
+                        {
+                            <div class="form-row pb-2">
+                                <div class="col-12">
+                                    <h5>@Localizer["Instruction Remarks"]</h5>
+                                </div>
+                                <div class="col-12 col-xl-10">
+                                    <div class="form-group float-label">
+                                        <label asp-for="ClientInstrxRemarks"></label>
+                                        <textarea rows="3" class="form-control form-control-sm" asp-for="ClientInstrxRemarks" asp-is-readonly=true></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @if (hasConfirmation || hasAgentResp)
+                        {
+                            <div class="form-row pb-2">
+                                <div class="col-12">
+                                    <h5>@Localizer["Letter Sent"]</h5>
+                                </div>
+                                @if (hasConfirmation)
+                                {
+                                    <div class="col-6 col-xl-5">
+                                        <div class="form-group float-label">
+                                            <label asp-for="ClientReceiptLetterSentDate"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="ClientReceiptLetterSentDate" disabled value="@(Model.ClientReceiptLetterSentDate.FormatToDisplay())" />
+                                        </div>
+                                    </div>
+                                }
+                                @if (hasAgentResp)
+                                {
+                                    <div class="col-6 col-xl-5">
+                                        <div class="form-group float-label">
+                                            <label asp-for="ClientInstructionSentToAgent"></label>
+                                            <input type="text" class="form-control form-control-sm" asp-for="ClientInstructionSentToAgent" disabled value="@(Model.ClientInstructionSentToAgent.FormatToDisplay())" />
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane" id="annuitiesDueDetailInstructionHistoryTabContent" aria-labelledby="annuitiesDueDetailInstructionHistoryTab" role="tabpanel">
+                @await Html.PartialAsync("_InstructionHistory", Model.DueID, new ViewDataDictionary(this.ViewData) { { "PopUp", false } })
+            </div>
+            @if (Model.UseDecisionMgt)
+            {
+                <div class="tab-pane" id="annuitiesDueDetailDecisionMgtTabContent" aria-labelledby="annuitiesDueDetailDecisionMgtTab" role="tabpanel">
+                    @await Html.PartialAsync("_DecisionManagement", Model.DueID, new ViewDataDictionary(this.ViewData) { { "PopUp", false } })
+                </div>
+            }
+            <div class="tab-pane" id="annuitiesDueDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="annuitiesDueDetailCorrespondenceTab">
+                @await Component.InvokeAsync("GridDocsOut", new { systemType = "A", parentKey = "DueId", parentValue = id, screenCode = "ams" })
+            </div>
+            <div class="content-stamp">
+                <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+            </div>
+        </div>
+    </form>
+
+    <script>    
+        $(document).ready(function () {
+            @(ViewBag.ActivePage).init();
+        });
+    </script>

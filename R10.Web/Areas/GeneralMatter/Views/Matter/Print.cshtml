@@ -1,0 +1,140 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@model GMMatterPrintViewModel
+
+@{
+    Layout = "";
+    var settings = await Settings.GetSetting();
+
+    var isProductsOn = settings.IsProductsOn && settings.IsCorporation;
+    var isCustomFieldsOn = settings.IsShowCustomFieldOn;
+    var customFieldsLabel = settings.GmCustomFieldsTabLabel;
+    var keywordLabel = settings.LabelKeyword ?? "Keywords";
+}
+<form method="post"
+      id="ReportCriteriaForm"
+      data-url="@ViewBag.Url">
+    <div class="col-sm-12">
+        <div class="row">
+            <div class="col-sm-6" style="text-align:left">
+                <div class="form-group">
+                    <input asp-for="PrintOtherParties" type="checkbox" checked />
+                    <label>@Localizer["Other Parties"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintTrademarks" type="checkbox" checked />
+                    <label>@Localizer["Trademarks"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintPatents" type="checkbox" checked />
+                    <label>@Localizer["Patents"]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintActions" asp-for="PrintActions" type="checkbox" onchange="PrintActionChanged();" checked />
+                    <label>@Localizer["Actions"]</label>
+                </div>
+                <div class="form-group">
+                    <input class="ActionDependence" asp-for="PrintDueDateRemarks" type="checkbox" checked />
+                    <label>@Localizer["Due Date Remarks"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintGenDocs" type="checkbox" checked />
+                    <label>@Localizer["Correspondence"]</label>
+                </div>
+                @if (isProductsOn)
+                {
+                    <div class="form-group">
+                        <input asp-for="PrintProducts" type="checkbox" checked />
+                        <label>@Localizer["Products"]</label>
+                    </div>
+                }
+            </div>
+            <div class="col-sm-6" style="text-align:left">
+                <div class="form-group">
+                    <input asp-for="PrintRemarks" type="checkbox" checked />
+                    <label>@Localizer["Remarks"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintKeywords" type="checkbox" checked />
+                    <label>@Localizer[keywordLabel]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintCost" type="checkbox" checked />
+                    <label>@Localizer["Cost"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRelatedMatter" type="checkbox" checked />
+                    <label>@Localizer["Related Cases"]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintImage" asp-for="PrintImage" type="checkbox" onchange="PrintImageChanged();" checked />
+                    <label>@Localizer["Documents"]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintImageDetail" asp-for="PrintImageDetail" type="checkbox" onchange="PrintImageDetailChanged();" />
+                    <label>@Localizer["Show Image"]</label>
+                </div>
+                @if (isCustomFieldsOn)
+                {
+                    <div class="form-group">
+                        <input asp-for="PrintCustomFields" type="checkbox" checked />
+                        <label>@Localizer[customFieldsLabel]</label>
+                    </div>
+                }
+
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12" hidden>
+        <div class="form-group">
+            <label for="ReportFormat">@Localizer["Report Format"]</label>
+            <input id="ReportFormat" asp-for="ReportFormat" />
+        </div>
+        <div class="form-group">
+            <label>@Localizer["IDs"]</label>
+            <input id="IDs" asp-for="IDs" type="text" value="" />
+        </div>
+        <div class="form-group">
+            <input id="DownloadName" type="text" value="@ViewBag.DownloadName" />
+        </div>
+    </div>
+</form>
+<script>
+    $(document).ready(function () {
+        PrintActionChanged();
+        PrintImageChanged();
+        PrintImageDetailChanged();
+    });
+
+    function PrintActionChanged() {
+        var actionDependences = document.querySelectorAll('.ActionDependence');
+
+        if (document.getElementById("PrintActions").checked || document.getElementById("PrintActionsAll").checked) {
+            actionDependences.forEach(element => {
+                element.removeAttribute("disabled");
+            });
+        }
+        else {
+            actionDependences.forEach(element => {
+                element.setAttribute("disabled", "disabled");
+            });
+        }
+
+    }
+
+    const printImageDetail = document.getElementById("PrintImageDetail");
+    const printImage = document.getElementById("PrintImage");
+
+    function PrintImageChanged() {
+        if (!printImage.checked) {
+            printImageDetail.checked = false;
+        }
+    }
+
+    function PrintImageDetailChanged() {
+        if (printImageDetail.checked) {
+            printImage.checked = true;
+        }
+    }
+</script>

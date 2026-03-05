@@ -1,0 +1,93 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var actionColumnHeaderTemplate = $"<span>{Localizer["Patent Office Action"]}</span><br><span>{Localizer["Your Action"]}</span>";
+    var actionColumnDetailTemplate = "<span>#: PLAction#</span><br><span>#: PMSAction#</span>";
+
+    var undoColumnHeaderTemplate = $"<span>{Localizer["Reverted On"]}</span><br><span>{Localizer["Reverted By"]}</span>";
+    var undoColumnDetailTemplate = "<span>#if (UndoDate === null){# #}else{#=kendo.toString(UndoDate,'dd-MMM-yyyy')#}#</span><br><span>#: UndoUserId#</span>";
+}
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="form-group float-label">
+            <label>@Localizer["Show"]</label>
+            @(Html.Kendo().ComboBox()
+                  .Name("RevertType")
+                  .DataTextField("Text")
+                  .DataValueField("Value")
+                  .BindTo(new List<SelectListItem>()
+                  {
+                      new SelectListItem()
+                      {
+                          Text = Localizer["Un-Reverted"],
+                          Value = "0"
+                      },
+                      new SelectListItem()
+                      {
+                          Text = Localizer["Reverted"],
+                          Value = "1"
+                      },
+                      new SelectListItem()
+                      {
+                          Text = Localizer["All"],
+                          Value = "2"
+                      }
+                  })
+                  .Value("0")
+                  .Events(e =>
+                  {
+                      e.Change("patCountryAppPage.rtsActionUpdHistory_RevertTypeChange");
+                  })
+                  .HtmlAttributes(new { style = "width: 100%", id = "RevertType_rtsActionUpdHistory" })
+                  )
+            
+        </div>
+
+    </div>
+    <div class="col-md-4">
+        <div class="form-group float-label">
+            <label>@Localizer["Update Batch"]</label>
+            @await Component.InvokeAsync("ComboBox", new
+            {
+                name = "JobId", textProperty = "ChangeDate", valueProperty = "JobId", action = "GetActionUpdHistoryBatches", controller = "RTSInfo", area = "Patent", screen = "rtsActionUpdHistory",
+                onChange = "patCountryAppPage.rtsGetActionUpdHistory_ChangeDateChange", data = $"{{plAppId: {@ViewBag.PLAppId}, revertType: patCountryAppPage.rtsGetActionUpdHistory_RevertType()}}"
+            })
+        </div>
+
+    </div>
+    <div class="col-md">
+        <input type="hidden" name="PLAppId" value="@ViewBag.PLAppId" id="rtsActionUpdHistory_plAppId" />
+        @if ((bool)ViewBag.CanUndo)
+        {
+            <a class="nav-link page-nav d-none" id="rtsActionUpdHistory_undo" href="#" data-url="@Url.Action("ActionUpdHistoryUndo", "RTSInfo")">
+                <i class="fal fa-undo"></i>
+                <span>@Localizer["Undo Batch"]</span>
+            </a>
+        }
+    </div>
+</div>
+
+<div>
+    @(Html.Kendo().Grid<RTSSearchActionUpdHistoryDTO>().Name("rtsActionUpdHistoryGrid")
+                                                  .Columns(columns =>
+                                                  {
+                                                      columns.Bound(a => a.ChangeDate).Format("{0:dd-MMM-yyyy hh:mm:ss tt}");
+                                                      columns.Bound(a => a.PLAction).ClientHeaderTemplate(actionColumnHeaderTemplate).ClientTemplate(actionColumnDetailTemplate);
+                                          //columns.Bound(a => a.UndoDate).Format("{0:dd-MMM-yyyy}");
+                                          columns.Bound(a => a.UndoUserId).ClientHeaderTemplate(undoColumnHeaderTemplate).ClientTemplate(undoColumnDetailTemplate);
+                                                  })
+                                                  .Pageable()
+                                                  .Sortable(sort => sort.AllowUnsort(false))
+                                                  .AutoBind(true)
+                                                  .DataSource(dataSource => dataSource
+                                                      .Ajax()
+                                                      .Read(create => create.Action("GetActionUpdHistoryData", "RTSInfo", new { Area = "Patent", plAppId = ViewBag.PLAppId }).Data("patCountryAppPage.rtsActionUpdHistoryFilter"))
+                                                      .Events(events =>
+                                                      {
+                                                          events.Error("pageHelper.onGridError");
+                                                      })
+                                                  )
+                                                  .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+    <script>patCountryAppPage.rtsActionUpdHistorySetBtns();</script>
+</div>

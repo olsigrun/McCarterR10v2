@@ -1,0 +1,74 @@
+﻿@model List<PatSearchEmailDTO>
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var counter = 0;
+}
+<table class="patent-search-table">
+    <thead style="background-color: #8a9197;color: white;">
+        <tr>
+            <th class="patent-search-th">
+                @Localizer["Title"]
+            </th>
+            <th class="patent-search-th" style="width:10%">
+                @Localizer["Country"]
+            </th>
+
+            <th class="patent-search-th" style="width:10%">
+                @Localizer["Application No."]
+            </th>
+            <th class="patent-search-th" style="width:10%">
+                @Localizer["Filing Date"]
+            </th>
+            <th class="patent-search-th">
+                @Localizer["Owners"]
+            </th>
+            <th class="patent-search-th">
+                @Localizer["Inventors"]
+            </th>
+        </tr>
+    </thead>
+    @foreach (var item in Model)
+    {
+        counter++;
+        <tr style="background-color: @(counter % 2==0 ? "rgba(116, 112, 114, 0.08)" : "white")">
+            <td class="patent-search-td">
+                <a href='@item.LinkUrl' target='_blank'>@item.Title</a>
+            </td>
+            <td class="patent-search-td">
+                <span>@item.Country</span>
+            </td>
+            <td class="patent-search-td">
+                <span>@item.AppnoOrig</span>
+            </td>
+            <td class="patent-search-td">
+                <span>@item.AppDate</span>
+            </td>
+            <td class="patent-search-td">
+                <span>@item.Owners</span>
+            </td>
+            <td class="patent-search-td">
+                <span>@item.Inventors</span>
+            </td>
+
+        </tr>
+    }
+</table>
+<style>
+    .patent-search-table {
+        border: 1px solid rgba(116, 112, 114, 0.08);
+        border-collapse: collapse;
+        font-size: 15px;
+    }
+
+    .patent-search-th {
+        border-left: 1px solid white;
+        border-collapse: collapse;
+        padding: 3px;
+    }
+
+    .patent-search-td {
+        border: 1px solid rgba(116, 112, 114, 0.08);
+        border-collapse: collapse;
+        padding: 5px;
+    }
+</style>

@@ -1,0 +1,33 @@
+﻿@inject IStringLocalizer<PatentResource> Localizer
+@using Newtonsoft.Json.Linq;
+@using Microsoft.EntityFrameworkCore;
+@inject IPacQuestionnaireService questionGroupService
+@{
+    List<PacQuestionTabViewModel> questionTabs = new List<PacQuestionTabViewModel>();
+    questionTabs = await questionGroupService.PacQuestionGroups                                
+                                .OrderBy(g => g.OrderOfEntry)
+                                .Select(r => new PacQuestionTabViewModel { 
+                                    GroupName = r.GroupName.Replace(" ", ""), 
+                                    TabLabel = r.GroupName, 
+                                    GroupId = r.GroupId 
+                                })
+                                .ToListAsync();
+}
+<li class="nav-item">
+    <a class="nav-link active" id="pacClearanceSearchMainTab" data-toggle="tab" href="#pacClearanceSearchMainTabContent" role="tab" aria-controls="pacClearanceSearchMainTabContent" aria-selected="true" title="@Localizer["Case Info"]">@Localizer["Case Info"]</a>
+</li>
+
+@{
+    for (var tabNo = 0; tabNo < questionTabs.Count; tabNo++)
+    {
+        var groupName = questionTabs[tabNo].GroupName + "Search";
+        var tabLabel = questionTabs[tabNo].TabLabel;
+        <li class="nav-item">
+                    <a class="nav-link" data-toggle="tab" id="@groupName" href="#@(groupName)Content" role="tab" aria-controls="@(groupName)Content" aria-selected="false" title="@Localizer[tabLabel]">@Localizer[tabLabel]</a>
+        </li> 
+    } 
+}
+
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="pacClearanceSearchOtherInfoTab" href="#pacClearanceSearchOtherInfoTabContent" role="tab" aria-controls="pacClearanceSearchOtherInfoTabContent" aria-selected="false" title="@Localizer["Other Info"]">@Localizer["Other Info"]</a>
+</li>

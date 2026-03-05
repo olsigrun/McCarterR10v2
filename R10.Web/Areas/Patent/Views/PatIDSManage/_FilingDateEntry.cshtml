@@ -1,0 +1,75 @@
+﻿@model R10.Web.Areas.Patent.ViewModels.IDSMassUpdateViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+
+<div class="modal fade" id="patIDSUpdateFilDateDialog" data-backdrop="static" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="UpdateFilDate" asp-controller="PatIDSManage">
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["IDS Date Filed - Mass Update"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body py-1">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="AppId" />
+                        <input type="hidden" asp-for="RecordType" />
+
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="form-group float-label">
+                                    <label asp-for="FilDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDate") { })
+                                </div>
+                            </div>
+
+                            <div class="col-12 mb-3">
+                                <p class="mb-0 mt-1" style="font-size: .8rem">@Localizer["Update"]</p>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="FilDateType" id="FilDateType_1" value="1" checked>
+                                    <label class="form-check-label mt-0" for="FilDateType_1">
+                                        @Localizer["Empty Dates only"]
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="FilDateType" id="FilDateType_2" value="2">
+                                    <label class="form-check-label mt-0" for="FilDateType_2">
+                                        @Localizer["Non-Empty Dates only"]
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="FilDateType" id="FilDateType_4" value="4">
+                                    <label class="form-check-label mt-0" for="FilDateType_2">
+                                        @Localizer["Specific Date"]
+                                    </label>
+                                    <div>
+                                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("SpecificFilDate") { })
+                                    </div>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="FilDateType" id="FilDateType_3" value="3">
+                                    <label class="form-check-label mt-0" for="FilDateType_3">
+                                        @Localizer["All"]
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div class="modal-footer-buttons">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Update"]</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+

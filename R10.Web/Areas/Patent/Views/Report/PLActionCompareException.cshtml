@@ -1,0 +1,229 @@
+﻿@using  R10.Web.Areas.Patent.ViewModels.Report
+@using  R10.Web.Areas
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@model PLActionCompareExceptionViewModel
+@{
+    var title = Localizer["Action Compare Exception"];
+    ViewData["Title"] = title;
+    ViewData["ActivePage"] = "ReportCriteriaPage";
+
+    var screen = "pLActionCompareException";
+    ViewBag.PageId = "PLActionCompareException";
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Patent);
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? settings.LabelClientMatter : settings.LabelCaseNumber;
+    var oldCaseNumberLabel = settings.LabelOldCaseNumber;
+    var ownerLabel = settings.LabelOwner;
+    var ownerNameLabel = settings.LabelOwnerName;
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+    var clientRefLabel = settings.LabelClientRef;
+    var agentLabel = settings.LabelAgent;
+    var agentNameLabel = settings.LabelAgentName;
+    var agentRefLabel = settings.LabelAgentRef;
+    var attorneyLabel = "Attorney";
+    var attorneyNameLabel = "Attorney Name";
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var partialViewModel = new ReportPartialLookUpViewModel { Controller = "PLActionCompareExceptionLookUp", Area = "Patent" };
+    var reportPageOption = new ReportPageOption { CanPrint = true, CanEmail = true, CanSave = false, CanLoad = false, CanClear = true, Url = ViewBag.Url };
+}
+
+<style>
+    .input-validation-error {
+        border-color: red;
+    }
+</style>
+
+
+<div class="page-main">
+    <form method="post"
+          id="ReportCriteriaForm"
+          data-url="@ViewBag.Url"
+          data-search-url="@ViewBag.SearchUrl"
+          data-email-report-url="@Url.Action("EmailPLActionCompareException","Report", new { Area = "Patent", subjectTitle = title})"
+          >
+        <div class="container-fluid page-header">
+            <div class="row">
+                <div class="row col-md-8 col-lg-9" style="padding:0px 0px 0px 0px; margin:0px 0px 0px 0px">
+                    <h2>@title</h2>
+                    <div class="col-1"></div>
+                    <div>
+                        <div class="form-group vertical-center">
+                            <label for="ReportFormat">@Localizer["Report Format"]</label>
+                            @(Html.Kendo().DropDownList()
+                            .Name("ReportFormat")
+                            .HtmlAttributes(new { style = "width: 100px" })
+                            .BindTo(Html.GetEnumSelectList<ReportOutputType>().Where(e=>Int32.Parse(e.Value)==0|| Int32.Parse(e.Value)==2))
+                            .Events(events => events.Open("function() {this.element.getKendoDropDownList().list.find('li.k-item').first().hide();}"))
+                            )
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 col-lg-3" style="padding:0px 15px 0px 0px; margin:0px 0px 0px 0px">
+                    @await Component.InvokeAsync("ReportPageNavLinks", reportPageOption)
+                </div>
+            </div>
+        </div>
+
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="container-fluid">
+            <div class="row col-sm-12">
+                <div class="form-group col-md-auto">
+                    <label asp-for="CompareOptions"><strong>@Localizer["Display"]</strong></label><br />
+                    <input asp-for="CompareOptions" class="CompareOption" type="radio" value="1" checked>
+                    <label>@Localizer["Patent Office Action Missing from Yours"]</label><br />
+                    <input asp-for="CompareOptions" class="CompareOption" type="radio" value="2" >
+                    <label>@Localizer["Patent Office Base Date not matching Yours"]</label><br />
+                </div>
+                <div class="col-md-auto">
+                    <label><strong>@Localizer["Filter Options"]</strong></label><br />
+                    <div class="form-row group">
+                        <div class="col-md-7">
+                            <div class="form-group float-label">
+                                <label for="CaseNumber">@Localizer[caseNumberLabel]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "CaseNumber", controller = partialViewModel.Controller, action = "GetCaseNumberList", area = partialViewModel.Area, screen = screen, enablePaging = enableComboPaging, pagingSize = comboPagingSize, valueMapper = "ReportCriteriaPage.caseNumberSearchValueMapper" })
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="form-group float-label">
+                                <label for="SubCase">@Localizer["Sub Case"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "SubCase", controller = partialViewModel.Controller, action = "GetSubCaseList", area = partialViewModel.Area, screen = screen })
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row group">
+                        <div class="col-md-7">
+                            <div class="form-group float-label">
+                                <label for="Country">@Localizer["Country"]</label>
+                                @await Component.InvokeAsync("ComboBox", ComboBoxHelper.Country("Country", Localizer["Country"], Localizer["Country Name"], partialViewModel.Controller))
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="form-group float-label">
+                                <label for="CaseType">@Localizer["Case Type"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "CaseType", controller = partialViewModel.Controller, action = "GetCaseTypeList", area = partialViewModel.Area, screen = screen })
+                            </div>
+                        </div>
+
+                    </div>
+                    @if (isRespOfficeOn)
+                    {
+                        <div class="form-row group">
+                            <div class="form-group float-label col-md-7 RespOfficeMultiSelectClass" hidden>
+                                <label for="RespOffices">@Localizer["Resp. Offices"]</label>
+                                @await Component.InvokeAsync("MultiSelect", new MultiSelectOptions
+                                {
+                                    Name = "RespOffices_Options",
+                                    DataTextProperty = "RespOffice",
+                                    Controller = partialViewModel.Controller,
+                                    Area = partialViewModel.Area,
+                                    Action = "GetRespOfficeList",
+                                })
+                                <input type="text" asp-for="RespOffices" id="RespOffices" hidden />
+                            </div>
+                            <div class="form-group float-label col-md-7 RespOfficeComboBoxClass">
+                                <label for="RespOffice">@Localizer["Resp. Office"]</label>
+                                @await Component.InvokeAsync("ComboBox", new { name = "RespOffice", controller = partialViewModel.Controller, action = "GetRespOfficeList", area = partialViewModel.Area, screen = screen })
+                            </div>
+                            @await Component.InvokeAsync("SingleMultiSwitcher", new { MultiClass = "RespOfficeMultiSelectClass", SingleClass = "RespOfficeComboBoxClass" })
+                        </div>
+                    }
+                    <div class="form-row group">
+                        <div class="form-group">
+                            <label for="ActionCutOffMonths">@Localizer["Exclude actions older than"]</label>
+                            <input asp-for="ActionCutOffMonths" type="text" style="width:40px;" value="6" />
+                            <label for="ActionCutOffMonths">@Localizer["months (0 = shows all)"]</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-auto">
+                    <a class="nav-link page-nav search-actionCompare" href="#" title="Search" role="button"><i class="fal fa-search pr-2"></i><span>@Localizer["Search"]</span></a>
+                </div>
+            </div>
+        </div>
+
+        <hr />
+        <div class="container-fluid" id="actionCompareExceptionResultGridPTOContainer">
+            @await Html.PartialAsync("_PLActionCompareExceptionPTOResult", new PageViewModel())
+        </div>
+        <div class="container-fluid" id="actionCompareExceptionResultGridDateContainer" hidden>
+            @await Html.PartialAsync("_PLActionCompareExceptionDateResult", new PageViewModel())
+        </div>
+    </form>
+</div>
+
+<script type="text/javascript">
+    $(document).ready(function () {
+        const formName = "#ReportCriteriaForm";
+        ReportCriteriaPage.initialize(formName);
+        const form = $(formName);
+
+        $(document).off("change", "#ReportFormat");
+        $(document).on("change", "#ReportFormat", function (e) {
+            ReportCriteriaPage.ReportFormatChange();
+        });
+        form.find(".email-report").on("click", function (e) { ReportCriteriaPage.emailReport(form) });
+
+        form.find(".search-actionCompare").on("click", function (e) { searchactionCompare(form) })
+        form.find(".search-actionCompare").first().click();
+
+
+    })
+
+    function printReport(form) {
+        cpiLoadingSpinner.show();
+
+        CombineFields()
+
+        ReportCriteriaPage.submitForm(form, "@title");
+    }
+
+    function searchactionCompare(form) {
+        cpiLoadingSpinner.show();
+
+        CombineFields()
+
+        searchResult(form);
+    }
+
+    function searchResult(form) {
+        const url = form.data("url");
+        const urlSearch = form.data("searchUrl");
+        const json = pageHelper.formDataToJson(form);
+        $.post(urlSearch, {
+            criteria: json.payLoad
+        }).done(function () {
+            $(document).ready(function () {
+                const PTOcontainer = document.getElementById("actionCompareExceptionResultGridPTOContainer");
+                const Datecontainer = document.getElementById("actionCompareExceptionResultGridDateContainer");
+                if (json.payLoad.CompareOptions == 1) {
+                    Datecontainer.setAttribute("hidden", "hidden");
+                    PTOcontainer.removeAttribute("hidden");
+                    const grid = $("#actionCompareExceptionPTOResultGrid").data("kendoGrid");
+                    grid.dataSource.read();
+                } else {
+                    PTOcontainer.setAttribute("hidden", "hidden");
+                    Datecontainer.removeAttribute("hidden");
+                    const grid = $("#actionCompareExceptionDateResultGrid").data("kendoGrid");
+                    grid.dataSource.read();
+                }
+
+            });
+            cpiLoadingSpinner.hide();
+            //window.location.href = url;
+            //window.location.replace(url);
+        }).fail(function () {
+            cpiLoadingSpinner.hide();
+            pageHelper.showErrors("Error in searching result.");
+        });
+    }
+
+    function CombineFields() {
+        ReportCriteriaPage.combineMultiSelect();
+    }
+</script>

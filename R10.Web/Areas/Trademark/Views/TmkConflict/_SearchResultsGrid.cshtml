@@ -1,0 +1,38 @@
+﻿@model PageViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var detailsUrl = Url.Action("Detail", "TmkConflict", new { id = "#: ConflictId#", fromSearch = true });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: ConflictId#'>#: CaseNumber#</a>", detailsUrl);
+
+}
+
+@(Html.Kendo().Grid<TmkConflictSearchResultViewModel>
+    ()
+    .Name($"{Model.PageId}-Grid")
+    .Columns(columns =>
+    {
+        columns.Bound(m => m.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).Width(200);
+        columns.Bound(m => m.Country);
+        columns.Bound(m => m.SubCase).MinScreenWidth(768);
+        columns.Bound(m => m.OtherParty);
+        columns.Bound(m => m.OtherPartyMark);
+    })
+    .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+    .AutoBind(false)
+    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+    .Sortable(sort => sort.AllowUnsort(false))
+    //.ColumnMenu()
+    .Excel(excel => excel.FileName("ConflictList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "TmkConflict")))
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .Events(events => events.Error("tmkConflictPage.searchResultGridError"))
+        .Events(events => events.RequestEnd("tmkConflictPage.searchResultGridRequestEnd"))
+        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+        .Read(read => read.Action("PageRead", "TmkConflict")
+            .Data("tmkConflictPage.gridMainSearchFilters"))
+        .Sort(sort => sort.Add(d => d.CaseNumber))
+      )
+      .HtmlAttributes(new { @class = "kendo-Grid" }))

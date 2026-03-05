@@ -1,0 +1,123 @@
+﻿@model CECountryListViewModel
+@inject IStringLocalizer<CostEstimatorResource> Localizer
+@inject ISystemSettings<TmkSetting> Settings
+@{
+    var settings = await Settings.GetSetting();   
+    var clientLabel = settings.LabelClient;
+    var clientNameLabel = settings.LabelClientName;
+
+    var tabCount = Model.CountryRangeList.Count;
+
+    var labelLoadDesCountry = Localizer[$"Load From {settings.LabelClient} Settings"];
+
+    var isContactPerson = User.GetUserType() == R10.Core.Identity.CPiUserType.ContactPerson;
+}
+<div class="page-header">
+    <div class="form-row">
+        @if (isContactPerson)
+        {
+            <div class="col-6">
+                @(Html.Kendo().DropDownList()
+                    .Name("DesClientCode")
+                    .DataTextField("ClientCode")
+                    .DataValueField("ClientID")
+                    .AutoBind(false)
+                    .Height(500)
+                    .AutoWidth(true)
+                    .DataSource(source =>
+                    {
+                        source.Read(read =>
+                        {
+                            read.Action("GetClearanceClientList", "Client", new { Area = "Shared", Property = "ClientCode" });
+                        })
+                        .ServerFiltering(true);
+                    })
+                    .Template(ComboBoxHelper.GetItemTemplate("ClientCode", "ClientName"))
+                    .HeaderTemplate(ComboBoxHelper.GetHeaderTemplate(@Localizer[clientLabel], @Localizer[clientNameLabel]))
+                    )
+            </div>
+        }
+        <div class="col-6">
+            <a class="nav-link load-des-ctry" href="#" title="@labelLoadDesCountry" role="button" data-url="@Url.Action("GetClientDesCountry")"><i class="fal fa-tasks pr-2"></i><span>@labelLoadDesCountry</span></a>
+        </div>
+    </div>
+</div>
+<ul class="nav nav-tabs  nav-tabs-horizontal mt-4" id="costEstimatorAllCountries-tab" role="tablist">
+    @{
+        for (var tabNo = 0; tabNo < tabCount; tabNo++)
+        {
+            <li class="nav-item">
+                <a class='nav-link @(tabNo == 0 ? "active" : "")' id="country_@tabNo-tab" data-toggle="tab" role="tab" aria-controls="country_@tabNo" aria-selected="true"
+               href="#country_@tabNo">@Localizer[Model.CountryRangeList[tabNo].RangeLabel]</a>
+
+            </li>
+        }
+    }
+
+</ul>
+<div class="tab-content" id="costEstiamtorAllCountries">
+    @{
+        var recNo = 0;
+        var recCount = Model.CountryList.Count;
+
+        for (var tabNo = 0; tabNo < tabCount; tabNo++)
+        {
+            var startCode = Model.CountryRangeList[tabNo].CountryStart;
+            var endCode = Model.CountryRangeList[tabNo].CountryEnd;
+
+            <div class='tab-pane page-content @(tabNo == 0 ? "active" : "")' id="country_@tabNo" role="tabpanel" aria-labelledby="country_@tabNo-tab">
+                <div class="row">
+                    <div class="col-3">
+                        <input type="checkbox" class="k-checkbox mt-0" id="chkCountryGroup_@tabNo" onclick="tmkCostEstimatorPage.markCopyCountries(this.checked, 'countryGroup_@tabNo')">
+                        <label class="k-checkbox-label mt-3" for="chkCountryGroup_@tabNo">
+                            <u><i>@Localizer["Mark all countries on this tab"]</i></u>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="countryGroup_@tabNo">
+                    @{
+                        while (recNo < recCount && String.Compare(startCode, Model.CountryList[recNo].Country, true) <= 0 &&
+                        String.Compare(Model.CountryList[recNo].Country, endCode, true) <= 0)
+                        {
+                            <div class="row">
+                                @{
+                                    for (var col = 0; col < 4; col++)
+                                    {
+                                        var ctry = Model.CountryList[recNo].Country;
+                                        var ctryName = Model.CountryList[recNo].CountryName;
+                                        var ceCountryId= Model.CountryList[recNo].CECountryId;
+
+                                        <div class="col-3 overflow-hidden">
+                                            <input type="checkbox" class="k-checkbox mt-0" id="country_@ctry" name="@ctry" value="@ceCountryId">
+                                            <label class="k-checkbox-label mt-3" for="country_@ctry">
+                                                @ctry
+                                                <br />
+                                                <span style="font-size: 12px">@ctryName</span>
+                                            </label>
+                                        </div>
+                                        recNo++;
+                                        if (recNo >= recCount || String.Compare(startCode, Model.CountryList[recNo].Country, true) > 0 ||
+                                        String.Compare(Model.CountryList[recNo].Country, endCode, true) > 0)
+                                        {
+                                            break;
+                                        }
+                                    }
+                                }
+
+                            </div>
+                        }
+                    }
+
+                </div>
+            </div>
+        }
+    }
+
+</div>
+
+<script>
+    $(document).ready(function () {
+        $(".load-des-ctry").on("click", tmkCostEstimatorPage.loadDesCountries);
+    });
+</script>

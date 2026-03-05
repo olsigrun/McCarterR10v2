@@ -1,0 +1,125 @@
+﻿@using  R10.Web.Areas
+@inject IStringLocalizer<TrademarkResource> Localizer
+@inject ISystemSettings<TmcSetting> Settings
+@model SRSearchRequestPrintViewModel
+
+@{
+    Layout = "";
+
+    var isPatOn = User.IsSystemEnabled(SystemType.Patent);
+    var isGMOn = User.IsSystemEnabled(SystemType.GeneralMatter);
+    var settings = await Settings.GetSetting();
+
+    var keywordLabel = settings.LabelKeyword ?? "Keywords";
+}
+
+<form method="post"
+      id="ReportCriteriaForm"
+      data-url="@ViewBag.Url">
+    <div class="col-sm-12">
+        <div class="row">
+            <div class="col-sm-6" style="text-align:left">
+                <div class="form-group">
+                    <input asp-for="PrintCountryInformaiton" type="checkbox" checked />
+                    <label>@Localizer["Country Informaiton"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRequestedTerms" type="checkbox" checked />
+                    <label>@Localizer["Requested Terms"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintKeywords" type="checkbox" checked />
+                    <label>@Localizer[keywordLabel]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintImage" asp-for="PrintImage" type="checkbox" onchange="PrintImageChanged();" checked />
+                    <label>@Localizer["Documents"]</label>
+                </div>
+                <div class="form-group">
+                    <input id="PrintImageDetail" asp-for="PrintImageDetail" type="checkbox" onchange="PrintImageDetailChanged();" />
+                    <label>@Localizer["Show Image"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRelatedTrademarks" type="checkbox" checked />
+                    <label>@Localizer["Related Trademarks"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintList" type="checkbox" checked />
+                    <label>@Localizer["List"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintRemarks" type="checkbox" checked />
+                    <label>@Localizer["Remarks"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintGenDocs" type="checkbox" checked />
+                    <label>@Localizer["Correspondence"]</label>
+                </div>
+                <div class="form-group">
+                    <input asp-for="PrintStatusHistory" type="checkbox" checked />
+                    <label>@Localizer["Status History"]</label>
+                </div>
+            </div>
+            <div class="col-sm-6" style="text-align:left">
+                <div class="form-group">
+                    <input id="PrintQuestionnaireContainner" asp-for="PrintQuestionnaire" type="text" hidden />
+                </div>
+                @foreach (TmcQuestionTabViewModel pacQuestion in ViewBag.Questionnaire)
+                {
+                    <div class="form-group">
+                        <input class="QuestionnaireOption" value="@pacQuestion.GroupId" type="checkbox" onchange="PrintQuestionnaireChanged();" checked />
+                        <label>@pacQuestion.TabLabel</label>
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+    <div class="col-sm-12" hidden>
+        <div class="form-group">
+            <label for="ReportFormat">@Localizer["Report Format"]</label>
+            <input id="ReportFormat" asp-for="ReportFormat" />
+        </div>
+        <div class="form-group">
+            <label>@Localizer["IDs"]</label>
+            <input id="IDs" asp-for="IDs" type="text" value="" />
+        </div>
+        <div class="form-group">
+            <input id="DownloadName" type="text" value="@ViewBag.DownloadName" />
+        </div>
+    </div>
+</form>
+
+<script>
+    $(document).ready(function () {
+        PrintImageChanged();
+        PrintImageDetailChanged();
+        PrintQuestionnaireChanged();
+    });
+
+    const printImageDetail = document.getElementById("PrintImageDetail");
+    const printImage = document.getElementById("PrintImage");
+
+    function PrintImageChanged() {
+        if (!printImage.checked) {
+            printImageDetail.checked = false;
+        }
+    }
+
+    function PrintImageDetailChanged() {
+        if (printImageDetail.checked) {
+            printImage.checked = true;
+        }
+    }
+
+    function PrintQuestionnaireChanged() {
+        var questionnaire = document.getElementById("PrintQuestionnaireContainner");
+        var questionnaireValue = "|";
+        document.querySelectorAll('.QuestionnaireOption').forEach(element => {
+            if (element.checked) {
+                questionnaireValue += element.value + "|";
+            }
+        });
+        questionnaire.value = questionnaireValue;
+    }
+</script>

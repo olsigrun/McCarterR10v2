@@ -1,0 +1,32 @@
+﻿@using System.Net.Http.Headers
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+
+@{ 
+    ViewBag.Title = SharedLocalizer["Trademark REST API"];
+    ViewBag.SampleCalls = new Dictionary<string, List<string>> {
+        { 
+            SharedLocalizer["Retrieves the bibliographic data of all trademark types within a date range. The start and end dates refer to the last update date of the record."].ToString(), 
+            new List<string>() { 
+                "GET api/trademark/trademarks/?startDate={startDate}&endDate={endDate}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/trademark/trademarks/?startdate=2020-01-01&endDate=2020-12-31"
+           }
+        },
+        { 
+            SharedLocalizer["Retrieves the bibliographic data of all trademark types that matches the application number parameter"].ToString(),
+            new List<string>() {
+                "GET api/trademark/trademarks/?appNumber={applicationNumber}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/trademark/trademarks/?appNumber=77526865"
+            }
+        },
+        { 
+            SharedLocalizer["Retrieves the bibliographic data of all trademark types that matches the registration number parameter"].ToString(),
+            new List<string>() {
+                "GET api/trademark/trademarks/?regNumber={registrationNumber}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/trademark/trademarks/?regNumber=3963975"
+            }
+        }
+    };
+    ViewBag.SchemaName = "GetTrademarksDataResponse.xsd";
+}
+
+@await Html.PartialAsync("_RestApi")

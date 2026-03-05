@@ -1,0 +1,226 @@
+﻿@model DueDateDelegationViewModel
+@using R10.Core.Identity
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = "DueDateDelegation";
+
+    List<DueDateDelegationViewModelDetail> fixedCPiUsers = Model.DelegationOptions;
+    var processWorkFlowUrl = Url.Action("ProcessDelegationWorkflow");
+}
+
+<div class="modal fade show" id="dueDateDelegationDialog" tabindex="-1" role="dialog">
+    <div class="modal-dialog  modal-lg" role="document">
+        <div class="modal-content" > @*style="min-height:500px"*@
+            <form method="post" asp-action="DelegateDueDateSave" id="DelegateDueDateForm"
+                  data-save-message="@Localizer["Criteria has been saved successfully."]"
+                  data-generate-url="@Url.Action("DelegateDueDateSave","ActionDue")">
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Delegate Set Up"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <input asp-for="ActId" hidden />
+                <input asp-for="DDId" hidden />
+                <div class="page-content">
+                @if(Model.ActId==null){
+                    <div class="form-row">
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="ActionDue"></label>
+                                <textarea class="form-control form-control-sm" asp-for="ActionDue" rows="1" asp-is-readonly="true">@Model.ActionDue</textarea>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="DueDate"></label>
+                                <textarea class="form-control form-control-sm" asp-for="DueDate" rows="1" asp-is-readonly="true">@((Model.DueDate).FormatToDisplay())</textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="Indicator"></label>
+                                <textarea class="form-control form-control-sm" asp-for="Indicator" rows="1" asp-is-readonly="true">@Model.Indicator</textarea>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="DueDateAttorney"></label>
+                                <textarea class="form-control form-control-sm" asp-for="DueDateAttorney" rows="1" asp-is-readonly="true">@Model.DueDateAttorney</textarea>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="form-row">
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="ActionType"></label>
+                                <textarea class="form-control form-control-sm" asp-for="ActionType" rows="1" asp-is-readonly="true">@Model.ActionType</textarea>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="BaseDate"></label>
+                                <textarea class="form-control form-control-sm" asp-for="BaseDate" rows="1" asp-is-readonly="true">@(((DateTime?)Model.BaseDate).FormatToDisplay())</textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-6">
+                            <div class="form-group float-label">
+                                <label asp-for="ResponsibleAttorney"></label>
+                                <textarea class="form-control form-control-sm" asp-for="ResponsibleAttorney" rows="1" asp-is-readonly="true">@Model.ResponsibleAttorney</textarea>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-row float-label">
+                                <div class="custom-control custom-checkbox" style="margin-top:0 !important;margin-left:10px !important;">
+                                    <input asp-for="IsOfficeActionDue" class="custom-control-input" asp-is-readonly="true"/>
+                                    <label asp-for="IsOfficeActionDue" class="custom-control-label"></label>                       
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+                <div class="form-row">
+                    <div class="col-12">
+                        <div class="form-group float-label RemarksTextArea">
+                            <label asp-for="Remarks"></label>
+                            <textarea class="form-control form-control-sm" asp-for="Remarks" rows="1" asp-is-readonly="true">@Model.Remarks</textarea>
+                        </div>
+                    </div>
+                </div>
+                </div>
+                <div class="col-12 page-content">
+                <ul id="delegationListGroup" class="list-group">
+                <li class="list-group-item d-flex justify-content-between">
+                    <span><strong>@Localizer["Assigned To:"]</strong></span>
+                    <span>
+                        @(Html.Kendo().DropDownList()
+                      .Name("GroupUserId")
+                      .DataTextField("Name")
+                      .DataValueField("Id")
+                      .HtmlAttributes(new { style = "width: 500px" })
+                      .BindTo(fixedCPiUsers)
+                      .Events(events => events.Open("function() {this.element.getKendoDropDownList().list.find('li.k-item').first().hide();}"))
+                      )
+                    </span>
+                </li>
+                    @if(Model.CurrentDelegations != null)
+                    {
+                        @foreach (var delegation in Model.CurrentDelegations)
+                        {
+                            <li class="list-group-item d-flex justify-content-between">
+                                <div>
+                                    <span class="atty-code">@delegation.Name</span>
+                                </div>
+                                <div class="delete-filter delete-delegation" data-id="@delegation.Id" data-delegation-id="@delegation.DelegationId" title="Remove @delegation.Name"><i class="fal fa-trash-alt"></i></div>
+                            </li>
+                        }
+                    }
+            </ul>
+            </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary btn-close"><i class="fa fa-times-circle pr-2"></i>@Localizer["Close"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        showScreen();
+        DropDownBoxSetUp();
+    });
+
+    function showScreen() {
+        const popupContainer = $(".cpiContainerPopup").last();
+        //const popupContainer = $(".site-content .popup").last();
+        const dialogContainer = popupContainer.find("#dueDateDelegationDialog");
+        let entryForm = dialogContainer.find("form")[0];
+        dialogContainer.modal("show");
+        $(dialogContainer).on("click",".btn-close,.close",()=> {
+            dialogContainer.modal("hide");
+            actionDelegation.processWorkflow('@(processWorkFlowUrl)');
+        });
+    }
+
+function DropDownBoxSetUp() {
+    var groupUserList = JSON.parse('[@String.Join(",", Model.CurrentDelegations.Select(a => "\"" + a.Id + "\"").ToList())]'.replace(/&quot;/g, "\""));
+
+    var actId = "@Model.ActId";
+    var ddId = "@Model.DDId";
+
+    $(document).off("click", "#delegationListGroup .delete-delegation");
+    $(document).off("change", "#GroupUserId");
+    $(document).on("click", "#delegationListGroup .delete-delegation", function (e) {
+            var item = $.inArray($(this).data("id").toString(), groupUserList);
+
+            if (item !== -1) {
+                const id = $(this).data("id");
+                const delegationId = $(this).data("delegation-id");
+                saveDelegation(actId, ddId, id, false);
+                groupUserList.splice(item, 1);
+                actionDelegation.removeUser({delegationId,actId,ddId,id});
+                if (ddId != null && ddId != "" && groupUserList.length==0) {
+                    girdDelegationIconCheck(ddId, false, "P");
+                } else if(actId != null && actId != "" && groupUserList.length==0){
+                    actionDelegation.actionDueDelegationIconCheck(actId, false);
+                }
+                $(this).closest("li").remove();
+            }
+        });
+    $(document).on("change", "#GroupUserId", function (e) {
+        var groupUser = $(this).data("kendoDropDownList");
+
+        if (groupUser.selectedIndex > 0) {
+            var dataItem = groupUser.dataItem(groupUser.selectedIndex);
+
+            var id = dataItem.Id;
+            var name = dataItem.Name;
+
+            if ($.inArray(id, groupUserList) == -1) {
+                saveDelegation(actId, ddId, id, true);
+                groupUserList.push(id);
+                actionDelegation.addUser({actId,ddId,id});
+                if (ddId != null && ddId != "") {
+                    girdDelegationIconCheck(ddId, true, "P");
+                } else {
+                    actionDelegation.actionDueDelegationIconCheck(actId, true);
+                }
+                $("#delegationListGroup").append(`<li class="list-group-item d-flex justify-content-between"><div><span>${name}</span></div><div class="delete-filter delete-delegation" data-id="${id}" title="Remove ${name}"><i class="fal fa-trash-alt"></i></div></li>`);
+            }
+        }
+
+        groupUser.value("");
+    });
+    actionDelegation.clearNewUsers();
+}
+
+function saveDelegation(actId, ddId, id, added, successCallback, errorCallback) {
+        $.ajax({
+            type: "POST",
+            url: "@Url.Action("saveDelegation", "ActionDue")",
+            data: { actId : actId, ddId:ddId, id:id, added:added },
+            dataType: "json",
+            success: function (data) {
+                if (successCallback && typeof successCallback === "function") {
+                    successCallback();
+                }
+                return true;
+            },
+            error: function (data) {
+                if (errorCallback && typeof errorCallback === "function") {
+                    errorCallback();
+                }
+                return false;
+            }
+        });
+    }
+</script>

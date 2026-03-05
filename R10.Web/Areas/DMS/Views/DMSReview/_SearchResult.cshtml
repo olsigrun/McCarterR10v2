@@ -1,0 +1,135 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var disclosureNumberLabel = settings.LabelDisclosureNumber;
+    var clientLabel = settings.LabelClient;
+
+    var detailsUrl = Url.Action("Detail", "Disclosure", new { id = "#: DMSId#", fromSearch = false });
+    var detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: DMSId#'>#: DisclosureNumber#</a>", detailsUrl);
+
+    var recomHistoryTooltip = Localizer["Recommendation History"];
+    var statusHistoryTooltip = Localizer["Status History"];
+    var editRemarksTooltip = Localizer["Edit Remarks"];
+    var reviewerRatingsTooltip = Localizer["Reviewer Ratings"];
+
+    var canChangeRating = User.IsInRole("DMSReviewer");
+    var canChangeRemarks = User.IsInRoles("DMS", new List<string>() { "Reviewer", "Modify", "RemarksOnly", "NoDelete" });
+    var canChangeRecommendation = User.IsInRoles("DMS", new List<string>() { "Modify", "NoDelete", "Reviewer" });
+    //var remarksActionSelector = "ShowEditRemarks" + (User.IsInRole("DMSRemarksOnly") ? "RemarksOnly" : "Modify");
+}
+
+
+<div id="reviewResultContainer"
+     data-recom-save-url="@Url.Action("SaveRecommendation", "DMSReview")"
+     data-show-recom-history-url="@Url.Action("ShowRecommendationHistory", "DMSReview")"
+     data-status-history-url="@Url.Action("ShowStatusHistory", "DMSReview")"
+     data-show-remarks-url="@Url.Action("ShowEditRemarks", "DMSReview")"
+     data-show-reviewer-ratings-url="@Url.Action("ShowReviewerRatings", "DMSReview")"
+     data-show-reviewer-remarks-url="@Url.Action("ShowEditReviewerRemarks", "DMSReview")"
+     data-review-email-url="@Url.Action("EmailRecommendation", "DMSReview")" >
+
+    @(Html.Kendo().Grid<DMSReviewDTO>()
+                            .Name("reviewGrid")
+                            .Columns(columns =>
+                            {
+                    //columns.Bound(d => d.DMSReviewerId);
+                    columns.Bound(d => d.DisclosureNumber).Title(disclosureNumberLabel).ClientTemplate(detailsLinkTemplate).Width(200);
+                                columns.Command(command =>
+                                {
+                                    command.Custom("StatusHistory").Text(" ").Click("function (e) { dmsReviewPage.openStatusHistory(e, this) }").IconClass("fal fa-history")
+                                        .HtmlAttributes(new { @title = @statusHistoryTooltip });
+                                }).Width(45);
+                                columns.Bound(d => d.DisclosureStatus).Width(140);
+
+                                columns.Bound(d => d.Client).Title(clientLabel).Width(130);
+                                columns.Bound(d => d.Inventors).Width(250);
+                                columns.Bound(d => d.DisclosureTitle).Width(300);
+                                columns.Bound(d => d.SubmittedDate).EditorTemplateName("Date").ClientTemplate("#= (SubmittedDate == null) ? '' : kendo.toString(SubmittedDate,'dd-MMM-yyyy')#").Title("Submitted Date").Width(150);
+                                columns.Command(command =>
+                                {
+                                    command.Custom("ReviewerRatings").Text(" ").Click("function (e) { dmsReviewPage.openReviewerRatings(e, this); }").IconClass("fal fa-search-plus")
+                                        .HtmlAttributes(new { @title = @reviewerRatingsTooltip });
+                                }).Width(45);
+                                columns.Bound(d => d.RatingValue).ClientTemplate("<input type='text' class='kv-fa-main' value='#=RatingValue#' data-size='xs' title=''>").Width(200);
+                                columns.Command(command =>
+                                {
+                                    command.Custom("RecomHistory").Text(" ").Click("function (e) { dmsReviewPage.openRecommendationHistory(e, this); }").IconClass("fal fa-history")
+                                        .HtmlAttributes(new { @title = @recomHistoryTooltip });
+                                }).Width(45);
+
+                                if (canChangeRecommendation)
+                                {
+                                    columns.Bound(d => d.Recommendation).Title("Recommendation")
+                                       .ClientTemplate("#=(Recommendation == null) ? '' : Recommendation #")
+                                       .Editable("dmsReviewPage.isRecommendationEditable")
+                                       .EditorTemplateName("ComboBox")
+                                       .EditorViewData(new
+                                       {
+                                           action = "GetRecommendationList",
+                                           controller = "Recommendation",
+                                           dataValueField = "Recommendation",
+                                           dataTextField = "Recommendation",
+                                           routeValues = new { area = "DMS" },
+                                           template = "<span class='k-state-default'>#: data.Recommendation #</span>",
+                                           onSelect = "dmsReviewPage.recommendationSave"
+                                       })
+                                       .Width(150)
+                                       .HtmlAttributes(new { @class = "editable-cell" });
+                                }
+                                else
+                                {
+                                    columns.Bound(d => d.Recommendation).Title("Recommendation").Width(150);
+                                }
+
+                                if (canChangeRemarks)
+                                {
+                                    columns.Command(command =>
+                                    {
+                                        command.Custom("EditRemarks").Text(" ").Click("function (e) { dmsReviewPage.openEditRemarks(e, this) }").IconClass("fal fa-comment")
+                                            .HtmlAttributes(new { @title = editRemarksTooltip });
+                                    }).Width(60);
+
+                                }
+
+                            })
+
+                        .Editable(editable => editable.Mode(GridEditMode.InCell))
+                        .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                        .Pageable()
+                        //.Sortable()
+                        .Scrollable()
+                        .HtmlAttributes(new { style = "height:550px;" })
+                        .DataSource(dataSource => dataSource
+                            .Ajax()
+                            .Batch(true)
+                            .PageSize(20)
+                            .ServerOperation(false)
+                            .Events(events => events.Error("pageHelper.onGridError"))
+                            .Model(model =>
+                            {
+                                model.Id(d => d.DMSId);
+                                model.Field(d => d.DisclosureNumber).Editable(false);
+                                model.Field(d => d.DisclosureStatus).Editable(false);
+                                model.Field(d => d.Client).Editable(false);
+                                model.Field(d => d.Inventors).Editable(false);
+                                model.Field(d => d.DisclosureTitle).Editable(false);
+                                model.Field(d => d.SubmittedDate).Editable(false);
+                                if (!canChangeRating)
+                                {
+                                    model.Field(d => d.RatingValue).Editable(false);
+
+                                }
+                                if (!canChangeRecommendation)
+                                {
+                                    model.Field(d => d.Recommendation).Editable(false);
+                                }
+                            })
+                            .Read(read => read.Action("GridRead", "DMSReview").Data("dmsReviewPage.getCriteria()"))
+                            .Update(update => update.Action("GridUpdate", "DMSReview"))
+                        )
+    )
+</div>
+
+@*<div class="cpiContainerPopup"></div>*@
+

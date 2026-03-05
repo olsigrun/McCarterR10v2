@@ -1,0 +1,35 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<GMSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+}
+
+@(Html.Kendo().Grid<GMCostType>()
+                .Name($"{Model.PageId}-Grid")
+                .Columns(columns =>
+                {
+                    columns.Bound(m => m.CostType).ClientTemplate(Model.DetailsLinkTemplate(Url.Action("Detail", new { id = "#: CostTypeID#", fromSearch = true }), "CostType")).Width(200);
+                    columns.Bound(m => m.Description);
+                    columns.Bound(m => m.DefaultCost)
+                        .Format("{0:n}")
+                        .HtmlAttributes(new { @class = "text-right" })
+                        .HeaderHtmlAttributes(new { @class = "text-right" });
+                })
+                .ToolBar(tools => tools.ClientTemplate(Model.ToolbarTemplate(Url.Action("Add", new { fromSearch = true }), Localizer["Add"], Localizer["Export to Excel"])))
+                .AutoBind(false)
+                .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                .Sortable(sort => sort.AllowUnsort(false))
+                //.ColumnMenu()
+                .Excel(excel => excel.FileName("CostTypeList.xlsx").AllPages(true).ProxyURL(Url.Action("ExcelExportSave", "CostType")))
+                .DataSource(dataSource => dataSource
+                .Ajax().Events(events => events.Error("gmCostTypePage.searchResultGridError"))
+                .Events(events => events.RequestEnd("gmCostTypePage.searchResultGridRequestEnd"))
+                .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                .Read(read => read.Action("PageRead", "CostType")
+                .Data("gmCostTypePage.gridMainSearchFilters")
+                )
+                .Sort(sort => sort.Add(m => m.CostType))
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid" })
+)

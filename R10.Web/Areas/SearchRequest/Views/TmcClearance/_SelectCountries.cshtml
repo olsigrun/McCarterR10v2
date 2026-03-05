@@ -1,0 +1,90 @@
+﻿@model TmcClearanceCountryViewModel
+@inject ISystemSettings<TmcSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    //var tabCount = Model.CountryRangeList.Count;
+}
+
+<div class="modal fade" id="tmcClearanceCountryDialog" tabindex="-1" role="dialog"
+     data-no-country-msg="@Localizer["No country selected."]"
+     aria-hidden="true">
+    <div class="modal-dialog  modal-xl" role="document">
+        <div class="modal-content">
+            <form>
+                <div class="modal-header py-1">
+                    <h4 class="modal-title">@Localizer["Search Request Country"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body pt-0" id="tmcCountryBody" data-url-copy="@Url.Action("SaveCountry", "TmcClearance")">
+                    <div class="container-fluid">
+                        <input type="hidden" asp-for="TmcId" />
+                        <input type="hidden" asp-for="AreaFieldName" />
+                        <div class="data-to-copy">
+                            <div class="tab-content" id="tmcAllCountries">
+                                @{ var recNo = 0;
+                                                var recCount = Model.CountryList.Count;
+
+                                    <div class="row">
+                                        <div class="col-3">
+                                            <input type="checkbox" class="k-checkbox mt-0" id="chkCountryGroup" onclick="tmcClearancePage.markSelectCountries(this.checked, 'countryGroup')">
+                                            <label class="k-checkbox-label mt-3" for="chkCountryGroup">
+                                                <u><i>@Localizer["Mark all countries on this tab"]</i></u>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                                <div id="countryGroup">
+                                                    @{ while (recNo < recCount)
+                                                        {
+                                            <div class="row">
+                                                @{ for (var col = 0; col < 4; col++)
+                                                    {
+                                                        var ctry = Model.CountryList[recNo].Country;
+                                                        var ctryName = Model.CountryList[recNo].CountryName;
+
+                                    <div class="col-3 overflow-hidden">
+                                        <input type="checkbox" class="k-checkbox mt-0" id="country_@ctry" name="@ctry">
+                                        <label class="k-checkbox-label mt-3" for="country_@ctry">
+                                            @ctry
+                                            <br />
+                                            <span style="font-size: 12px">@ctryName</span>
+                                        </label>
+                                    </div> recNo++;
+                                    if (recNo >= recCount)
+                                    {
+                                        break;
+                                    }
+
+                                } }
+
+                                            </div> } }
+
+                                                </div> }
+
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                                <button type="button" class="btn btn-primary" id="tmcSaveButton"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .case-info-settings-fields {
+        font-size: .8rem;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        tmcClearancePage.showCountrySelectionScreen();
+    });
+</script>

@@ -1,0 +1,79 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<FFSetting> Settings
+@{    
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="actionCloseSearchMainTabContent" aria-labelledby="actionCloseSearchMainTab" role="tabpanel">
+        <input type="hidden" name="IncludeInstructed" value="1" />
+        <input type="hidden" name="IncludeHiddenInstructionTypes" value="1" />
+        <div class="form-row group">
+            <div class="col-12">
+                <div class="form-group float-label">
+                    <label for="CountryApplication.CaseNumber">@caseNumberLabel</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "CountryApplication.CaseNumber", textProperty = "CaseNumber", action = "GetPatPicklistData" })
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col-8">
+                <div class="form-group float-label">
+                    <label for="CountryApplication.Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("CountryApplication.Country", countryLabel, countryNameLabel))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="Invention.Client.ClientCode">@clientsLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("Invention.Client.ClientCode", clientLabel, clientNameLabel, "ActionClose"))
+                </div>
+            </div>
+        </div>
+    </div>    
+    <div id="actionCloseSearchInstructionsTabContent" class="tab-pane" aria-labelledby="actionCloseSearchInstructionsTab" role="tabpanel">
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="ActionDue">@Localizer["Action Due"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionDue", textProperty = "ActionDue", action = "GetActionDueList" })
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DueDateFrom">@Localizer["Due Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFrom"))
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="DueDateTo">@Localizer["Due Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateTo"))
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="col">
+                <div class="form-group float-label">
+                    <label for="FFDue.ClientInstructionType">@Localizer["Instruction"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "FFDue.ClientInstructionType", textProperty = "ClientDescription", valueProperty = "InstructionType", action = "GetInstructionTypeList", limitToList = true })
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

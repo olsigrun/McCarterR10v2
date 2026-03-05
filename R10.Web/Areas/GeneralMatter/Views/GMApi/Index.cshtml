@@ -1,0 +1,18 @@
+﻿@using System.Net.Http.Headers
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+
+@{ 
+    ViewBag.Title = SharedLocalizer["General Matter REST API"];
+    ViewBag.SampleCalls = new Dictionary<string, List<string>> {
+        {
+            SharedLocalizer["Retrieves the bibliographic data of all matter types within a date range. The start and end dates refer to the last update date of the record."].ToString(),
+            new List<string>() {
+                "GET api/generalmatter/matters/?startDate={startDate}&endDate={endDate}",
+                $"{Url.ApplicationBaseUrl(Context.Request.Scheme)}/api/generalmatter/matters/?startdate=2020-01-01&endDate=2020-12-31"
+           }
+        }
+    };
+    ViewBag.SchemaName = "GetMattersDataResponse.xsd";
+}
+
+@await Html.PartialAsync("_RestApi")

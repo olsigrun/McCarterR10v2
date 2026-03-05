@@ -1,0 +1,89 @@
+﻿@model DMSQuestionGroup
+@inject ISystemSettings<DMSSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+
+@{
+    var settings = await Settings.GetSetting();
+    var screen = ViewData["PageId"];
+    var id = Model.GroupId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+
+    var childViewModel = new ChildViewModel { Id=Model.GroupId, Permission = detailPagePermission };
+
+    var pageId = ViewData["PageId"];
+    var saveQuestionGuide = detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : fullModify ? "Save" : "";
+}
+
+<form cpi-detail-form action="@saveQuestionGuide">
+    <input type="hidden" asp-for="GroupId" />    
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+    <div class="page-content  detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-5 col-md-4 col-lg-3 col-xl-2">
+                <div class="form-group float-label">
+                    <label asp-for="GroupName"></label>
+                    <input class="form-control form-control-sm" asp-for="GroupName" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="GroupName"></span>
+                </div>
+            </div>    
+            <div class="col col-sm-1 col-md-1 col-lg-1 col-xl-1">
+                <div class="form-group float-label">
+                    <label asp-for="OrderOfEntry"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" disabled value="@Model.OrderOfEntry" /> }
+                    else
+                    { @(Html.Kendo().NumericTextBox<int>()
+                        .Name("OrderOfEntry")
+                        .Value(Model.OrderOfEntry)
+                        .HtmlAttributes(new { style = "width: 100%", id = $"WorkflowOrder_{ViewBag.PageId}" })
+                        .Enable(!isReadOnly)
+                        .Format("#")
+                        .Decimals(0)
+                        .Min(0)
+                    )
+                        <span asp-validation-for="OrderOfEntry"></span>}
+                </div>
+            </div>
+        </div>        
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="dmsQuestionnaire-tab" role="tablist">
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link active" id="dmsQuestionnaireDetailGuidesTab" data-toggle="tab" role="tab" aria-controls="dmsQuestionnaireDetailGuidesContent" aria-selected="true" href="#dmsQuestionnaireDetailGuidesTabContent">@Localizer["Questions"] </a>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        @if (!addMode)
+        {
+            <div class="tab-pane page-content show active" id="dmsQuestionnaireDetailGuidesTabContent" role="tabpanel" aria-labelledby="dmsQuestionnaireDetailGuides">
+                @await Html.PartialAsync("_GridQuestionGuide", id)
+            </div>
+        }
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+        dmsQuestionnairePage.initialize('@screen',@id);
+    });
+</script>

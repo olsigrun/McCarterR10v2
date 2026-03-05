@@ -1,0 +1,34 @@
+﻿@model GridOptions
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var settings = await Settings.GetSetting();    
+}
+
+@(Html.Kendo().Grid<DMSPreviewViewModel>()
+    .Name("previewsGrid")
+    .Columns(columns =>
+    {
+        columns.Bound(c => c.PreviewerName)
+                .ClientTemplate($"#=kendo.htmlEncode(PreviewerName)#");
+        columns.Bound(c => c.Remarks);
+    })
+    .Editable(e => e.Enabled(false))
+    .Sortable(s => s.Enabled(true))
+    .Pageable(page => page.Responsive(false))
+    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+    .AutoBind(false)
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .PageSize(settings.SubFormPageSize)
+        .Model(model =>
+        {
+            model.Id(r => r.DMSPreviewId);
+        })
+        .Read(read => read.Action("PreviewsGridRead", "Disclosure", new { dmsId = Model.ParentId }))
+        .Events(events =>
+        {
+            events.Error("page.gridErrorHandler");
+        })
+    )    
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+    )

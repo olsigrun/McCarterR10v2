@@ -1,0 +1,176 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var canUpdateStatus = (await AuthorizationService.AuthorizeAsync(User, AMSAuthorizationPolicy.FullModify)).Succeeded &&
+                          (await AuthorizationService.AuthorizeAsync(User, PatentAuthorizationPolicy.FullModify)).Succeeded;
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var appDetailsUrl = Url.Action("Detail", "CountryApplication", new { id = "detailLinkId", fromSearch = false, singleRecord = true, area = "Patent" });
+    var mainDetailsUrl = Url.Action("Detail", "Main", new { id = "detailLinkId", fromSearch = false, singleRecord = true });
+    var dueDetailsUrl = Url.Action("Detail", "AnnuitiesDue", new { id = "detailLinkId", fromSearch = false, singleRecord = true });
+    var clientDetailsUrl = Url.Action("DetailLink", "Client", new { area = "shared", code = "detailLinkId" });
+    var listViewId = $"{Model.PageId}-Grid";
+}
+<script type="text/x-kendo-tmpl" id="@(listViewId)_template">
+    <div class="row k-listview-row">
+        <div class="col">
+            <div class="row pat">
+                <div class="col col-3 col-sm-2"><a href="@mainDetailsUrl.Replace("detailLinkId","#: AnnID#")" class="details-link">#: CaseNumber#</a></div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block">#: Country#</div>
+                <div class="col col-md-1 d-none d-md-block">#: AnnuityYear#</div>
+                <div class="col col col-sm-2 col-lg-1 d-none d-sm-block duedate"><a href="@dueDetailsUrl.Replace("detailLinkId","#: DueID#")" class="details-link">#: kendo.format("{0:dd-MMM-yyyy}", AnnuityDueDate)#</a></div>
+
+                <div class="col col-1 d-none d-lg-block">#: AppNumber#</div>
+                <div class="col col-1 d-none d-lg-block">#: FilDate == null ? "" : kendo.format("{0:dd-MMM-yyyy}", FilDate)#</div>
+                <div class="col col-1 d-none d-lg-block">#: PatNumber#</div>
+                <div class="col col-1 d-none d-lg-block">#: IssDate == null ? "" : kendo.format("{0:dd-MMM-yyyy}", IssDate)#</div>
+
+                <div class="col col-3 col-sm-2 col-lg-1"><a href="@appDetailsUrl.Replace("detailLinkId","#: AppId#")" class="details-link">#: ApplicationStatus#</a></div>
+                <div class="col col-3 col-sm-2 col-lg-1">#: UpdateStatus#</div>
+                <div class="col col-3 col-sm-2 col-md-1">
+                    @if (canUpdateStatus)
+                    {
+                        <div class="d-flex justify-content-between">
+                            <i style="cursor: pointer;" class="status-option fal fa#: ProcessFlag ? '-check' : ''#-square"></i>
+                            <span>
+                                # if (Remarks) { #
+                                <i class="grid-actions edit-remarks far fa-comment-alt-lines" title="@Localizer["Edit remarks"]"></i>
+                                # } else { #
+                                <i class="grid-actions edit-remarks far fa-comment" title="@Localizer["Edit remarks"]"></i>
+                                # } #
+                                <i class="grid-actions update-status far fa-box-check" title="@Localizer["Process this record"]"></i>
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="row ams">
+                <div class="col col-3 col-sm-2">#: SubCase#</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block"><a href="@clientDetailsUrl.Replace("detailLinkId","#: ClientCode#")" class="details-link">#: ClientCode == null ? "" : ClientCode#</a></div>
+                <div class="col col-md-1 d-none d-md-block">#: PaymentType#</div>
+                <div class="col col col-sm-2 col-lg-1 d-none d-sm-block">#: ClientInstruction#</div>
+
+                <div class="col col-1 d-none d-lg-block">#: CPIAppNo#</div>
+                <div class="col col-1 d-none d-lg-block">#: CPIFilDate == null ? "" : kendo.format("{0:dd-MMM-yyyy}", CPIFilDate)#</div>
+                <div class="col col-1 d-none d-lg-block">#: CPIPatNo#</div>
+                <div class="col col-1 d-none d-lg-block">#: CPIIssDate == null ? "" : kendo.format("{0:dd-MMM-yyyy}", CPIIssDate)#</div>
+
+                <div class="col col-3 col-sm-2 col-lg-1"><span class="d-inline d-sm-none">#: Country#</span></div>
+                <div class="col col-3 col-sm-2 col-lg-1">&nbsp;</div>
+                <div class="col col-3 col-sm-2 col-md-1">&nbsp;</div>
+            </div>
+        </div>
+    </div>
+</script>
+<form method="post" class="k-listview-wrap status-update"  
+      data-save-option-url="@Url.Action("SaveOption")"  
+      data-update-status-url="@Url.Action("UpdateStatus")"
+      data-save-remarks-url="@(canUpdateStatus ? Url.Action("SaveRemarks") : "")"
+      data-label-edit-remarks="@Localizer["Edit Remarks"]"
+      data-label-remarks="@Localizer["Remarks"]"
+      data-message-process-on=@Localizer["Country Application Status will be updated to: {0}. Do you want to continue?"].Value
+      data-message-process-off=@Localizer["Record will be processed without updating Country Application Status. Do you want to continue?"].Value
+      >
+    <div class="k-grid">
+        <div class="k-header k-grid-toolbar">
+            <nav class="nav nav-left sidebar-link">
+                @if (canUpdateStatus)
+                {
+                    <a class="k-button process-updates no-results-hide" data-url="@Url.Action("ProcessUpdates")" data-message="@Localizer["All records on the current screen will be processed but only records with the Update? checkbox selected will update the Country Application Status accordingly. <br><br>Do you want to continue?"].Value" href="#"><i class="fal fa-check-double pr-2"></i>@Localizer["Process Updates"]</a>
+                }
+            </nav>
+        </div>
+    </div>
+    <div class="row k-listview-header">
+        <div class="col">
+            <div class="row sub-header">
+                <div class="col col-3 col-sm-2">&nbsp;</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block ">&nbsp;</div>
+                <div class="col col-lg-1 d-none d-lg-block">&nbsp;</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block">&nbsp;</div>
+                <div class="col col-lg-4 d-none d-lg-block">
+                    <div class="label">
+                        <span>@Localizer["PATENT"]</span>
+                    </div>
+                </div>
+                <div class="col col-3 col-sm-1 col-lg-1">&nbsp;</div>
+                <div class="col col-3 col-sm-1 col-lg-1">&nbsp;</div>
+                <div class="col col-3 col-sm-1 col-lg-1">&nbsp;</div>
+            </div>
+            <div class="row pat">
+                <div class="col col-3 col-sm-2 listview-sort" data-field="CaseNumber">@caseNumberLabel</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block listview-sort" data-field="Country">@Localizer["Country"]</div>
+                <div class="col col-md-1 d-none d-md-block listview-sort" data-field="AnnuityYear">@Localizer["Year"]</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block listview-sort" data-field="AnnuityDueDate">@Localizer["Due Date"]</div>
+
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="AppNumber">@Localizer["App No"]</div>
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="FilDate">@Localizer["Filing Date"]</div>
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="PatNumber">@Localizer["Patent No"]</div>
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="IssDate">@Localizer["Issue Date"]</div>
+
+                <div class="col col-3 col-sm-2 col-lg-1 listview-sort" data-field="ApplicationStatus">@Localizer["App Status"]</div>
+                <div class="col col-3 col-sm-2 col-lg-1 listview-sort" data-field="UpdateStatus">@Localizer["Update To"]</div>
+                <div class="col col-3 col-sm-2 col-md-1 listview-sort" data-field="ProcessFlag">@Localizer["Update?"]</div>
+            </div>
+
+            <div class="row sub-header">
+                <div class="col col-3 col-sm-2">&nbsp;</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block ">&nbsp;</div>
+                <div class="col col-md-1 d-none d-md-block">&nbsp;</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block">&nbsp;</div>
+                <div class="col col-lg-4 d-none d-lg-block">
+                    <div class="label">
+                        <span>@Localizer["AMS"]</span>
+                    </div>
+                </div>
+                <div class="col col-3 col-sm-2 col-lg-1">&nbsp;</div>
+                <div class="col col-3 col-sm-2 col-lg-1">&nbsp;</div>
+                <div class="col col-3 col-sm-2 col-md-1">&nbsp;</div>
+            </div>
+            <div class="row ams">
+                <div class="col col-3 col-sm-2 listview-sort" data-field="SubCase">@Localizer["Sub Case"]</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block listview-sort" data-field="ClientCode">@clientLabel</div>
+                <div class="col col-md-1 d-none d-md-block listview-sort" data-field="PaymentType">@Localizer["Type"]</div>
+                <div class="col col-sm-2 col-lg-1 d-none d-sm-block listview-sort" data-field="ClientInstruction">@Localizer["Instruction"]</div>
+
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="CPIAppNo">@Localizer["App No"]</div>
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="CPIFilDate">@Localizer["Filing Date"]</div>
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="CPIPatNo">@Localizer["Patent No"]</div>
+                <div class="col col-lg-1 d-none d-lg-block listview-sort" data-field="CPIIssDate">@Localizer["Issue Date"]</div>
+
+                <div class="col col-3 col-sm-2 col-lg-1"><span class="d-inline d-sm-none">@Localizer["Country"]</span></div>
+                <div class="col col-3 col-sm-2 col-lg-1">&nbsp;</div>
+                <div class="col col-3 col-sm-2 col-md-1">&nbsp;</div>
+            </div>
+        </div>
+    </div>
+    @(Html.Kendo().ListView<AMSStatusUpdateViewModel>()
+                    .Name(listViewId)
+                    .TagName("div")
+                    .ClientTemplateId($"{listViewId}_template")
+                    .AutoBind(false)
+                    .Pageable(page => page.PageSizes(settings.SearchResultsPageSizeOptions).Refresh(true))
+                    .DataSource(dataSource => dataSource
+                        .Ajax()
+                        .Events(events => events.Error($"{ViewBag.ActivePage}.searchResultGridError"))
+                        .Events(events => events.RequestEnd($"{ViewBag.ActivePage}.searchResultGridRequestEnd"))
+                        .PageSize(User.GetSearchResultsPageSize(settings.SearchResultsPageSize))
+                        .Read(read => read
+                            .Action("PageRead", "StatusUpdate")
+                            .Data($"{ViewBag.ActivePage}.gridMainSearchFilters")
+                        )
+                        .Sort(sort => sort.Add("CaseNumber"))
+                    )
+                    .Events(e => e.DataBound($"{ViewBag.ActivePage}.searchResultGridDataBound"))
+    )
+
+</form>
+
+<script>
+    $(function () {
+        $(".status-update .k-listview-header .listview-sort").sorter($("#@(listViewId)").data("kendoListView"), true);
+    });
+</script>

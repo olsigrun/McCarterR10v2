@@ -1,0 +1,58 @@
+﻿@model GridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var id = Model.ParentId;
+
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.LabelCaseNumber;
+    var clientLabel = settings.LabelClient;
+    var ownerLabel = settings.LabelOwner;
+    var detailsUrl = Url.Action("DetailLink", "Invention", new { area = "Patent", id = "#: InvId#" });
+
+    var detailsLinkTemplate = "";
+    if (User.IsInSystem(SystemType.Patent))
+    {
+        detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: InvId#'>#: CaseNumber#</a>", detailsUrl);
+    }
+    else
+    {
+        detailsLinkTemplate = "#: CaseNumber#";
+    }
+
+}
+
+@(Html.Kendo().Grid<DisclosureRelatedInventionViewModel>()
+            .Name("relatedInventionGrid")
+            .Columns(columns =>
+            {
+                columns.Bound(p => p.CaseNumber).Title(caseNumberLabel).ClientTemplate(detailsLinkTemplate).Width(200);
+                columns.Bound(p => p.DisclosureStatus).Width(200).MinScreenWidth(545);
+                columns.Bound(p => p.Owner).Title(Localizer[ownerLabel]).Width(130).MinScreenWidth(652);
+                columns.Bound(p => p.Attorney1).Width(130).MinScreenWidth(772);
+                columns.Bound(p => p.Attorney2).Width(130).MinScreenWidth(892);
+                columns.Bound(p => p.Attorney3).Width(130).MinScreenWidth(1000);
+                columns.Bound(p => p.InvTitle).MinScreenWidth(1200);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .Pageable(page => page.Responsive(false))
+            .Sortable(sort => sort.AllowUnsort(false))
+            .AutoBind(false)
+            .DataSource(dataSource => dataSource
+            .Ajax()
+            .Batch(true)
+            .PageSize(settings.SubFormPageSize)
+            .Model(model =>
+            {
+                model.Id(k => k.DMSRelatedId);
+            })
+            .Read(read => read.Action("GridReadInvention", "DMSRelatedPatent", new { dmsId = id }))
+            .Events(events =>
+            {
+                events.Error("page.gridErrorHandler");
+            })
+            )
+            .HtmlAttributes(new { @class = "kendo-Grid" })
+)

@@ -1,0 +1,48 @@
+﻿@model DMSEditRemarksViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{ 
+    var canChangeRemarks = User.IsInRoles("DMS", new List<string>() { "Reviewer", "Modify", "RemarksOnly", "NoDelete" });
+    //var remarksActionSelector = "EditRemarksSave" + (User.IsInRole("DMSRemarksOnly") ? "RemarksOnly" : "Modify");
+
+}
+
+<div id="editRemarksDialog" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="editRemarksDialogTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content" style="height:950px;">
+                <div class="modal-header">
+                    <h5 class="modal-title">@Localizer["Disclosure Remarks Change"]</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body" id="editRemarksBody" data-remarks-save-url="@Url.Action("EditRemarksSave", "DMSReview")">
+                    <div class="container-fluid">
+                        <div>
+                            @await Html.PartialAsync("_DisclosureInfo", Model)
+                        </div>
+                        <input type="hidden" name="DMSId" asp-for="DMSId" />
+                        <input type="hidden" name="tStamp" asp-for="tStamp" />
+                        <div class="form-row">
+                            <div class="col-12">
+                                <div class="form-group float-label">
+                                    <label>@Localizer["Remarks"]</label>
+                                    <textarea autofocus type="text" name="Remarks" asp-for="Remarks" class="form-control" rows="4"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button id="cancel" type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-times pr-2"></i>@Localizer["Close"]</button>
+                    @if (canChangeRemarks) 
+                    {
+                        <button id="saveEditRemarks" type="button" class="btn btn-primary float-right"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                    }
+                </div>
+
+        </div>
+    </div>
+</div>
+

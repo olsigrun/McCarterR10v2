@@ -1,0 +1,100 @@
+﻿@using Microsoft.AspNetCore.Mvc.Infrastructure;
+@using Microsoft.AspNetCore.Mvc.Authorization;
+@using Microsoft.AspNetCore.Authorization;
+@using R10.Web.Security;
+@using System.Reflection;
+@using Microsoft.AspNetCore.Http.Features;
+@using System.Net;
+@*@inject IAuthorizationHandlerContextFactory aa
+@inject IActionDescriptorCollectionProvider actionDescriptorCollectionProvider*@
+@inject ISystemSettings<DefaultSetting> Settings
+@{
+    ViewData["Title"] = "System Info";
+
+    var settings = await Settings.GetSetting();
+
+    //string systemName = "DMS";
+    //string assemblyName = AppDomain.CurrentDomain.GetAssemblies()
+    //                                    .ToList()
+    //                                    .SelectMany(x => x.GetTypes())
+    //                                    .Where(x => x.Name == $"{systemName}AuthorizationPolicy")
+    //                                    .Select(x => x.AssemblyQualifiedName)
+    //                                    .FirstOrDefault();
+
+
+    //var authorizationPolicies = assemblyName == null ? new List<string>() : Type.GetType(assemblyName)
+    //                                .GetFields(BindingFlags.Static | BindingFlags.Public)
+    //                                .Where(f => f.IsLiteral && !f.Name.Contains("RespOffice"))
+    //                                .Select(f => f.GetValue(null).ToString());
+
+    //var authorizationPolicies = GetPolicyNames("Patent");
+
+    //IEnumerable<string> GetPolicyNames(string systemName)
+    //{
+
+    //    string assemblyName = AppDomain.CurrentDomain.GetAssemblies()
+    //                                        .ToList()
+    //                                        .SelectMany(x => x.GetTypes())
+    //                                        .Where(x => x.Name == $"{systemName}AuthorizationPolicy")
+    //                                        .Select(x => x.AssemblyQualifiedName)
+    //                                        .FirstOrDefault();
+
+
+    //    return assemblyName == null ? new List<string>() : Type.GetType(assemblyName)
+    //                                    .GetFields(BindingFlags.Static | BindingFlags.Public)
+    //                                    .Where(f => f.IsLiteral && !f.Name.Contains("RespOffice"))
+    //                                    .Select(f => f.GetValue(null).ToString());
+
+    //}
+
+    //var reportLogoUrl = Url.ReportLogoLink(Context.Request.Scheme);
+
+    //return 127.0.0.1
+    //var httpConnectionFeature = Context.Features.Get<IHttpConnectionFeature>();
+    //var localIpAddress = httpConnectionFeature?.LocalIpAddress;
+
+    var hostName = Dns.GetHostName();
+    var ipHostEntry = Dns.GetHostEntry(hostName);
+    var addressList = string.Join(",", (object[])ipHostEntry.AddressList);
+}
+<h3>@ViewData["Title"]</h3>
+@*<h4>@ViewData["Message"]</h4>*@
+
+<h4>Version</h4>
+<p>R10 v2.@(settings?.ReleaseDate?.Replace("-","."))</p>
+
+@*<h4>ImageHelper.GetPhysicalFilePath(SystemType.Patent, "FILENAME.JPEG", ImageHelper.CPiSavedFileType.Image)</h4>
+@ImageHelper.GetPhysicalFilePath(SystemType.Patent, "FILENAME.JPEG", ImageHelper.CPiSavedFileType.Image)
+
+<h4>Report logo URL</h4>
+<span>@reportLogoUrl</span>*@
+
+<h4>Host</h4>
+<p>@hostName,@addressList</p>
+
+<h4>User Claims (@User.Claims.Count())</h4>
+<ul>
+    @foreach (var claim in User.Claims)
+    {
+        @*<li><strong>@claim.Type</strong>: @claim.Value (issued by:  @claim.Issuer)</li>*@
+        <li><strong>@claim.Type</strong>: @claim.Value</li>
+    }
+    @{ 
+        var userType = User.GetUserType();
+        var modules = User.GetModules();
+        var defaultPage = User.GetDefaultPage();
+    }
+        <li><strong>@CPiClaimTypes.UserType</strong>: @((int)userType) (@userType)</li>
+        <li><strong>@CPiClaimTypes.Modules</strong>: @string.Join(", ", modules)</li>
+        @if(defaultPage != null)
+        {        
+        <li><strong>@CPiClaimTypes.DefaultPage</strong>: @Url.Action(defaultPage.Action, defaultPage.Controller, defaultPage.Route)</li>
+        }
+</ul>
+@*<h4>@systemName Policies (@authorizationPolicies.Count())</h4>
+    <ul>
+        @foreach (var policy in authorizationPolicies)
+        {
+            <li><strong>@policy</strong></li>
+        }
+    </ul>*@

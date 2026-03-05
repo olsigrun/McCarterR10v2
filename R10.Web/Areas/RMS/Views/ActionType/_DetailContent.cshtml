@@ -1,0 +1,55 @@
+﻿@model RMSInstrxTypeAction
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var id = Model.InstrxTypeActionId;
+    var addMode = id == 0;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var instructionsLabel = Localizer["Instructions"];
+}
+<form cpi-detail-form action="Save">
+    <input type="hidden" asp-for="InstrxTypeActionId" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content detail cpiMainEntry">
+        <div class="form-row">
+            <div class="col col-sm-12 col-md-6 col-lg-6 col-xl-4">
+                <div class="form-group float-label">
+                    <label asp-for="ActionType"></label>
+                    <input class="form-control form-control-sm" asp-for="ActionType" asp-is-readonly="@isReadOnly" asp-is-autofocus="@addMode" />
+                    <span asp-validation-for="ActionType"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!addMode)
+    {
+        <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" role="tablist">
+            <li class="nav-item">
+                <a id="rmsActionTypeInstructionsTab" href="#rmsActionTypeInstructionsTabContent" class="nav-link active" data-toggle="tab" role="tab" aria-controls="rmsActionTypeInstructionsTabContent" title="@instructionsLabel">@instructionsLabel</a>
+                </li>
+            </ul>
+            <div class="tab-content detail">
+                <div class="tab-pane active show" id="rmsActionTypeInstructionsTabContent" role="tabpanel" aria-labelledby="rmsActionTypeInstructionsTab">
+                @await Html.PartialAsync("_GridInstructionTypes", Model.InstrxTypeActionId)
+                </div>
+            </div>
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+</form>
+
+<script>
+    rmsActionTypePage.editableGrids = [
+        {
+            title: '@instructionsLabel', name: 'rmsActionTypeInstructions', isDirty: false, filter: { id: '@Model.InstrxTypeActionId' },
+            afterSubmit: rmsActionTypePage.updateRecordStamps
+        }
+    ];
+</script>

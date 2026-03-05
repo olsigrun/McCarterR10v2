@@ -1,0 +1,27 @@
+﻿@model List<TLSearchGoodsDTO>
+
+<div>
+    @(Html.Kendo().Grid(Model).Name("tlSearchGoodsGrid")
+          .Columns(columns =>
+          {
+              columns.Bound(g => g.Class);
+              columns.Bound(g => g.Basis);
+              columns.Bound(g => g.FirstUseDate).Format("{0:dd-MMM-yyyy}");
+              columns.Bound(g => g.FirstUseInCommerceDate).Format("{0:dd-MMM-yyyy}");
+              columns.Bound(g => g.Goods);
+          })
+          .Sortable(sort => sort.AllowUnsort(false))
+          .Pageable()               
+          .AutoBind(true)
+          .DataSource(dataSource => dataSource
+              .Ajax()
+              .PageSize(10)
+              .ServerOperation(false)
+              .Events(events =>
+              {
+                  events.Error("pageHelper.onGridError");
+              })
+          )
+          .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

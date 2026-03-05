@@ -1,0 +1,136 @@
+﻿@model RTSSearchBiblioDTO
+@inject IStringLocalizer<SharedResource> Localizer
+<div class="row">
+    <div class="col-md-6">
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="AppNo"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="AppNo" readonly />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="FilDate"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="FilDate" value="@Model.FilDate.FormatToDisplay()" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="PatNo"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PatNo" readonly />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="IssDate"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="IssDate" value="@Model.IssDate.FormatToDisplay()" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="PubNo"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PubNo" readonly />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="PubDate"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PubDate" value="@Model.PubDate.FormatToDisplay()" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="PctNo"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PctNo" readonly />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="PctDate"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PctDate" value="@Model.PctDate.FormatToDisplay()" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="ConfirmNo"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ConfirmNo" readonly />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="EntityStatus"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="EntityStatus" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="Applicant"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="Applicant" readonly />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label asp-for="ApplicantAddress"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ApplicantAddress" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md">
+                <div class="form-group float-label">
+                    @if (Model.Titles.Count > 0)
+                    {
+                        <label>@Localizer["Title(s)"]</label>
+                        foreach (var title in Model.Titles)
+                        {
+                            <label for="@title.Language"></label>
+                            <input type="text" class="form-control form-control-sm" id="@title.Language" value="@title.Title" readonly />
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <div class="col-md-6">
+        @(Html.Kendo().Grid(Model.Inventors).Name("rtsSearchInventorGrid")
+                                  .Columns(columns =>
+                                  {
+                                      columns.Bound(i => i.Name).Width(200);
+                                      columns.Bound(i => i.Address);
+                                      columns.Bound(i => i.Country);
+                                  })
+                                  //.Pageable()
+                                  .Sortable(sort => sort.AllowUnsort(false))
+                                  .AutoBind(true)
+                                  .DataSource(dataSource => dataSource
+                                      .Ajax()
+                                      .PageSize(10)
+                                      .ServerOperation(false)
+                                      .Events(events =>
+                                      {
+                                          events.Error("page.gridErrorHandler");
+                                      })
+                                  )
+                              .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+</div>

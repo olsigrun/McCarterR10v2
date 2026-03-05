@@ -1,0 +1,211 @@
+﻿@model GridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@inject ISystemSettings<PatSetting> PatSettings
+@inject IAuthorizationService AuthorizationService
+@{
+    // this tab DOES NOT use main detail page permission
+    var settings = await Settings.GetSetting();
+    var patSettings = await PatSettings.GetSetting();
+
+    var isInventorRemunerationOn = patSettings.IsInventorRemunerationOn || patSettings.IsInventorFRRemunerationOn;
+
+    var userInventorId = (int)ViewData["UserInventorId"];
+    var isUserDefaultInventor = (bool)ViewData["IsUserDefaultInventor"];     
+    bool isUserInventor = (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.Inventor)).Succeeded;
+    bool isUserModify = (await AuthorizationService.AuthorizeAsync(User, DMSAuthorizationPolicy.FullModify)).Succeeded;
+    var statusCanEdit = (isUserInventor || isUserModify)&& (bool)ViewData["StatusCanEdit"];
+    var isInventorInitialOn = settings.IsInventorInitialOn && !settings.IsESignatureOn;
+    var isDMSESignatureOn = settings.IsESignatureOn;    
+    bool addMode = Model.ParentId == 0;
+
+    var pageName = ViewBag.ActivePage;
+    var gridName = $"inventorsGrid_{ViewData["PageId"]}";
+    var sortClass = (isUserDefaultInventor || isUserModify) && statusCanEdit ? "" : "d-none";
+
+    var docuSignLinkurl = Url.Action("SendDocuSignEnvelop", "Disclosure", new { Area = "DMS", dmsId = Model.ParentId });
+    var requestSignatureLabel = Localizer["Request Signature"];
+    var requestSignatureMsg = Localizer["Send signature request to inventor(s)?"];
+    var requestSignatureError = Localizer["All inventors must review before sending signature requests"];
+
+    var inventorLinkUrl = Url.Action("DetailLink", "Inventor", new
+    {
+        Area = "DMS",
+        id = "actualValue"
+    });
+    var inventorTemplate = $"#=kendo.htmlEncode(InventorDetail.Inventor)#<span class='ml-2 badge badge-pill badge-info #=IsDefaultInventor ? '' : 'd-none'#' title='{Localizer["Default Inventor"]}'>{Localizer["Default"]}</span> <i class='fal fa-search-plus btn-link inventorLink #=InventorID=={userInventorId} ? '' :'d-none'#' data-url='{inventorLinkUrl}' title='{Localizer["Open Inventor Screen"]}' style='margin-left:1px;'></i><i class='fal fa-signature btn-link inventorSignature #=CanSendSignature ? '' : 'd-none'#' data-url='{docuSignLinkurl}' style='margin-left:10px;' title='{Localizer["Signature"]}' data-label='{requestSignatureLabel}' data-msg='{requestSignatureMsg}' data-error='{requestSignatureError}'></i>";
+        
+    var isNonEmployeeTemplate = $"<input type='checkbox' #= (IsNonEmployee == true) ? checked ='checked' : '' # #=('{statusCanEdit}'!='True') ? 'disabled' : ''# class='isNonEmployee-chkbx'/>";
+}
+<style>
+    #@(gridName).k-grid.dirty .k-grid-Delete {
+        display: none;
+    }
+</style>
+@(Html.Kendo().Grid<DisclosureInventorViewModel>()
+            .Name(gridName)
+            .Columns(columns =>
+            {
+                columns.Bound(p => p.DMSInventorID).Hidden();
+                columns.Bound(p => p.OrderOfEntry)
+                    .ClientTemplate($"<i class='fal fa-grip-lines sort-handler inventor-item-handler {sortClass}' title='{Localizer["Sort"]}'></i>")
+                    .ClientHeaderTemplate("&nbsp;")
+                    .Width(50);                
+                columns.Bound(p => p.InventorDetail).Title(Localizer["Inventor"])                    
+                    .ClientTemplate(inventorTemplate)
+                    .EditorTemplateName("PatInventor")
+                    .EditorViewData(new { id = $"{gridName}_Inventor", Controller = Model.Controller, Area = "DMS" })
+                    .Editable("disclosurePage.isInventorNameEditable")
+                    .HtmlAttributes(isUserDefaultInventor || isUserModify ? new { @class = "editable-cell inventor-cell" } : null);
+                if (isDMSESignatureOn)
+                {                    
+                    columns.Bound(c => c.DocuSignStatus).Title(Localizer["Signature Status"])                                                
+                        .ClientTemplate("<span title='#:DocuSignStatusDesc ? DocuSignStatusDesc : ''#'>#:DocuSignStatus ? DocuSignStatus : ''#</span>")
+                        .Width(150);
+
+                    columns.Bound(c => c.IsReviewed)                   
+                        .ClientTemplate("<input type='checkbox' #= (IsReviewed == true) ? checked ='checked' : ''# #=(CanModifyReview == true) ? '' : 'disabled'# class='isReviewed-chkbx'/>")
+                        .Width(90)
+                        .Editable("disclosurePage.isInventorReviewEditable")
+                        .HtmlAttributes((isUserInventor || isUserModify) ? new { @class = "editable-cell isReviewed-checkbox" } : null);
+                }
+                if (isUserModify)
+                {
+                    columns.Bound(c => c.IsDefaultInventor).Title(Localizer["Default"])                        
+                        .ClientTemplate("<input type='checkbox' #= (IsDefaultInventor == true) ? checked ='checked' : '' # class='isDefault-chkbx'/>")
+                        .Width(90)
+                        .HtmlAttributes(new { @class = isUserModify ? "editable-cell isDefault-checkbox" : "isDefault-checkbox" });
+                }
+                columns.Bound(c => c.IsNonEmployee)
+                        .ClientTemplate(isNonEmployeeTemplate)
+                        .Width(130)
+                        .HtmlAttributes(new { @class = isUserDefaultInventor || isUserModify ? "editable-cell isNonEmployee-checkbox" : "isNonEmployee-checkbox" });           
+
+                if (isInventorRemunerationOn) {
+                    columns.Bound(p => p.Percentage).EditorTemplateName("TextBox").HtmlAttributes((isUserDefaultInventor || isUserModify) ? new { @class = "editable-cell" } : null).ClientTemplate("#=Percentage? kendo.htmlEncode(Percentage) : ''##=Percentage? '%' : ''#").Width(70);
+                }
+                if (isInventorInitialOn)
+                {
+                    columns.Bound(p => p.Initial)
+                        .Width(100)
+                        .Editable("disclosurePage.isInventorInitialEditable")
+                        .HtmlAttributes((isUserInventor || isUserModify) ? new { @class = "editable-cell initials-cell" } : null);
+                    columns.Bound(p => p.InitialDate).EditorTemplateName("Date").ClientTemplate("#= (InitialDate == null) ? '' : kendo.toString(InitialDate,'dd-MMM-yyyy')#")
+                        .Title("Date")
+                        .Width(130)
+                        .Editable("disclosurePage.isInventorInitialEditable")
+                        .HtmlAttributes((isUserInventor || isUserModify) ? new { @class = "editable-cell initials-cell text-nowrap" } : null);
+                }
+
+                columns.Command(command =>
+                {
+                    if (statusCanEdit && (isUserDefaultInventor || isUserModify))
+                        command.Custom("Delete")                                
+                                .Click("function(e) {" + pageName + ".deleteInventorRow(e,this)}")
+                                .IconClass("k-icon fal fa-trash-alt")
+                                .Text($"<span class='grid-action-label'>{Localizer["Delete"]}</span>")
+                                .HtmlAttributes(new { @class = "grid-action" });
+
+                }).Width(10);
+            })
+            .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .ToolBar(toolbar =>
+            {
+                if (statusCanEdit && (isUserDefaultInventor || isUserModify) && !addMode)
+                {
+                    toolbar.Create().IconClass("k-icon fal fa-plus").Text(Localizer["Add"]).HtmlAttributes(new { @class = "grid-action" });
+                }
+                if (isUserInventor || isUserModify)
+                {
+                    toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(Localizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                    toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(Localizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                }
+
+            })
+            .Editable(editable => editable.Enabled(statusCanEdit && (isUserInventor || isUserModify))
+            .Mode(GridEditMode.InCell)
+            .ConfirmDelete(@Localizer["Are you sure you want to delete this record?"]).DisplayDeleteConfirmation(false))
+
+            .Pageable()
+            //.AutoBind(false)
+            .Events(events => { events.Edit($"{pageName}.onEditInventor"); })
+            .DataSource(dataSource => dataSource
+                .Ajax()
+                .Batch(true)
+                .PageSize(settings.SubFormPageSize)
+                .ServerOperation(false)
+                .Model(model =>
+                {
+                    model.Id(i => i.DMSInventorID);
+                    model.Field(i => i.OrderOfEntry).Editable(false);
+                    model.Field(i => i.InventorDetail).DefaultValue(new DMSInventorListViewModel { Inventor = "" });
+                    model.Field(i => i.CanModifyName).DefaultValue(true);
+                    model.Field(i => i.CanModifyInitials).DefaultValue(false);
+                    //model.Field(i => i.HasESigned).Editable(false);
+                    model.Field(i => i.DocuSignStatus).Editable(false);                    
+                })
+                .Read(read => read.Action("GridRead", Model.Controller, new { parentId = Model.ParentId }))
+                .Update(update => update.Action("GridUpdate", Model.Controller))
+                .Destroy(update => update.Action("GridDelete", Model.Controller))
+                .Events(events =>
+                {
+                    events.Error("pageHelper.onGridError");
+                })
+            )
+
+            .Events(events =>
+            {
+                events.DataBound("disclosurePage.inventorGridDataBound");
+            })
+            .HtmlAttributes(new { @class = "k-grid-border" })
+
+)
+
+@(Html.Kendo().Sortable()
+                        .For($"#{gridName}")
+                        .Filter("table > tbody > tr:not(.k-grid-edit-row)")
+                        .Cursor("grabbing")
+                        .Handler(".inventor-item-handler")
+                        .HintHandler("pageHelper.hint")
+                        .PlaceholderHandler("pageHelper.placeholder")
+                        .ContainerSelector($"#{gridName} tbody")
+                        .Events(events => events.Change($"function (e) {{ {pageName}.onGridReorder(e, '{Url.Action("GridReorder", Model.Controller)}') }}"))
+)
+
+<script>
+    $(document).ready(function () {
+        $('#@gridName').on('click', '.isDefault-chkbx', function () {
+            var checked = $(this).is(':checked');
+            var grid = $('#@gridName').data().kendoGrid;
+            //Current item
+            var dataItem = grid.dataItem($(this).closest('tr'));
+
+            //Loop through each row and set isDefaul to false
+            var items = grid.dataSource.data();
+            $.each(items, function (index, item) {
+                item.set('IsDefaultInventor', false);
+            });
+
+            //Set current item back to true
+            dataItem.set('IsDefaultInventor', checked);
+        })
+
+        $('#@gridName').on('click', '.isNonEmployee-chkbx', function () {
+            var checked = $(this).is(':checked');
+            var grid = $('#@gridName').data().kendoGrid;
+            //Current item
+            var dataItem = grid.dataItem($(this).closest('tr'));            
+            //Set current item 
+            dataItem.set('IsNonEmployee', checked);
+        })
+
+        $('#@gridName').on('click', '.isReviewed-chkbx', function () {
+            var checked = $(this).is(':checked');
+            var grid = $('#@gridName').data().kendoGrid;
+            //Current item
+            var dataItem = grid.dataItem($(this).closest('tr'));            
+            //Set current item 
+            dataItem.set('IsReviewed', checked);
+        })
+    });
+</script>

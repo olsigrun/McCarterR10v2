@@ -1,0 +1,150 @@
+﻿@model PatIDSCopyFamilyActionDTO
+@inject IStringLocalizer<IDSResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var referencesLabel = Model.RecordType == "R" ? "References" : "Non-Patent Literature";
+}
+
+<div class="modal fade" id="patIDSCopyToFamilyDialog"
+     data-backdrop="static"
+     data-required-error="@Localizer["Please make sure that you selected records to copy to"]"
+      role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h4 class="modal-title">@Localizer["IDS Copy To Family"]</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body py-1">
+                <input type="hidden" name="AppId" value="@Model.AppId" />
+                <input type="hidden" name="RecordType" value="@Model.RecordType" />
+                <div class="d-flex my-1">
+                    <div class="form-check pr-3">
+                        <input class="form-check-input" type="radio" name="GroupType" id="GroupType_1" value="C" checked>
+                        <label class="form-check-label mt-0" for="GroupType_1">
+                            @Localizer[$"by {caseNumberLabel}"]
+                        </label>
+                    </div>
+                    <div class="form-check pr-3">
+                        <input class="form-check-input" type="radio" name="GroupType" id="GroupType_2" value="F">
+                        <label class="form-check-label mt-0" for="GroupType_2">
+                            @Localizer["by Family Number"]
+                        </label>
+                    </div>
+                    <div class="form-check pr-3">
+                        <input class="form-check-input" type="radio" name="GroupType" id="GroupType_3" value="K">
+                        <label class="form-check-label mt-0" for="GroupType_3">
+                            @Localizer["by Keyword"]
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="GroupType" id="GroupType_4" value="R">
+                        <label class="form-check-label mt-0" for="GroupType_4">
+                            @Localizer["by Related Cases"]
+                        </label>
+                    </div>
+                </div>
+                <ul class="nav nav-tabs nav-tabs-horizontal" role="tablist" style="font-size:.9rem">
+                    <li class="nav-item">
+                        <a class="nav-link active ml-1" data-toggle="tab" href="#idsRefToCopyContent" role="tab" aria-controls="idsRefToCopyContent" aria-selected="true">@Localizer[referencesLabel]</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link ml-0" data-toggle="tab" href="#idsCasesToCopyToContent" role="tab" aria-controls="idsCasesToCopyToContent" aria-selected="false">@Localizer["Cases to Copy To"]</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link ml-0" data-toggle="tab" href="#idsActionToAddContent" role="tab" aria-controls="idsActionToAddContent" aria-selected="false">@Localizer["Action To Generate"]</a>
+                    </li>
+                </ul>
+
+                <div class="tab-content" id="idsInfoContent">
+                    <div class="tab-pane active" id="idsRefToCopyContent" role="tabpanel">
+                        @if (Model.RecordType == "R")
+                        {
+                            @await Html.PartialAsync("_CopyToFamilyRef", Model)
+                        }
+                        else
+                        {
+                            @await Html.PartialAsync("_CopyToFamilyNonPat", Model)
+                        }
+                    </div>
+                    <div class="tab-pane" id="idsCasesToCopyToContent" role="tabpanel">
+                        @await Html.PartialAsync("_CopyToFamilyCases", Model)
+                    </div>
+                    <div class="tab-pane" id="idsActionToAddContent" role="tabpanel">
+                        <div class="row mx-1">
+                            <div class="col-md-6">
+                                <input type="hidden" asp-for="Country" />
+                                <input type="hidden" asp-for="ActParamId" />
+                                <div class="form-group float-label">
+                                    <label asp-for="ActionToGenerate"></label>
+                                    @*<input type="text" id="ActionToGenerate" class="form-control form-control-sm" readonly="readonly" value="@Model.ActionToGenerate" />*@
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                   name = "ActionToGenerate",
+                                   textProperty = "ActionType",
+                                   defaultValue = Model.ActionToGenerate,
+                                   action = "GetActionTypeList",
+                                   controller = "ActionType",
+                                   validationMessage = Localizer["The Action Type field is required."].Value,
+                                   onChange = "idsManagePage.onChange_ActionType"
+                               })
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="BaseDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("BaseDate") { Value = Model.BaseDate, Id = "BaseDate", OnChange = "idsManagePage.idsCopyFamilyBaseDateChange" })
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row  mx-1">
+                            <div class="col-md-6">
+                                <input type="hidden" asp-for="DueDate"  />
+                                <div class="form-group float-label">
+                                    <label asp-for="DueDate"></label>
+                                    <input type="text" id="DueDateFormatted"  class="form-control form-control-sm" readonly="readonly" value="@(Model.DueDateFormatted)" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="Indicator"></label>
+                                    <input type="text" id="Indicator" class="form-control form-control-sm" readonly="readonly" value="@Model.Indicator" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <div>
+                    <div class="page-status alert alert-danger boxy collapse" role="alert">
+                        <span class="message"></span>
+                    </div>
+                </div>
+                <div class="modal-footer-buttons">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="button" class="btn btn-primary" disabled id="copy"><i class="fa fa-check pr-2"></i>@Localizer["Copy"]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+    #idsInfoContent {
+        border: 1px solid var(--separator) !important;
+        border-top: none !important;
+    }
+
+    button {
+        cursor: not-allowed;
+    }
+</style>
+
+
+
+
+

@@ -1,0 +1,328 @@
+﻿@model ChildViewModel
+@inject IStringLocalizer<InventionResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var invIdParam = $"{{parentId: {Model.Id}}}";
+    var permission = Model.Permission;
+    var detailPagePermission = Model.Permission ?? (DetailPagePermission)ViewData["PagePermission"];
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    bool addMode = Model.Id == 0;
+
+    bool isBuyingRightsOn = settings.IsInventorRemunerationBuyingRightsOn;
+    bool isInitialPaymentOn = settings.IsInventorRemunerationInitialPaymentOn;
+    string payOption = settings.InventorRemunerationPayOption.ToLower();
+    string emailLabel = Localizer["Email"];
+    string letterLabel = Localizer["Letter"];
+
+    var inventorLinkUrl = Url.Action("DetailLink", "Inventor", new
+    {
+        Area = "Patent",
+        //id = "#=InventorID#"
+    });
+    var inventorTemplate = $"<span class='pr-3'>#=kendo.htmlEncode(Inventor)#</span>";
+
+    if ((await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessAuxiliary)).Succeeded)
+    {
+        //inventorTemplate = $"{inventorTemplate}<a href='{inventorLinkUrl}'><i class='fal fa-search-plus btn-link inventorLink' title='{Localizer["Open Inventor Screen"]}'></i></a>";        //inventorTemplate = $"{inventorTemplate}<a href='{inventorLinkUrl}'><i class='fal fa-search-plus btn-link inventorLink' title='{Localizer["Open Inventor Screen"]}'></i></a>";
+        inventorTemplate = $"{inventorTemplate}<i class='fal fa-search-plus btn-link inventorLink' data-url='{inventorLinkUrl}' title='{Localizer["Open Inventor Screen"]}'></i>";
+    }
+
+    var remarkscolspan = 6;
+    if (!isBuyingRightsOn)
+        remarkscolspan += 2;
+    if (!isInitialPaymentOn)
+        remarkscolspan += 1;
+    if (!payOption.Equals("both"))
+        remarkscolspan += 1;
+    if (!payOption.Equals("both") && !payOption.Equals("lump sum"))
+        remarkscolspan += 2;
+}
+
+<div id="inventorListDialog" class="d-none"
+     data-invid="@Model.Id"
+     data-url-edit-template="@Url.Action("InventorListEditTemplate", "PatInventorRemuneration")"
+     data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper","Invention")"
+     data-save-url="@Url.Action("InventorListSave", "PatInventorRemuneration")"
+     data-save-message="@Localizer["Record has been saved successfully."]"
+     data-save-message-all="@Localizer["Records have been saved successfully."]"
+     data-delete-confirm-message="@Localizer["Are you sure you want to delete this record?"]"
+     data-cancel-confirm-message="@Localizer["Are you sure you want to cancel your changes?"]"
+     data-confirm-title="@Localizer["Please Confirm"]"
+     data-save-error="@Localizer["An error was encountered, please check your entries."]">
+</div>
+
+<div class="col-md-12" id="inventorListContainer" data-invid="@Model.Id" 
+     data-url-edit="@Url.Action("InventorInfoGridEdit", "PatInventorRemuneration")"
+     data-url-email="@Url.Action("EmailInventor","PatInventorRemuneration")"
+     data-url-letter="@Url.Action("LetterInventor","PatInventorRemuneration")">
+    @if (Model.Permission.CanEditRecord)
+    {
+        <div class="d-flex flex-row pt-2" id="inventorListEntryToolbar" style="font-size:.9rem">
+            <a class="nav-link page-nav d-none" href="#" id="inventorListAddNew">
+                <i class="fal fa-add"></i>
+                <span>@Localizer["Add"]</span>
+            </a>
+            <a class="nav-link page-nav d-none" href="#" id="inventorListSaveAll">
+                <i class="fal fa-save"></i>
+                <span>@Localizer["Save"]</span>
+            </a>
+            <a class="nav-link page-nav d-none" href="#" id="inventorListCancelAll">
+                <i class="fal fa-times"></i>
+                <span>@Localizer["Cancel"]</span>
+            </a>
+        </div>
+    }
+    <div id="inventorListEntry" method="post" asp-action="@Url.Action("InventorInfoGridUpdate","PatInventorRemuneration")"
+          data-invalid-msg="@Localizer["Please enter a value for the required field."]">
+        <table style="width:100%" id="remunerationIventorTable">
+            <thead class="k-grid-header remuneration-grid-header">
+                <tr role="row">
+                    <th class="k-header" colspan="3" style="width:30%">
+                        <span class="k-link" data-field="Inventor">@Localizer["Inventor"]</span>
+                    </th>
+                    <th class="k-header" colspan="2" style="width:20%">
+                        <span class="k-link" data-field="Position">@Localizer["Employee Position"]</span>
+                    </th>
+                    <th class="k-header" style="width:10%">
+                        <span class="k-link" data-field="Percentage">@Localizer["% of Invention"]</span>
+                    </th>
+                    <th class="k-header" style="width:5%">
+                        <span class="k-link" data-field="PositionA">@Localizer["A"]</span>
+                    </th>
+                    <th class="k-header" style="width:5%">
+                        <span class="k-link" data-field="PositionB">@Localizer["B"]</span>
+                    </th>
+                    <th class="k-header" style="width:5%">
+                        <span class="k-link" data-field="PositionC">@Localizer["C"]</span>
+                    </th>
+                    <th class="k-header" style="width:10%">
+                        <span class="k-link" data-field="InventorPosition">@Localizer["% of Ownership"]</span>
+                    </th>
+                    <th class="k-header" style="width:7%">
+                        <span class="k-link" data-field="Email"></span>
+                    </th>
+                    <th class="k-header" style="width:8%">
+                        <span class="k-link" data-field="Letter"></span>
+                    </th>
+                </tr>
+                <tr role="row">
+                    @if (isBuyingRightsOn)
+                    {
+                        <th class="k-header" style="width:10%">
+                            <span class="k-link" data-field="BuyingRightsAmount">@Localizer["Buying Rights Amount"]</span>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <span class="k-link" data-field="BuyingRightsDate">@Localizer["Buying Rights Date"]</span>
+                        </th>
+                    }
+                    @if (isInitialPaymentOn)
+                    {
+                        <th class="k-header" style="width:10%">
+                            <span class="k-link" data-field="InitialPayment">@Localizer["Initial Payment"]</span>
+                        </th>
+                    }
+                    @if (payOption.Equals("both"))
+                    {
+                        <th class="k-header" style="width:10%">
+                            <span class="k-link" data-field="PaidByLumpSum">@Localizer["Paid By Lump Sum?"]</span>
+                        </th>
+                    }
+                    @if (payOption.Equals("both") || payOption.Equals("lump sum"))
+                    {
+                        <th class="k-header" style="width:10%">
+                            <span class="k-link" data-field="LumpSumAmount">@Localizer["Lump Sum Amount"]</span>
+                        </th>
+                        <th class="k-header" style="width:10%">
+                            <span class="k-link" data-field="LumpSumPaidDate">@Localizer["Paid Date"]</span>
+                        </th>
+                    }
+                    <th class="k-header" colspan="6" style="width:10%">
+                        <span class="k-link" data-field="RemunerationRemarks">@Localizer["Remarks"]</span>
+                    </th>
+                </tr>
+            </thead>
+            
+            @(
+                Html.Kendo().ListView<InventionInventorRemunerationInventorInfoViewModel>()
+                        .Name("inventionInventorRemunerationInventorsInfoList")
+                        .TagName("tbody")
+                        .ContentElement("")
+                        .ClientTemplateId("remunerationInventorTemplate")
+                        .AutoBind(false)
+                        .Events(e =>
+                        e.DataBound("patInventionRemunerationPage.inventorsInfoListDataBound")
+                )
+                .Events(e =>
+                    e.Change("function(e) { patInventionRemunerationPage.inventorsInfoListChange(); }")
+                )
+                .DataSource(dataSource => dataSource
+                .Ajax()
+                .Read(read => read.Action("InventorInfoGridRead", "PatInventorRemuneration").Data(@invIdParam)).PageSize(10).ServerOperation(false)
+                .Sort(sort => sort.Add(c => c.Inventor)
+                )
+                )
+                .Pageable(pageable => pageable
+                .Refresh(false)
+                //.ButtonCount(5)
+                //.PageSizes(new[] { 6, 8, 12, 20})
+                )
+                .HtmlAttributes(new { @class = "kendo-listView" })
+
+                )
+        </table>
+    </div>
+</div>
+
+<script type="text/x-kendo-tmpl" id="remunerationInventorTemplate">
+
+    <tr role="row"
+        data-id="#= InventorInvID #"
+        data-invid="#= InvId #"
+        data-remunerationId="#= RemunerationId #"
+        data-inventorid="#= InventorID #"
+        data-stamp="#= tStamp #"
+    onclick="patInventionRemunerationPage.inventorsInfoListChange(this)">
+        <td colspan="3" style="width:30%">
+    <span class='pr-3'>#=kendo.htmlEncode(Inventor)#</span><i class='fal fa-search-plus btn-link inventorLink' data-url='@inventorLinkUrl?id=#=InventorID#' title='{@Localizer["Open Inventor Screen"]}'></i>
+        </td>
+        <td colspan="2" style="width:20%">
+            <span>#:(Position == null) ? '' : Position#</span>
+        </td>
+        <td style="width:10%" class="item-view">
+            <span>#:(Percentage == null) ? '' : Percentage##=Percentage? '%' : ''#</span>
+        </td>
+        <td style="width:5%" class="item-view">
+            <span>#:(PositionA == null) ? '' : PositionA#</span>
+        </td>
+        <td style="width:5%" class="item-view">
+            <span>#=(PositionB == null) ? '' : PositionB#</span>
+        </td>
+        <td style="width:5%" class="item-view">
+            <span>#=(PositionC == null) ? '' : PositionC#</span>
+        </td>
+        <td style="width:10%">
+            <span>#=(InventorPosition == null) ? '' : InventorPosition##=InventorPosition? '%' : ''#</span>
+        </td>
+        <td style="width:7%">
+            <div>
+                <a class="k-grid-Email grid-action k-button k-button-md k-button-rectangle k-rounded-md k-button-solid k-button-solid-base" title="@emailLabel" style="border: none; background: none;" onclick="new function() {patInventionRemunerationPage.emailInventorAwardListRow(#= InventorInvID #)}">
+                    <span class="k-icon fal fa-envelope k-button-icon"></span>
+                </a>
+            </div>
+        </td>
+        <td style="width:8%">
+            <div>
+                <a class="k-grid-Letter grid-action k-button k-button-md k-button-rectangle k-rounded-md k-button-solid k-button-solid-base" title="@letterLabel" style="border: none; background: none;" onclick="new function() {patInventionRemunerationPage.showLetterInventorAwardListRow(#= InventorInvID #)}">
+                    <span class="k-icon fal fa-file-word k-button-icon"></span>
+                </a>
+            </div>
+        </td>
+    </tr>
+    <tr role="row" class="item-view"
+        data-id="#= InventorInvID #"
+        data-invid="#= InvId #"
+        data-remunerationId="#= RemunerationId #"
+        data-inventorid="#= InventorID #"
+        data-stamp="#= tStamp #"
+    onclick="patInventionRemunerationPage.inventorsInfoListChange(this)">
+    @if (isBuyingRightsOn)
+    {
+                    <td class="item-view">
+                            <span>#=(BuyingRightsAmount == null) ? '' : BuyingRightsAmount#</span>
+            </td>
+                    <td class="item-view">
+                            <span>#=BuyingRightsDate ? pageHelper.cpiDateFormatToDisplay(BuyingRightsDate) : ''#</span>
+            </td>
+    }
+    @if (isInitialPaymentOn)
+    {
+                                    <td class="item-view">
+                                        <span>#=(InitialPayment == null) ? '' : InitialPayment#</span>
+                </td>
+    }
+    @if (payOption.Equals("both"))
+    {
+                <td style="text-align:center" class="item-view">
+                    <i class="fa fal #= PaidByLumpSum ? ' fa-check' : '' #"></i>
+            </td>
+    }
+    @if (payOption.Equals("both") || payOption.Equals("lump sum"))
+    {
+                <td class="item-view">
+                                                    <span>#=(LumpSumAmount == null) ? '' : LumpSumAmount#</span>
+                    </td>
+                        <td class="item-view">
+                                <span>#=LumpSumPaidDate ? pageHelper.cpiDateFormatToDisplay(LumpSumPaidDate) : ''#</span>
+                                    </td>
+    }
+
+        <td colspan="@remarkscolspan" class="item-view">
+            <span>#:(RemunerationRemarks == null) ? '' : RemunerationRemarks#</span>
+        </td>
+    </tr>
+
+</script>
+
+<style>
+    /*#inventionInventorRemunerationInventorsInfoGrid .k-command-cell {
+        padding:0px;
+    }
+
+    #inventionInventorRemunerationInventorsInfoGrid .k-grid-header .k-column-title {
+        white-space: normal;
+      }*/
+    #inventorListContainer {
+        overflow-x: auto;
+    }
+    #remunerationIventorTable th{
+        /*border: 1px solid #c9c9c9;
+            border-collapse: collapse;*/
+        border: none !important;
+        padding-left: 6px;
+        font-weight: 400;
+        font-size: .9rem;
+        line-height: .8em !important;
+    }
+
+    #remunerationIventorTable td {
+        /*border: 1px solid #c9c9c9;
+                border-collapse: collapse;*/
+        border: none !important;
+        padding-left: 6px;
+        font-weight: 400;
+        font-size: .8rem;
+        line-height: .8em !important;
+    }
+
+    .remuneration-grid-header {
+        line-height: .6em !important;
+        font-weight: 400;
+        font-size: .8rem;
+        border-bottom: 1px solid #c9c9c9;
+    }
+
+        .remuneration-grid-header .k-header {
+            padding-top: 0px !important;
+        }
+
+    .kendo-listView {
+        border-style: none;
+        overflow: auto;
+    }
+
+    .listView-alt-row {
+        /*background-color: #e5eef4;*/
+        background-color: var(--grid-alt-row);
+    }
+
+    #inventionInventorRemunerationInventorsInfoList td {
+        padding-top: 5px !important;
+        padding-bottom: 5px !important;
+    }
+
+    #inventorListEntryToolbar .nav-link {
+        padding: .3rem 1rem;
+    }
+</style>

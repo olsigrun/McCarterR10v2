@@ -1,0 +1,57 @@
+﻿@model AMSInstructionsToCPiViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var screen = "clientPaymentDateEditor";
+    var isMassUpdate = Model.DueID == 0;
+}
+@if (isMassUpdate)
+{
+    <div class="h4 mb-2">@Localizer["Update empty client payment dates of applicable instructions on current page."]</div>
+}
+ else
+{
+    <div class="mb-2">
+        <div><span class="h1">@Model.CaseNumber</span><span class="ml-2 h3">@Model.Country</span><span class="ml-2 h3">@Model.SubCase</span></div>
+        <div><span class="h2">@Model.CPIClient</span><span class="ml-2 h4">@Model.ClientName</span></div>
+    </div>
+    <div class="form-row">
+        <div class="col-6">
+            <div class="form-group float-label">
+                <label for="AnnuityDueDate_@screen">@Localizer["Due Date"]</label>
+                <input id="AnnuityDueDate_@screen" type="text" class="form-control form-control-sm" value="@((Model.AnnuityDueDate).FormatToDisplay())" disabled />
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="form-group float-label">
+                <label for="TotalCost_@screen">@Localizer["Amount"]</label>
+                <input id="TotalCost_@screen" type="text" class="form-control form-control-sm" disabled value="@($"{(Model.TotalCost).FormatToDisplay()}{Model.AnnuityCostFlag}")" />
+            </div>
+        </div>
+    </div>
+    <div class="form-row">
+        <div class="col-6">
+            <div class="form-group float-label">
+                <label for="ClientInstructionDate_@screen">@Localizer["Instruction Date"]</label>
+                <input id="ClientInstructionDate_@screen" type="text" class="form-control form-control-sm" value="@((Model.ClientInstructionDate).FormatToDisplay())" disabled />
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="form-group float-label">
+                <label for="ClientInstruction_@screen">@Localizer["Instruction"]</label>
+                <input type="text" class="form-control form-control-sm" value="@Model.ClientInstruction" disabled />
+            </div>
+        </div>
+    </div>
+}
+<div class="form-row">
+    <div class="col">
+        <div class="form-group float-label">
+            <label for="ClientPaymentDate_@screen">@Localizer["Payment Date"]</label>
+            @await Component.InvokeAsync("DatePicker", new DatePickerOptions($"ClientPaymentDate") { Value = Model.ClientPaymentDate, Screen = screen })
+            @if (isMassUpdate)
+            {
+                <span class="field-validation-error" style="display:none;" data-valmsg-for="ClientPaymentDate_@screen" data-valmsg-replace="true"><span id="ClientPaymentDate_@screen-error" class="">@Localizer["The Payment Date field is required."].Value</span></span>
+            }
+        </div>
+    </div>
+</div>

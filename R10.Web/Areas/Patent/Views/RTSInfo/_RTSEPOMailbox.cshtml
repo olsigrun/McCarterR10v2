@@ -1,0 +1,46 @@
+﻿@model List<RTSEPOMailboxViewModel>
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<PatSetting> Settings
+@{
+    var settings = await Settings.GetSetting();
+
+    var downloadUrl = "";
+    var downloadLink = "";
+    var downloadTemplate = "";
+    if (settings.IsSharePointIntegrationOn)
+    {
+        downloadUrl = Url.Action("DownloadEPOMailFile", "SharePointGraph", new { area = "Shared",systemType="P"});
+        downloadLink = $"<a href='{downloadUrl}&caseNumber=#=CaseNumber#&country=#=Country#&subCase=#=SubCase#&driveItemId=#=DriveItemId#&fileName=#=Description#' title='{Localizer["Download?"]}'><i class='far fa-file-pdf'></i></a>";
+        downloadTemplate = "#if(DriveItemId){#" + downloadLink + " #}else{##}#";
+    }
+    else
+    {
+        downloadUrl = Url.Action("GetEPOMailFile", "FileViewer", new { area = "", system = "Patent", screenCode = "ca" });
+        downloadLink = $"<a href='{downloadUrl}&appId=#=AppId#&fileName=#=DocFileName#' title='{Localizer["Download?"]}'><i class='far fa-file-pdf'></i></a>";
+        downloadTemplate = "#if(DocFileName){#" + downloadLink + " #}else{##}#";
+    }
+    
+}
+<div>
+    @(Html.Kendo().Grid(Model).Name("rtsEPOMailboxGrid")
+    .Columns(columns =>
+    {                      
+        columns.Bound(i => i.Description);
+        columns.Bound(i => i.DispatchDate).Format("{0:dd-MMM-yyyy}");
+        columns.Bound(i => i.DocFileName).ClientHeaderTemplate("<span></span>").ClientTemplate(downloadTemplate);                      
+    })
+    .Pageable()
+    .Sortable(sort => sort.AllowUnsort(false))
+    .AutoBind(true)
+    .DataSource(dataSource => dataSource
+        .Ajax()
+        .PageSize(10)
+        .ServerOperation(false)
+        .Events(events =>
+        {
+            events.Error("pageHelper.onGridError");
+        })
+    )
+    .HtmlAttributes(new { @class = "kendo-Grid" })
+    )
+</div>

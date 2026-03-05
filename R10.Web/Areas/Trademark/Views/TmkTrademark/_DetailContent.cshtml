@@ -1,0 +1,1424 @@
+﻿@using R10.Core.Identity;
+@using R10.Core.Entities.Shared
+@model TmkTrademarkDetailViewModel
+@inject ISystemSettings<TmkSetting> Settings
+@inject IStringLocalizer<TrademarkResource> Localizer
+@inject IAuthorizationService AuthService
+@inject ICPiSystemSettingManager SystemSettingManager
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.TmkId;
+    var screen = ViewData["PageId"];
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+    var oldCaseNumberLabel = Localizer[settings.LabelOldCaseNumber];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientRefLabel = Localizer[settings.LabelClientRef];
+    var ownerLabel = Localizer[settings.LabelOwner];
+    var ownerNameLabel = Localizer[settings.LabelOwnerName];
+    var agentLabel = Localizer[settings.LabelAgent];
+    var agentNameLabel = Localizer[settings.LabelAgentName];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keywords"];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+    var isRespOfficeOn = User.IsRespOfficeOn(SystemType.Trademark);
+    var entityFilter = User.GetEntityFilterType();
+    bool showPublicDataTab = ViewBag.ShowPublicDataTab ?? false;
+    var tlTabUrl = Url.Action("PublicDataMenu", "TLInfo", new { tmkId = id, country = Model.Country, area = "Trademark" }).ToLower();
+
+    var addMode = id == 0;
+    var addFromSearch = ViewBag.FromSearch != null && (bool)ViewBag.FromSearch;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var isReadOnly = !fullModify || Model.LockRecord;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly) || Model.LockRecord;
+    bool addFromOtherScreen = false;
+    if (addMode)
+    {
+        string referer = ViewContext.HttpContext.Request.Headers["Referer"].ToString().ToLower();
+        addFromOtherScreen = (!referer.Contains("tmkTrademark"));
+    }
+
+    var childViewModel = new ChildViewModel { Id = id, Permission = new DetailPagePermission() };
+    var costTrackPermission = new DetailPagePermission();
+    if (!Model.LockRecord)
+    {
+        childViewModel.Permission = detailPagePermission;
+        costTrackPermission.CanAddRecord = (await AuthService.AuthorizeAsync(User, TrademarkAuthorizationPolicy.CostTrackingModify)).Succeeded;
+    }
+
+    var childImageViewModel = new ChildImageViewModel { ParentId = id, Area = "Trademark", Controller = "TmkImage", Permission = childViewModel.Permission, ActivePage = ViewBag.ActivePage, 
+                       DocumentLink = "T|Tmk|TmkId|" + id.ToString(), AllowDownload = true,
+                RoleLink = $"TM,{id}",
+                SharePointDocLibrary = SharePointDocLibrary.Trademark,
+                SharePointDocLibraryFolder = SharePointDocLibraryFolder.Trademark,
+                SharePointRecKey = SharePointViewModelService.BuildRecKey(Model.CaseNumber, Model.Country, Model.SubCase)
+    };
+
+    var isPatentOn = User.IsInSystem(SystemType.Patent);
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    var isClientMatterOn = settings.IsClientMatterOn;
+    var isProductsOn = ViewBag.IsProductsOn;
+    var productViewModel = new ChildViewModel { Id = id, Permission = ViewBag.ProductPermission };
+    var isLicenseesOn = settings.IsLicenseesOn;
+    var isGMOn = User.IsInSystem(SystemType.GeneralMatter);
+
+    var countryComboParams = new
+    {
+        name = "Country",
+        controller = "Country",
+        action = "GetCountryList",
+        defaultValue = Model.Country,
+        limitToList = true,
+        listWidth = 500,
+        headerTemplate = ComboBoxHelper.GetHeaderTemplate(new string[] { Localizer["Country"].ToString(), Localizer["Country Name"].ToString() }),
+        itemTemplate = ComboBoxHelper.GetItemTemplate(new string[] { "Country", "CountryName" }),
+        showLinkButton = true,
+        onChange = "tmkTrademarkPage.onChange_Country",
+        required = true,
+        validationMessage = Localizer["Country field is required."].ToString(),
+        linkButtonURL = Url.Action("DetailLinkCountryCaseType", "CountryLaw"),
+        linkButtonData = "function() {return tmkTrademarkPage.getCountryCaseType();}"
+    };
+    var hasLicensees = ViewBag.HasLicensees ?? false;
+    var hasProducts = ViewBag.HasProducts ?? false;
+    var deDocketOn = settings.IsDeDocketOn;
+    var isShowCustomFieldOn = settings.IsShowCustomFieldOn;
+    var canAccessSharedAuxiliary = (await AuthService.AuthorizeAsync(User, SharedAuthorizationPolicy.CanAccessSystem)).Succeeded;
+
+    var isSearchRequestOn = User.IsInSystem(SystemType.SearchRequest);
+    var isMultipleOwners = settings.IsMultipleOwnerOn;
+
+    Model.Attorney1Label = Localizer[settings.LabelAttorney1];
+    Model.Attorney2Label = Localizer[settings.LabelAttorney2];
+    Model.Attorney3Label = Localizer[settings.LabelAttorney3];
+    Model.Attorney4Label = Localizer[settings.LabelAttorney4];
+    Model.Attorney5Label = Localizer[settings.LabelAttorney5];
+
+    var tmkClasses = String.Join("; ", Model.TrademarkClasses.OrderBy(c=> c.Class).Select(c=> $"{c.Class} {c.ClassType}").ToArray());
+
+    var canManageRenewalDocs = (await AuthService.AuthorizeAsync(User, RMSAuthorizationPolicy.FullModify)).Succeeded;
+
+    var canUploadImage = detailPagePermission.CanUploadDocuments;
+    var defaultImageUrl = @Url.Action("GetDefaultImage", "TmkImage", new { activePage = ViewBag.ActivePage, tmkId = id, canUploadImage = canUploadImage });
+
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var isSharePointIntegrationOnInString = isSharePointIntegrationOn.ToString().ToLower();
+    if (isSharePointIntegrationOn)
+    {
+        var folders = SharePointDocLibraryFolder.Trademark + SharePointSeparator.Folder + Model.CaseNumber + SharePointSeparator.Folder + Model.Country + (string.IsNullOrEmpty(Model.SubCase) ? "" : SharePointSeparator.Field + Model.SubCase);
+        defaultImageUrl = @Url.Action("GetDefaultImage", "SharePointGraph", new { area = "Shared", activePage = ViewBag.ActivePage, docLibrary = SharePointDocLibrary.Trademark, folders = folders, canUploadImage = canUploadImage, parentId = id });
+    }
+
+    var deDocketFields = new DeDocketFields();
+    var isDeDocketerModify = false;
+
+    if (settings.IsDeDocketOn && User.IsDeDocketer(SystemType.Trademark, Model.RespOffice))
+    {
+        deDocketFields = await SystemSettingManager.GetSystemSetting<DeDocketFields>();
+        isDeDocketerModify = deDocketFields.Trademark != null;
+    }
+    var childGoodsViewModel = childViewModel;
+    if (!Model.LockRecord && isDeDocketerModify && deDocketFields.Trademark.Goods)
+        childGoodsViewModel = new ChildViewModel { Id = id, Permission = new DetailPagePermission() { CanAddRecord = true, CanEditRecord = true, CanDeleteRecord = true }};
+
+    //rms required doc uploader
+    var uploadDocUrl = "";
+    switch (settings.DocumentStorage)
+    {
+        case DocumentStorageOptions.SharePoint:
+            uploadDocUrl = Url.Action("ImageAddRMS", "SharePointGraph", new { area = "Shared" });
+            break;
+
+        case DocumentStorageOptions.iManage:
+            uploadDocUrl = Url.Action("ImageAddRMS", "iManageWork", new { area = "" });
+            break;
+
+        default:
+            uploadDocUrl = Url.Action("ImageAddRMS", "DocDocuments", new { area = "Shared" });
+            break;
+    }
+}
+
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" : isDeDocketerModify ? "SaveDeDocket" :"Save")"
+      delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."]
+      data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper","TmkTrademark")"
+      data-trademarkname-mapper-url="@Url.Action("TrademarkNameValueMapper","TmkTrademark")"
+      data-duedate-letter-url="@Url.Action("Letter", "ActionDueDate")"
+      data-duedate-email-url="@Url.Action("EmailDueDate", "ActionDue")"
+      data-duedate-delegate-url="@Url.Action("DelegateDueDate", "ActionDue")"
+      data-manage-docs-url="@(canManageRenewalDocs ? Url.Action("GetDocuments", "Instructions", new { area = "RMS" }) : "")"
+      data-upload-doc-url="@uploadDocUrl">
+    <input type="hidden" asp-for="TmkId" />
+    <input type="hidden" name="OldAttorney1ID" value="@Model.Attorney1ID" />
+    <input type="hidden" name="OldAttorney2ID" value="@Model.Attorney2ID" />
+    <input type="hidden" name="OldAttorney3ID" value="@Model.Attorney3ID" />
+    <input type="hidden" name="OldAttorney4ID" value="@Model.Attorney4ID" />
+    <input type="hidden" name="OldAttorney5ID" value="@Model.Attorney5ID" />
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="@Model.TrademarkName" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            @if (isClientMatterOn)
+            {
+                <div class="col-md-2">
+                    <div class="form-group float-label">
+                        <label for="ClientID" class="required">@clientLabel</label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control form-control-sm" asp-for="ClientCode" readonly />
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientWithLink("ClientID", clientLabel, clientNameLabel, Model.ClientID, Model.ClientCode, false, Localizer[$"{clientLabel} is required."], "GetClientListWithDefaultTmkAttorneys", "tmkTrademarkPage.onChange_Client"))
+                            <span class="field-validation-valid" data-valmsg-for="ClientID" data-valmsg-replace="true"></span>
+                        }
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <div class="form-group float-label">
+                        <label asp-for="MatterNumber" class="required"></label>
+                        <div class="d-flex" id="familyTreeContainerTmk" data-url-family="@Url.Action("FamilyLink", "TmkTrademark", new {id = @id})">
+                            <input type="text" class="form-control form-control-sm" asp-for="MatterNumber" asp-is-readonly="@isReadOnly" data-val="true" data-val-required=@Localizer["The Matter Number field is required."] />
+                            <i class="btn btn-link fal fa-sitemap cpiFamilyTreeLink"></i>
+                        </div>
+                        <span class="field-validation-valid" data-valmsg-for="MatterNumber" data-valmsg-replace="true"></span>
+                        <input type="hidden" class="form-control form-control-sm" name="CaseNumber" value="-1" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="col-md-4">
+                    <div class="form-group float-label">
+                        <label class="required" for="CaseNumber">@caseNumberLabel</label>
+                        <div class="d-flex" id="familyTreeContainerTmk" data-url-family="@Url.Action("FamilyLink", "TmkTrademark", new {id = @id})">
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" asp-is-autofocus="@addMode" asp-is-readonly="@isReadOnly" asp-can-be-posted="true" data-val-required="@($"The {caseNumberLabel} field is required.")" />
+                            <i class="btn btn-link fal fa-sitemap cpiFamilyTreeLink"></i>
+                        </div>
+                        <span asp-validation-for="CaseNumber"></span>
+                    </div>
+                </div>
+            }
+
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="Country"></label>
+                    @if (isReadOnly)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="Country" readonly />
+                            <i cpi-button-link url="@Url.Action("DetailLinkCountryCaseType", "CountryLaw", new {country = Model.Country,caseType=Model.CaseType})"></i>
+                        </div>
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", countryComboParams)
+                        <span asp-validation-for="Country"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="SubCase"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="SubCase" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="CaseType"></label>
+                    @if (isReadOnly)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseType" readonly />
+                            <i cpi-button-link url="@Url.Action("DetailLink", "CaseType", new {id = Model.CaseType})"></i>
+                        </div>
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                    name: "CaseType",
+                    controller: "CaseType",
+                    action: "GetCaseTypesByCountry",
+                    labels: new string[] { Localizer["Case Type"], Localizer["Description"] },
+                    columns: new string[] { "CaseType", "Description" },
+                    defaultValue: Model.CaseType,
+                    validationMessage: Localizer["The Case Type field is required."],
+                    data: "tmkTrademarkPage.getCountry"
+                    ))
+                        <span asp-validation-for="CaseType"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-2">
+                <input type="hidden" asp-for="IsActive" class="boolean">
+                <div class="form-group float-label">
+                    <label asp-for="TrademarkStatus"></label>
+                    @if (isReadOnly)
+                    {
+                        <div class="d-flex">
+                            <input type="text" class="form-control form-control-sm" asp-for="TrademarkStatus" readonly />
+                            <i cpi-button-link url="@Url.Action("DetailLink", "TrademarkStatus", new {id = Model.TrademarkStatus})"></i>
+                        </div>
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                    name: "TrademarkStatus",
+                    labels: new string[] { Localizer["Status"], Localizer["Description"] },
+                    columns: new string[] { "TrademarkStatus", "Description" },
+                    defaultValue: Model.TrademarkStatus,
+                    validationMessage: Localizer["The Trademark Status field is required."]
+                    ))
+
+                        <span asp-validation-for="TrademarkStatus"></span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-group float-label">
+                    <label for="OldCaseNumber">@oldCaseNumberLabel</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OldCaseNumber" asp-is-readonly="@isReadOnly" />
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group float-label">
+                    <label for="Country_@(screen)_Name">@Localizer["Country Name"]</label>
+                    <input type="text" class="form-control form-control-sm" id="Country_@(screen)_Name" disabled="disabled" asp-for="CountryName" />
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-group float-label">
+                    <label asp-for="TrademarkStatusDate"></label>
+                    @if (isReadOnly)
+                    {
+                        <input type="text" class="form-control form-control-sm" readonly value="@(Model.TrademarkStatusDate.FormatToDisplay())" />
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("DatePicker", new DatePickerOptions("TrademarkStatusDate") { Value = Model.TrademarkStatusDate })
+                    }
+
+                </div>
+            </div>
+            <div class="col-md-@(isRespOfficeOn ? 10 : 12)">
+                <div class="form-group float-label">
+                    <label asp-for="TrademarkName"></label>
+                    @if (isReadOnly && !(isDeDocketerModify && deDocketFields.Trademark.TrademarkName))
+                    {
+                        <input type="text" class="form-control form-control-sm" asp-for="TrademarkName" readonly />
+                        @if (isDeDocketerModify)
+                        {
+                            <input type="hidden" asp-for="TrademarkName" />
+                        }
+                    }
+                    else
+                    {
+                        @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "TrademarkName",
+                    controller = "TmkTrademarkLookup",
+                    enablePaging = enableComboPaging,
+                    pagingSize = comboPagingSize,
+                    defaultValue = Model.TrademarkName,
+                    required = true,
+                    valueMapper = "tmkTrademarkPage.trademarkNameValueMapper",
+                    validationMessage = Localizer["The Trademark Name field is required."].ToString()
+                    })
+                        <span asp-validation-for="TrademarkName"></span>
+                    }
+                </div>
+            </div>
+
+            @if (isRespOfficeOn)
+            {
+                <div class="col-md-2">
+                    <div class="form-group float-label">
+                        <label asp-for="RespOffice"></label>
+                        @if (isReadOnly)
+                        {
+                            <input type="text" class="form-control" asp-for="RespOffice" asp-is-readonly="@isReadOnly" />
+
+                            @if (isDeDocketerModify)
+                            {
+                                <input type="hidden" asp-for="RespOffice" />
+                            }
+                        }
+                        else
+                        {
+                            @await Component.InvokeAsync("ComboBox", new
+                    {
+                    name = "RespOffice",
+                    controller = "TmkTrademark",
+                    action = "GetModifyRespOfficeList",
+                    textProperty = "Text",
+                    validationMessage = Localizer["The RespOffice field is required."].ToString(),
+                    defaultValue = Model.RespOffice,
+                    screen = screen
+                    })
+                            <span asp-validation-for="RespOffice"></span>
+                        }
+                    </div>
+                </div>
+
+            }
+
+        </div>
+
+        <div class="form-row tmk-entities-info group-info">
+            <div class="col-md-3">
+                <div class="form-group float-label">
+                    <label asp-for="ClientName">@clientNameLabel</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ClientName" disabled />
+                </div>
+            </div>
+            <div class="col-md-2 ca-main-info">
+                <div class="form-group float-label">
+                    <label for="AppClientRef">@clientRefLabel</label>
+                    <input type="text" class="form-control form-control-sm" asp-for="ClientRef" disabled />
+                </div>
+            </div>
+            <div class="col-md-2 ca-main-info">
+                <div class="form-group float-label">
+                    <label asp-for="OtherReferenceNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="OtherReferenceNumber" disabled />
+                </div>
+            </div>
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label>@Model.Attorney1Label</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="Attorney1Code" disabled />
+                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney1Code))
+                        {
+                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney1Code })"></i>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label>@Model.Attorney2Label</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="Attorney2Code" disabled />
+                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney2Code))
+                        {
+                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney2Code })"></i>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label>@Model.Attorney3Label</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="Attorney3Code" disabled />
+                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney3Code))
+                        {
+                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney3Code })"></i>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label>@Model.Attorney4Label</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="Attorney4Code" disabled />
+                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney4Code))
+                        {
+                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney4Code })"></i>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md">
+                <div class="form-group float-label">
+                    <label>@Model.Attorney5Label</label>
+                    <div class="d-flex">
+                        <input type="text" class="form-control form-control-sm" asp-for="Attorney5Code" disabled />
+                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney5Code))
+                        {
+                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney5Code })"></i>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row tmk-main-info group-info d-none">
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="AppNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="AppNumber" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="FilDate"></label>
+                    <input type="text" class="form-control form-control-sm" value="@(Model.FilDate.FormatToDisplay())" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="PubNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="PubNumber" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="PubDate"></label>
+                    <input type="text" class="form-control form-control-sm" value="@(Model.PubDate.FormatToDisplay())" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="AllowanceDate"></label>
+                    <input type="text" class="form-control form-control-sm" value="@(Model.AllowanceDate.FormatToDisplay())" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="RegNumber"></label>
+                    <input type="text" class="form-control form-control-sm" asp-for="RegNumber" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="RegDate"></label>
+                    <input type="text" class="form-control form-control-sm" value="@(Model.RegDate.FormatToDisplay())" disabled />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="NextRenewalDate"></label>
+                    <input type="text" class="form-control form-control-sm" value="@(Model.NextRenewalDate.FormatToDisplay())" disabled />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-row tmk-goods-info group-info d-none">
+            <div class="col-12 col-md">
+                <div class="form-group float-label">
+                    <label asp-for="TrademarkClasses"></label>
+                    <input type="text" class="form-control form-control-sm" value="@tmkClasses" disabled />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="trademarkDetailTab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="trademarkDetailCaseInfoTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailCaseInfoTabContent" aria-selected="true" href="#trademarkDetailCaseInfoTabContent">@Localizer["Case Info"] </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="trademarkDetailEntitiesTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailEntitiesTabContent" aria-selected="true" href="#trademarkDetailEntitiesTabContent">@Localizer["Entities"] </a>
+        </li>
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailClassesTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailClassesTabContent" aria-selected="false" href="#trademarkDetailClassesTabContent">@Localizer["Goods"]</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailAssignmentsTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailAssignmentsTabContent" aria-selected="false" href="#trademarkDetailAssignmentsTabContent">@Localizer["Assignments"]</a>
+            </li>
+        }
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" id="trademarkDetailRemarksTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailRemarksTabContent" aria-selected="false" href="#trademarkDetailRemarksTabContent">@Localizer["Remarks"]</a>
+            </li>
+        }
+        @if (!addMode)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailKeywordsTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailKeywordsTabContent" aria-selected="false" href="#trademarkDetailKeywordsTabContent">@keywordLabel</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailActionsTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailActionsTabContent" aria-selected="false" href="#trademarkDetailActionsTabContent">@Localizer["Actions"]</a>
+            </li>
+
+            @if (isLicenseesOn)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(hasLicensees ? "has-licensees": "")" id="trademarkDetailLicenseesTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailLicenseesTabContent" aria-selected="false" href="#trademarkDetailLicenseesTabContent">@Localizer["Licenses"]</a>
+                </li>
+            }
+            @if (!detailPagePermission.HasLimitedRead)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" id="trademarkDetailCostsTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailCostsTabContent" aria-selected="false" href="#trademarkDetailCostsTabContent">@Localizer["Costs"]</a>
+                </li>
+            }
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailDocumentsTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailDocumentsTabContent" aria-selected="false" href="#trademarkDetailDocumentsTabContent">@Localizer["Documents"]</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailDesCtryTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailDesCtryTabContent" aria-selected="false" href="#trademarkDetailDesCtryTabContent">@Localizer["Designation/Family"]</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailWebLinksTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailWebLinksTabContent" aria-selected="false" href="#trademarkDetailWebLinksTabContent">@Localizer["Weblinks"]</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkDetailConflictsTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailConflictsTabContent" aria-selected="false" href="#trademarkDetailConflictsTabContent">@Localizer["Conflicts"]</a>
+            </li>
+            @if (showPublicDataTab)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" id="trademarkPDTTab" data-toggle="tab" role="tab" aria-controls="trademarkPDTTabContent" aria-selected="false" href="#trademarkPDTTabContent">@Localizer["Public Data"]</a>
+                </li>
+            }
+            @if (isGMOn)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" id="trademarkDetailRelaterMattersTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailRelaterMattersTabContent" aria-selected="false" href="#trademarkDetailRelaterMattersTabContent">@Localizer["Related Matters"]</a>
+                </li>
+            }
+
+            @if (isPatentOn)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" id="trademarkRelatedPatentTab" data-toggle="tab" role="tab" aria-controls="trademarkRelatedPatentTabContent" aria-selected="false" href="#trademarkRelatedPatentTabContent">@Localizer["Related Patents"]</a>
+                </li>
+            }
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkRelatedTrademarkTab" data-toggle="tab" role="tab" aria-controls="trademarkRelatedTrademarkTabContent" aria-selected="false" href="#trademarkRelatedTrademarkTabContent">@Localizer["Related Cases"]</a>
+            </li>
+            @if (isSearchRequestOn)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" id="trademarkDetailRelatedSearchRequestTab" data-toggle="tab" role="tab" aria-controls="trademarkDetailRelatedSearchRequestTabContent" aria-selected="false" href="#trademarkDetailRelatedSearchRequestTabContent">@Localizer["Related Search Requests"]</a>
+                </li>
+            }
+            @if (isProductsOn)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(hasProducts ? "has-products": "")" id="trademarkProductsTab" data-toggle="tab" role="tab" aria-controls="trademarkProductsTabContent" aria-selected="false" href="#trademarkProductsTabContent">
+                        @Localizer["Products"]
+                    </a>
+                </li>
+            }
+        }
+        @if (isShowCustomFieldOn && Model.SysCustomFieldSettings != null && Model.SysCustomFieldSettings.Any())
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="trademarkCustomFieldTab" data-toggle="tab" role="tab" aria-controls="trademarkCustomFieldTabContent" aria-selected="false" href="#trademarkCustomFieldTabContent">@Localizer[settings.TmkCustomFieldsTabLabel]</a>
+            </li>
+        }
+
+    </ul>
+
+    <div class="tab-content detail">
+        <div class="cpiMainEntry tab-pane page-content cpiMainEntry show active" id="trademarkDetailCaseInfoTabContent" role="tabpanel" aria-labelledby="trademarkDetailCaseInfoTab">
+            <div class="form-row">
+                <div class="col-12 col-md-10">
+                    <div class="form-row">
+                        <div class="col-12">
+                            <div class="form-row">
+                                <div class="col-md-8">
+                                    <div class="form-group float-label">
+                                        <label asp-for="MarkType"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" asp-for="MarkType" disabled />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("ComboBox", new { name = "MarkType", controller = "MarkType", area = "Trademark", textProperty = "MarkType", defaultValue = (Model.MarkType == null ? "" : Model.MarkType), showLinkButton = true })
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-4 pt-2 pl-4">
+                                    <div class="form-group float-label">
+                                        <div class=" custom-control custom-checkbox">
+                                            <input asp-for="IsIntentToUse" class="custom-control-input" asp-is-readonly="@isReadOnly" />
+                                            <label asp-for="IsIntentToUse" class="custom-control-label">
+                                            </label>
+                                        </div>
+                                        <span asp-validation-for="IsIntentToUse"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="PriCountry"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" asp-for="PriCountry" readonly />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                        name: "PriCountry",
+                                        action: "GetCountryList",
+                                        controller: "Country",
+                                        textProperty: "Country",
+                                        labels: new string[] { Localizer["Country"], Localizer["Country Name"] },
+                                        columns: new string[] { "Country", "CountryName" },
+                                        defaultValue: Model.PriCountry
+                                        ))
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="PriNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="PriNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="PriDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.PriDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("PriDate") { Value = Model.PriDate })
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="AppNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="AppNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="FilDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.FilDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("FilDate") { Value = Model.FilDate })
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="ParentAppNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="ParentAppNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="PubNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="PubNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="PubDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.PubDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("PubDate") { Value = Model.PubDate })
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="ParentFilDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.ParentFilDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ParentFilDate") { Value = Model.ParentFilDate })
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="RegNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="RegNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="RegDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.RegDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RegDate") { Value = Model.RegDate })
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="OtherReferenceNumber"></label>
+                                        @if (isDeDocketerModify)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" asp-for="OtherReferenceNumber" asp-is-readonly="@(!deDocketFields.Trademark.OtherReferenceNumber)" />
+                                            @if (!deDocketFields.Trademark.OtherReferenceNumber)
+                                            {
+                                                <input type="hidden" asp-for="OtherReferenceNumber" />
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <input type="text" class="form-control form-control-sm" asp-for="OtherReferenceNumber" asp-is-readonly="@isReadOnly" />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="LastRenewalNumber"></label>
+                                        <input type="text" class="form-control form-control-sm" asp-for="LastRenewalNumber" asp-is-readonly="@isReadOnly" />
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="AllowanceDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.AllowanceDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("AllowanceDate") { Value = Model.AllowanceDate })
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="LastRenewalDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.LastRenewalDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("LastRenewalDate") { Value = Model.LastRenewalDate })
+                                        }
+
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="form-group float-label">
+                                        <label asp-for="NextRenewalDate"></label>
+                                        @if (isReadOnly)
+                                        {
+                                            <input type="text" class="form-control form-control-sm" readonly value="@(Model.NextRenewalDate.FormatToDisplay())" />
+                                        }
+                                        else
+                                        {
+                                            @await Component.InvokeAsync("DatePicker", new DatePickerOptions("NextRenewalDate") { Value = Model.NextRenewalDate })
+                                        }
+
+                                    </div>
+                                </div>
+
+                                @if (settings.IsStorageOn)
+                                {
+                                    <div class="col-12 col-md-4">
+                                        <div class="form-group float-label">
+                                            <label asp-for="Storage"></label>
+                                            @if (isReadOnly)
+                                            {
+                                                <input type="text" class="form-control" asp-for="Storage" readonly />
+                                            }
+                                            else
+                                            {
+                                                <input type="text" class="form-control form-control-sm" asp-for="Storage" asp-is-readonly="@isReadOnly" />
+                                            }
+
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @if (!addMode)
+                {
+                    <div class="col-12 col-md-2">
+                        <div class="form-row pb-2">
+                            <div class="col-12 default-image-container">
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="tab-pane page-content" id="trademarkDetailEntitiesTabContent" role="tabpanel" aria-labelledby="trademarkDetailEntitiesTab">
+            <div class="form-row">
+                <div class="col-12 col-md-6 col-lg-6 col-xl-6 cpiMainEntry">
+                    <div class="form-row">
+                        @if (!isClientMatterOn)
+                        {
+                            <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4 order-0">
+                                <div class="form-group float-label">
+                                    <label for="ClientID">@clientLabel</label>
+                                    @if (isReadOnly)
+                                    {
+                                        <div class="d-flex">
+                                            <input type="text" class="form-control form-control-sm" asp-for="ClientCode" readonly />
+                                            @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.ClientCode))
+                                            {
+                                                <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Client", new {area="Shared",code=Model.ClientCode })"></i>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientWithLink("ClientID", clientLabel, clientNameLabel, Model.ClientID, Model.ClientCode, true, "", "GetClientListWithDefaultTmkAttorneys", "tmkTrademarkPage.onChange_Client"))
+                                        <span asp-validation-for="ClientID"></span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                            <div class="form-group disabled float-label">
+                                <label for="ClientID_@(screen)_Name">@clientNameLabel</label>
+                                <input id="ClientID_@(screen)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.ClientName) ? "" : Model.ClientName)" disabled="disabled" />
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-md-12 col-lg-@(isClientMatterOn ?"12":"6") col-xl-@(isClientMatterOn ?"8":"4") order-2 order-sm-1 order-md-2 order-lg-1 order-xl-2">
+                            <div class="form-group float-label">
+                                <label for="ClientRef">@clientRefLabel</label>
+                                @if (isDeDocketerModify)
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientRef" asp-is-readonly="@(!deDocketFields.Trademark.ClientReference)" />
+                                    @if (!deDocketFields.Trademark.ClientReference)
+                                    {
+                                        <input type="hidden" asp-for="ClientRef" />
+                                    }
+                                }
+                                else
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientRef" asp-is-readonly="@isReadOnly" />
+                                }
+                                <span asp-validation-for="ClientRef"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-6 col-xl-4">
+                            <div class="form-group float-label">
+                               <label>@Model.Attorney1Label</label>
+                                @if (isReadOnly && !(isDeDocketerModify && deDocketFields.Trademark.Attorney1) || !Model.CanModifyAttorney1)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="Attorney1Code" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney1Code))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney1Code })"></i>
+                                        }
+                                    </div>
+                                    @if (!Model.CanModifyAttorney1 || isDeDocketerModify)
+                                    {
+                                        <input type="hidden" asp-for="Attorney1ID" />
+                                    }
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("Attorney1ID", attorneyLabel, attorneyNameLabel, Model.Attorney1ID, Model.Attorney1Code))
+                                    <span asp-validation-for="Attorney1ID"></span>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-6 col-xl-4">
+                            <div class="form-group float-label">
+                                <label>@Model.Attorney2Label</label>
+                                @if (isReadOnly && !(isDeDocketerModify && deDocketFields.Trademark.Attorney2) || !Model.CanModifyAttorney2)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="Attorney2Code" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney2Code))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney2Code })"></i>
+                                        }
+                                    </div>
+                                    @if (!Model.CanModifyAttorney2 || isDeDocketerModify)
+                                    {
+                                        <input type="hidden" asp-for="Attorney2ID" />
+                                    }
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("Attorney2ID", attorneyLabel, attorneyNameLabel, Model.Attorney2ID, Model.Attorney2Code))
+                                    <span asp-validation-for="Attorney2ID"></span>
+                                }
+                            </div>
+
+                        </div>
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-6 col-xl-4">
+                            <div class="form-group float-label">
+                                <label>@Model.Attorney3Label</label>
+                                @if (isReadOnly && !(isDeDocketerModify && deDocketFields.Trademark.Attorney3) || !Model.CanModifyAttorney3)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="Attorney3Code" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney3Code))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink", "Attorney", new { area = "Shared", code = Model.Attorney3Code })"></i>
+                                        }
+                                    </div>
+                                    @if (!Model.CanModifyAttorney3 || isDeDocketerModify)
+                                    {
+                                        <input type="hidden" asp-for="Attorney3ID" />
+                                    }
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("Attorney3ID", attorneyLabel, attorneyNameLabel, Model.Attorney3ID, Model.Attorney3Code))
+                                    <span asp-validation-for="Attorney3ID"></span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-6 col-xl-4">
+                            <div class="form-group float-label">
+                                <label>@Model.Attorney4Label</label>
+                                @if (isReadOnly && !(isDeDocketerModify && deDocketFields.Trademark.Attorney4) || !Model.CanModifyAttorney4)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="Attorney4Code" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney4Code))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney4Code })"></i>
+                                        }
+                                    </div>
+                                    @if (!Model.CanModifyAttorney4 || isDeDocketerModify)
+                                    {
+                                        <input type="hidden" asp-for="Attorney4ID" />
+                                    }
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("Attorney4ID", attorneyLabel, attorneyNameLabel, Model.Attorney4ID, Model.Attorney4Code))
+                                    <span asp-validation-for="Attorney4ID"></span>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-6 col-xl-4">
+                            <div class="form-group float-label">
+                                <label>@Model.Attorney5Label</label>
+                                @if (isReadOnly && !(isDeDocketerModify && deDocketFields.Trademark.Attorney5) || !Model.CanModifyAttorney5)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="Attorney5Code" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.Attorney5Code))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Attorney", new {area="Shared",code=Model.Attorney5Code })"></i>
+                                        }
+                                    </div>
+                                    @if (!Model.CanModifyAttorney5 || isDeDocketerModify)
+                                    {
+                                        <input type="hidden" asp-for="Attorney5ID" />
+                                    }
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("Attorney5ID", attorneyLabel, attorneyNameLabel, Model.Attorney5ID, Model.Attorney5Code))
+                                    <span asp-validation-for="Attorney5ID"></span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6 col-lg-6 col-xl-6">
+                    <div class="form-row cpiMainEntry">
+                        <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4 order-0">
+                            <div class="form-group float-label">
+                                <label for="AgentID">@agentLabel</label>
+                                @if (isReadOnly)
+                                {
+                                    <div class="d-flex">
+                                        <input type="text" class="form-control form-control-sm" asp-for="AgentCode" asp-is-readonly=true />
+                                        @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.AgentCode))
+                                        {
+                                            <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Agent", new {area="Shared",code=Model.AgentCode })"></i>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AgentWithLink("AgentID", agentLabel, agentNameLabel, Model.AgentID, Model.AgentCode, true, Localizer["City"].ToString(), Localizer["Country"].ToString()))
+                                }
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                            <div class="form-group float-label">
+                                <label for="AgentName">@agentNameLabel</label>
+                                <input type="text" class="form-control form-control-sm" id="@($"AgentID_{screen}_Name")" asp-is-readonly="true" asp-for="AgentName" />
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4 order-2 order-sm-1 order-md-2 order-lg-1 order-xl-2">
+                            <div class="form-group float-label">
+                                <label asp-for="AgentRef"></label>
+                                @if (isDeDocketerModify)
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="AgentRef" asp-is-readonly="@(!deDocketFields.Trademark.AgentReference)" />
+                                    @if (!deDocketFields.Trademark.AgentReference)
+                                    {
+                                        <input type="hidden" asp-for="AgentRef" />
+                                    }
+                                }
+                                else
+                                {
+                                    <input type="text" class="form-control form-control-sm" asp-for="AgentRef" asp-is-readonly="@isReadOnly" />
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    @if (!isMultipleOwners)
+                    {
+                        <div class="form-row cpiMainEntry">
+                            <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4">
+                                <div class="form-group float-label">
+                                    @if (isReadOnly)
+                                    {
+                                        <label for="OwnerCode">@ownerLabel</label>
+                                        <div class="d-flex">
+                                            <input type="text" class="form-control form-control-sm" asp-for="OwnerCode" asp-is-readonly="@isReadOnly" />
+                                            @if (canAccessSharedAuxiliary && !string.IsNullOrEmpty(Model.OwnerCode))
+                                            {
+                                                <i class="btn btn-link fal fa-search-plus cpiButtonLink" data-url="@Url.Action("DetailLink","Owner", new {area="Shared",code=Model.OwnerCode })"></i>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <label for="OwnerID">@ownerLabel</label>
+                                        @await Component.InvokeAsync("ComboBox", ComboBoxHelper.OwnerWithLink("OwnerID", ownerLabel, ownerNameLabel, Model.OwnerID, Model.OwnerCode))
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8">
+                                <div class="form-group float-label">
+                                    <label for="OwnerName">@ownerNameLabel</label>
+                                    <input type="text" class="form-control form-control-sm" id="@($"OwnerID_{screen}_Name")" asp-is-readonly="true" asp-for="OwnerName" />
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-12">
+                            <div class="form-control-grid">
+                                @await Component.InvokeAsync("GridOwners", new GridOptions { ParentId = id, Controller = "TmkOwner" })
+                            </div>
+                        </div>
+                    }
+                </div>
+
+            </div>
+
+        </div>
+        @if (!addMode)
+        {
+            <div class="tab-pane" id="trademarkDetailClassesTabContent" role="tabpanel" aria-labelledby="trademarkDetailClassesTab">
+                @await Html.PartialAsync("_GridClasses", childGoodsViewModel)
+            </div>
+            <div class="tab-pane" id="trademarkDetailAssignmentsTabContent" role="tabpanel" aria-labelledby="trademarkDetailAssignmentsTab">
+                @await Component.InvokeAsync("GridAssignments", new GridOptions { ParentId = id, Controller = "TmkAssignment", Permission = childViewModel.Permission })
+            </div>
+        }
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane page-content" id="trademarkDetailRemarksTabContent" role="tabpanel" aria-labelledby="trademarkDetailRemarksTab">
+                <fieldset class="cpiMainEntry">
+                    <div class="row">
+                        <div class="col-md">
+                            <textarea class="form-control form-control-sm" rows="10" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks">Remarks</textarea>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+        }
+        @if (!addMode)
+        {
+            <div class="tab-pane" id="trademarkDetailKeywordsTabContent" role="tabpanel" aria-labelledby="trademarkDetailKeywordsTab">
+                @await Component.InvokeAsync("GridKeyword", new GridOptions { ParentId = id, Controller = "TmkKeyword", Permission = childViewModel.Permission })
+            </div>
+
+            <div class="tab-pane" id="trademarkDetailActionsTabContent" role="tabpanel" aria-labelledby="trademarkDetailActionsTab">
+                @await Component.InvokeAsync("GridAction" + (deDocketOn ? "DeDocket" : ""), new ActionGridOptions { ParentId = id, Controller = "TmkDueDate", ActionPagePermission = childViewModel.Permission, DateTakenEditableFunction = "tmkTrademarkPage.isGridDateTakenColumnEditable", ShowDeDocketRemarksOnly = true, IsIDSAction = false,Area="Trademark" })
+            </div>
+
+            @if (isLicenseesOn)
+            {
+                <div class="tab-pane" id="trademarkDetailLicenseesTabContent" role="tabpanel" aria-labelledby="trademarkDetailLicenseesTab">
+                    @await Component.InvokeAsync("GridLicensee", new GridOptions { ParentId = id, Controller = "TmkLicensee", Permission = childViewModel.Permission })
+                </div>
+
+            }
+
+            @if (!detailPagePermission.HasLimitedRead)
+            {
+                <div class="tab-pane" id="trademarkDetailCostsTabContent" role="tabpanel" aria-labelledby="trademarkDetailCostsTab">
+                    @await Component.InvokeAsync("GridCost", new GridOptions { ParentId = id, Controller = "CostTracking", Permission = costTrackPermission })
+                </div>
+            }
+
+            <div class="tab-pane" id="trademarkDetailDocumentsTabContent" role="tabpanel" aria-labelledby="trademarkDetailDocumentsTab">
+                @await Component.InvokeAsync("Documents", new MainDocumentOptions
+            {
+            SystemType = "T",
+            ParentKey = "TmkId",
+            ScreenCode = ScreenCode.Trademark,
+            ParentValue = id,
+            ChildImageViewModel = childImageViewModel,
+            FileHistoryViewModel = new DocumentFileHistoryViewModel() {
+                FileHistoryScreenCode = ScreenCode.TL,
+                FileHistoryViewerAction = "ZoomDocument",
+                FileHistoryViewerController = "DocViewer",
+                FileHistoryViewerArea = "Shared",
+                FileHistoryAction = "GetFileHistory",
+                FileHistoryController = "TLInfo",
+                FileHistoryArea = "Trademark",
+                SystemType=SystemTypeCode.Trademark
+            },
+            RoleLink = childImageViewModel.RoleLink
+            })
+            </div>
+
+            <div class="tab-pane page-content" id="trademarkDetailDesCtryTabContent" role="tabpanel" aria-labelledby="trademarkDetailDesCtryTab">
+                <div class="row cpiMainEntry mb-4">
+                    <div class="col-md-6">
+                        <div class="form-group float-label">
+                            <label asp-for="ParentTmkId"></label>
+                            @if (!fullModify || Model.LockRecord)
+                            {
+                                <input type="text" class="form-control" asp-for="ParentCase" readonly />
+                            }
+                            else
+                            {
+                                @await Component.InvokeAsync("ComboBox", new
+                        {
+                        name = "ParentTmkId",
+                        controller = "TmkDesignation",
+                        action = "GetPossibleFamilyReferences",
+                        area = "Trademark",
+                        textProperty = "ParentCase",
+                        valueProperty = "ParentId",
+                        defaultValue = (Model.ParentTmkId == 0 ? "" : Model.ParentTmkId.ToString()),
+                        defaultText = Model.ParentCase,
+                        screen = screen,
+                        data = "tmkTrademarkPage.getFamilyReferenceParam"
+                        })
+
+                            }
+                        </div>
+                    </div>
+                </div>
+                @if ((bool)ViewBag.CanHaveDesignatedCountry)
+                {
+                    @await Html.PartialAsync("_GridDesignation", childViewModel)
+                }
+            </div>
+
+            <div class="tab-pane" id="trademarkDetailWebLinksTabContent" role="tabpanel" aria-labelledby="trademarkDetailWebLinksTab">
+                @await Component.InvokeAsync("GridWebLinks", new { parentId = id, module = "Trademark" })
+            </div>
+
+            <div class="tab-pane" id="trademarkDetailConflictsTabContent" role="tabpanel" aria-labelledby="trademarkDetailConflictsTab">
+                @await Html.PartialAsync("_GridConflicts", childViewModel)
+            </div>
+            @if (showPublicDataTab)
+            {
+                <div class="tab-pane" id="trademarkPDTTabContent" role="tabpanel" aria-labelledby="trademarkPDTTab">
+                    <br />
+                </div>
+            }
+            @if (isGMOn)
+            {
+                <div class="tab-pane" id="trademarkDetailRelaterMattersTabContent" role="tabpanel" aria-labelledby="trademarkDetailRelaterMattersTab">
+                    @await Component.InvokeAsync("GridRelatedMatter", new GridOptions { ParentId = id, Controller = "TmkRelatedMatter", Permission = childViewModel.Permission })
+                </div>
+            }
+            @if (isPatentOn)
+            {
+                <div class="tab-pane" id="trademarkRelatedPatentTabContent" role="tabpanel" aria-labelledby="trademarkRelatedPatentTab">
+                    @await Component.InvokeAsync("GridRelatedPatent", new GridOptions { ParentId = id, Controller = "TmkRelatedPatent", Permission = childViewModel.Permission })
+                </div>
+            }
+            <div class="tab-pane" id="trademarkRelatedTrademarkTabContent" role="tabpanel" aria-labelledby="trademarkRelatedTrademarkTab">
+                @await Html.PartialAsync("_GridRelatedTrademark", childViewModel)
+            </div>
+            @if (isSearchRequestOn)
+            {
+                <div class="tab-pane" id="trademarkDetailRelatedSearchRequestTabContent" role="tabpanel" aria-labelledby="trademarkDetailRelatedSearchRequestTab">
+                    @await Html.PartialAsync("_GridRelatedSearchRequest", childViewModel)
+                </div>
+            }
+            @if (isProductsOn)
+            {
+                <div class="tab-pane" id="trademarkProductsTabContent" role="tabpanel" aria-labelledby="trademarkProductsTab">
+                    @await Component.InvokeAsync("GridProducts", new GridOptions { ParentId = id, Controller = "TmkProduct", Permission = productViewModel.Permission })
+                </div>
+            }
+            @*<div class="tab-pane" id="trademarkDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="trademarkDetailCorrespondenceTab">
+        @await Component.InvokeAsync("GridDocsOut", new { systemType = "T", parentKey = "TmkId", parentValue = id, screenCode = "tmk", })
+        </div>*@
+
+        }
+
+        @if (isShowCustomFieldOn && Model.SysCustomFieldSettings != null && Model.SysCustomFieldSettings.Any())
+        {
+            <div class="tab-pane" id="trademarkCustomFieldTabContent" role="tabpanel" aria-labelledby="trademarkCustomFieldTab">
+                <div class="page-content cpiMainEntry">
+                    <div class="form-row">
+                        @foreach (var item in Model.SysCustomFieldSettings)
+                        {
+                            var customFieldValue = Model.GetType().GetProperty(item.ColumnName).GetValue(Model, null);
+
+                            object htmlAttributes;
+                            if (@isReadOnly)
+                            {
+                                htmlAttributes = new
+                                {@@class = "form-control form-control-sm",
+                                    @readonly = "true"
+                                };
+                            }
+                            else
+                            {
+                                htmlAttributes = new
+                                {@@class = "form-control form-control-sm"
+                                };
+                            }
+
+                            <div class="col-md-4">
+
+                                @if (item.EditorType.ToLower() != "checkbox")
+                                {
+                                    <div class="form-group float-label">
+                                        <label>@Localizer[item.ColumnLabel]</label>
+                                        @if (item.EditorType.ToLower() == "textbox")
+                                        {
+                                            @Html.TextBox(item.ColumnName, customFieldValue, "", htmlAttributes)
+                                        }
+                                        else if (item.EditorType.ToLower() == "textarea")
+                                        {
+                                            @Html.TextArea(item.ColumnName, (string)customFieldValue, 10, 0, htmlAttributes)
+                                        }
+                                        else if (item.EditorType.ToLower() == "combobox")
+                                        {
+                                            if (isReadOnly) {
+                                                @Html.TextBox(item.ColumnName, customFieldValue, "", htmlAttributes)
+                                            }
+                                            else {
+                                                @await Component.InvokeAsync("ComboBox", new { name = item.ColumnName, controller = "TmkTrademarkLookup", defaultValue = (string)customFieldValue })
+                                            }
+                                            
+                                        }
+                                        else if (item.EditorType.ToLower() == "datepicker")
+                                        {
+                                            if (isReadOnly) {
+                                                 customFieldValue = customFieldValue != null ? ((DateTime?)Convert.ToDateTime(customFieldValue)).FormatToDisplay() : "";
+                                                @Html.TextBox(item.ColumnName, customFieldValue, "", htmlAttributes)  
+                                            }
+                                            else {
+                                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions(item.ColumnName) { Screen = screen.ToString(), Value = customFieldValue == null ? (DateTime?)null : Convert.ToDateTime(customFieldValue) })
+                                            }
+                                        }
+
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="form-check form-check-inline">
+                                        @if (isReadOnly) {
+                                            @Html.CheckBox(item.ColumnName, customFieldValue == null ? false : Convert.ToBoolean(customFieldValue), new { id = $"{item.ColumnName}_{screen}", @class = "form-check-input",@disabled="disabled"})
+                                        }
+                                        else {
+                                            @Html.CheckBox(item.ColumnName, customFieldValue == null ? false : Convert.ToBoolean(customFieldValue), new { id = $"{item.ColumnName}_{screen}", @class = "form-check-input"})
+                                        }
+                                        <label class="form-check-label" for="@($"{item.ColumnName}_{screen}")">@Localizer[item.ColumnLabel]</label>
+                                    </div>
+                                }
+                            </div>
+
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+
+</form>
+
+<div class="cpiContainerPopup"></div>
+<form method="post" id="tmkFileUpload">
+    <input type="hidden" id="ChildId" name="ChildId">
+    <input type="hidden" id="TmkId" name="TmkId" value="@Model.TmkId">
+    <input type="file" name="DocFile" style="display: none">
+</form>
+<script>
+    $(document).ready(function () {
+
+        tmkTrademarkPage.initialize('@screen', @id, @isSharePointIntegrationOnInString);
+        familyTreePage.initFamilyTree('familyTreeContainerTmk');
+
+        tmkTrademarkPage.RenewalUrl = "@Url.Action("GetTrademarkRenewal", "TmkTrademark")";
+        tmkTrademarkPage.AnyRenewalChangeUrl = "@Url.Action("AnyRenewalDateParametersModified", "TmkTrademark")";
+        tmkTrademarkPage.tlTabUrl = "@Html.Raw(tlTabUrl)";
+        tmkTrademarkPage.defaultImageUrl = '@defaultImageUrl';
+    });
+</script>
+@if (!isReadOnly)
+{
+    <script>
+        //attempt to fix the kendo loading issue
+        $(document).ready(function () {
+            const countryDropdown = $("#Country_tmkTrademarkDetail").closest("span.k-combobox");
+            if (countryDropdown.length === 0) {
+                const nodes = cpiBreadCrumbs.getNodes();
+                if (nodes.length > 0 && nodes[nodes.length - 1].name === "tmkTrademarkDetail") {
+                    const url = location.origin + nodes[nodes.length - 1].url.replace("recid", @id);
+                    location.href = url;
+                }
+                else {
+                    location.reload();
+                }
+            }
+        });
+
+    </script>
+}
+@if (settings.IsMyFavoriteOn)
+{
+    <script>pageHelper.showFavorite('@screen', '@Localizer["Toggle Favorite"]', @id, @Model.FavoriteCount.ToString("N0"),@(Model.IsFavorite ? "true":"false"),"T","TmkId")</script>
+}

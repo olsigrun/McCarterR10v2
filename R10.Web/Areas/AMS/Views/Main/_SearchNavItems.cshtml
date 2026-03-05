@@ -1,0 +1,31 @@
+﻿@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject ISystemSettings<PatSetting> PatSettings
+@{
+    var settings = await Settings.GetSetting();
+    var patSettings = await PatSettings.GetSetting();
+
+    var isAMSIntegrated = User.IsAMSIntegrated();
+    var isLicenseesOn = isAMSIntegrated ? settings.IsLicenseesOn && patSettings.IsLicenseesOn : settings.IsLicenseesOn;
+}
+<li class="nav-item">
+    <a class="nav-link active" id="amsMainSearchCaseInfoTab" data-toggle="tab" href="#amsMainSearchCaseInfoTabContent" role="tab" aria-controls="amsMainSearchCaseInfoTabContent">@Localizer["Case Info"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link active" id="amsMainSearchEntitesTab" data-toggle="tab" href="#amsMainSearchEntitesTabContent" role="tab" aria-controls="amsMainSearchEntitesTabContent">@Localizer["Entities"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link active" id="amsMainSearchBiblioInfoTab" data-toggle="tab" href="#amsMainSearchBiblioInfoTabContent" role="tab" aria-controls="amsMainSearchBiblioInfoTabContent">@Localizer["Bibliographic Info"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link active" id="amsMainSearchAnnuitiesInfoTab" data-toggle="tab" href="#amsMainSearchAnnuitiesInfoTabContent" role="tab" aria-controls="amsMainSearchAnnuitiesInfoTabContent">@Localizer["Annuities Due Info"]</a>
+</li>
+@if (isLicenseesOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" id="amsMainSearchLicenseesTab" data-toggle="tab" href="#amsMainSearchLicenseesTabContent" role="tab" aria-controls="amsMainSearchLicenseesTabContent" aria-selected="true">@Localizer["Licenses"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="amsMainSearchOtherInfoTab" href="#amsMainSearchOtherInfoTabContent" role="tab" aria-controls="amsMainSearchOtherInfoTabContent" aria-selected="false">@Localizer["Other Info"]</a>
+</li>

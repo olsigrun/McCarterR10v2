@@ -1,0 +1,270 @@
+﻿@model PatIDSRelatedCaseDTO
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@inject ISystemSettings<PatSetting> Settings
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+
+    var caseNumberLabel = settings.IsClientMatterOn ? Localizer[settings.LabelClientMatter] : Localizer[settings.LabelCaseNumber];
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+    var countrySubCase = Model.RelatedCountry + (Model.RelatedSubCase != "" ? " - " : "") + Model.RelatedSubCase;
+
+    var displayLabels = typeof(PatIDSRelatedCase)
+        .GetProperties()
+        .Select(f => new { f.Name, DisplayAttribute = f.GetCustomAttribute<DisplayAttribute>() })
+        .Where(v => v.DisplayAttribute != null)
+        .Select(v => new { v.Name, Label = v.DisplayAttribute.Name })
+        .ToList();
+
+}
+
+<div class="modal fade" id="patIDSRelatedEntryDialog" data-backdrop="static" tabindex="-1" 
+     role="dialog" aria-hidden="true"
+     data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper","Invention")">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <form method="post" asp-action="RelatedCaseSave"
+                  data-save-message="@Localizer["Record has been saved successfully."]"
+                  data-pfs-search="@Url.Action("SearchPFS", "RTSInfo")"
+                  data-pfs-preview="@Url.Action("PreviewPFS", "RTSInfo")"
+                  data-pfs-format="@Url.Action("FormatPFS", "RTSInfo")"
+                  data-pfs-template="@Url.Action("PFSPickListTemplate","PatIDS")"
+                  data-related-url="@Url.Action("GetApplicationInfo", "PatIDS")">
+                <div class="modal-header">
+                    <h4 class="modal-title">@Localizer["Add/Edit References"]</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+
+                        <input type="hidden" asp-for="AppId" />
+                        <input type="hidden" asp-for="RelatedAppId" />
+                        <input type="hidden" asp-for="RelatedCountry" />
+                        <input type="hidden" asp-for="RelatedSubCase" />
+                        <input type="hidden" asp-for="RelatedPubDate" />
+                        <input type="hidden" asp-for="RelatedIssDate" />
+                        <input type="hidden" asp-for="RelatedFirstNamedInventor" />
+                        <input type="hidden" asp-for="RelatedCasesId" />
+                        @if (Model.RelatedCasesId > 0)
+                        {
+                            <input type="hidden" name="tStamp" value="@Convert.ToBase64String(Model.tStamp)" />
+                        }
+                        <div class="row">
+                            <div class="col-md">
+                                <div class="form-group float-label">
+                                    <label asp-for="MatchTypeUsed"></label>
+                                    @(Html.Kendo().ComboBox()
+                                                                                  .Name("MatchTypeUsed")
+                                                                                  .DataTextField("Text")
+                                                                                  .DataValueField("Value")
+                                                                                  .BindTo(new List<SelectListItem>()
+                                                                                  {
+                                                                                                                                                                                      new SelectListItem()
+                                                                                                                                                                                      {
+                                                                                                                                                                                          Text = Localizer["Reference Cited"],
+                                                                                                                                                                                          Value = "Cited"
+                                                                                                                                                                                      },
+                                                                                                                                                                                      new SelectListItem()
+                                                                                                                                                                                      {
+                                                                                                                                                                                          Text = Localizer["Referenced By"],
+                                                                                                                                                                                          Value = "By"
+                                                                                                                                                                                      }
+
+                                                                                  })
+                                                                                  .Value(Model.MatchTypeUsed)
+                                                                                  .HtmlAttributes(new { style = "width: 100%" })
+                                    )
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label>@Localizer[caseNumberLabel]</label>
+                                    @await Component.InvokeAsync("ComboBox", new
+                               {
+                                   name = "RelatedCaseNumber", controller = "CountryApplicationLookup", enablePaging = enableComboPaging, pagingSize = comboPagingSize, defaultValue = Model.RelatedCaseNumber,
+                                   valueMapper = "idsLib.caseNumberDetailValueMapper",
+                                   textProperty = "CaseNumber",
+                                   onChange = "idsLib.onIDSRefCaseNumberChange"
+                               })
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div id="patIDS_RelatedCountryS">
+                                    <div class="form-group float-label">
+                                        <label asp-for="RelatedCountry"></label>
+                                        @await Component.InvokeAsync("ComboBox", new {
+                                       name= "RelatedCountryS",
+                                       controller= "Country",
+                                       action="GetCountryList",
+                                       labels= new string[] { Localizer["Country"].ToString(), Localizer["Country Name"].ToString() },
+                                       columns= new string[] { "Country", "CountryName" },
+                                       defaultValue= Model.RelatedCountry,
+                                       textProperty= "Country",
+                                       validationMessage= Localizer["Country field is required."].ToString(),
+                                       onChange= "idsLib.onIDSRefCountryChange"
+                                   })
+                                    </div>
+                                </div>
+                                <div id="patIDS_RelatedCountryR" style="display: none">
+                                    <div class="form-group float-label">
+                                        <label class="required">@Localizer["Country/SubCase"]</label>
+                                        @(Html.Kendo().ComboBox()
+                                                                              .Name("RelatedCountryR")
+                                                                              .DataTextField("Country")
+                                                                              .DataValueField("Id")
+                                                                              .Text(countrySubCase)
+                                                                              .HtmlAttributes(new { style = "width:100%;" })
+                                                                              .Filter(FilterType.StartsWith)
+                                                                              .AutoBind(false)
+                                                                              .DataSource(source =>
+                                                                              {
+                                                                                  source.Read(read =>
+                                                                                  {
+                                                                                      read.Action("GetApplications", "PatIDS", new { Area = "Patent" })
+                                                                                            .Data("function() {return idsLib.getIDSRefCaseNumber();}");
+                                                                                    
+                                                                                  });
+                                                                              })
+                                                      .Events(e =>
+                                                      {
+                                                          e.Change("idsLib.onIDSRefCountryChange");
+                                                      }
+                                                      )
+                                        )
+                                    </div>
+                                </div>
+                                <span asp-validation-for="RelatedCountry"></span>
+                            </div>
+                        </div>
+
+                        <div class="row" style="position:relative">
+                            <div class="col-md-6 rtsInpTrigger">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedPubNumber"></label>
+                                    <input type="text" class="form-control" asp-for="RelatedPubNumber" data-num-type="U" />
+                                    <i class="far fa-spinner fa-spin rtsInpSpinner d-none"></i>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedPubDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedPubDateR") { Value = Model.RelatedPubDate })
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row" style="position:relative">
+                            <div class="col-md-6 rtsInpTrigger">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedPatNumber"></label>
+                                    <input type="text" class="form-control" asp-for="RelatedPatNumber" data-num-type="P" />
+                                    <i class="far fa-spinner fa-spin rtsInpSpinner d-none"></i>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedIssDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedIssDateR") { Value = Model.RelatedIssDate })
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedFirstNamedInventor"></label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "RelatedFirstNamedInventorR",
+                                   controller = "Inventor", action = "GetInventorList",
+                                   textProperty = "Inventor", defaultValue = Model.RelatedFirstNamedInventor})
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="ReferenceSrc"></label>
+                                    @await Component.InvokeAsync("ComboBox", new { name = "ReferenceSrc", controller = "IDSReferenceSource", action = "GetIDSReferenceSourceList", defaultValue = Model.ReferenceSrc })
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="ReferenceDate"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ReferenceDate") { Value = Model.ReferenceDate })
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="RelatedDateFiled"></label>
+                                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("RelatedDateFiled") { Value = Model.RelatedDateFiled })
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                @(Html.Kendo().CheckBoxFor(m => m.ReliedUpon).Label(displayLabels.Where(v => v.Name == "ReliedUpon").Select(v => v.Label).FirstOrDefault()))
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                @*@(Html.Kendo().CheckBoxFor(m => m.CopyToFamily).Label(displayLabels.Where(v => v.Name == "CopyToFamily").Select(v => v.Label).FirstOrDefault()))*@
+                            </div>
+                            <div class="col-md-6">
+                                @(Html.Kendo().CheckBoxFor(m => m.ActiveSwitch).Label(displayLabels.Where(v => v.Name == "ActiveSwitch").Select(v => v.Label).FirstOrDefault()))
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group float-label">
+                                    <label asp-for="KindCode"></label>
+                                    <input type="text" class="form-control" asp-for="KindCode" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                @(Html.Kendo().CheckBoxFor(m => m.HasTranslation).Label(displayLabels.Where(v => v.Name == "HasTranslation").Select(v => v.Label).FirstOrDefault()))
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md">
+                                <div class="form-group float-label">
+                                    <label asp-for="RefPages"></label>
+                                    <input type="text" class="form-control" asp-for="RefPages" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md">
+                                <div class="form-group float-label">
+                                    <label asp-for="Remarks"></label>
+                                    <textarea class="form-control" rows="3" asp-for="Remarks"></textarea>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-undo-alt pr-2"></i>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-check pr-2"></i>@Localizer["Save"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+

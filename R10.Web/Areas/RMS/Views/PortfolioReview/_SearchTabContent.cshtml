@@ -1,0 +1,117 @@
+﻿@model PageViewModel
+@using Newtonsoft.Json
+@using Newtonsoft.Json.Linq 
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<RMSSetting> Settings
+@{    
+    var settings = await Settings.GetSetting();
+    var controllerName = ViewContext.RouteData.Values["controller"].ToString();
+    var isIPDC = controllerName.ToUpper() == "IPDECISIONCENTRAL";
+    
+    var countryLabel = Localizer["Country"];
+    var countryNameLabel = Localizer["Country Name"];
+    var clientLabel = Localizer[settings.LabelClient];
+    var clientNameLabel = Localizer[settings.LabelClientName];
+    var clientsLabel = Localizer[$"{settings.LabelClient}s"];
+
+    var includeInstructed = settings.IsPortfolioIncludeInstructedChecked;
+    if (ViewData["IncludeInstructed"] != null)
+    {
+        includeInstructed = (bool)ViewData["IncludeInstructed"];
+    }
+
+    var client = (string)ViewData["TmkTrademark.Client.ClientCode"];
+    var clients = new string[] { };
+
+    if (!string.IsNullOrEmpty(client))
+    {
+        try
+        {
+            clients = JsonConvert.DeserializeObject<string[]>(client);
+        }
+        catch
+        {
+            clients = new string[] { client };
+        }
+    }
+
+    var country = (string)ViewData["Country"];
+    var countries = new string[] { };
+
+    if (!string.IsNullOrEmpty(country))
+    {
+        try
+        {
+            countries = JsonConvert.DeserializeObject<string[]>(country).ToArray();
+        }
+        catch
+        {
+            countries = new string[] { country };
+        }
+    }
+}
+<div class="tab-content search page-content">
+    <div class="tab-pane show active" id="portfolioReviewSearchMainTabContent" aria-labelledby="portfolioReviewSearchMainTab" role="tabpanel">
+        @*@if (settings.PortfolioHasNP)
+        {
+            <input type="hidden" name="IncludeNP" value="1" />
+        }
+        @if (settings.HasServiceFee)
+        {
+            <input type="hidden" name="IncludeServiceFee" value="1" />
+        }*@
+        <div class="form-row group">
+            <div class="col col-4 @(isIPDC ? "col-md-2 col-lg-1 order-md-1" : "")">
+                <div class="form-group float-label">
+                    <label for="CountryOp"></label>
+                    @await Component.InvokeAsync("FilterOperatorList", new { name = "CountryOp" })
+                </div>
+            </div>
+            <div class="col col-8 @(isIPDC ? "col-md-4 col-lg-5 order-md-2" : "")">
+                <div class="form-group float-label">
+                    <label for="TmkTrademark.Country">@countryLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.Country("TmkTrademark.Country", countryLabel, countryNameLabel, defaultValue: countries, controller: "PortfolioReview", area: "RMS"))
+                </div>
+            </div>
+            <div class="col-12 @(isIPDC ? "col-md-6 order-md-3" : "")">
+                <div class="form-group float-label">
+                    <label for="TmkTrademark.TrademarkName">@Localizer["Trademark Name"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "TmkTrademark.TrademarkName", textProperty = "TrademarkName", action = "GetTmkPicklistData", controller = "PortfolioReview", area = "RMS", listWidth = 500 })
+                </div>
+            </div>
+            <div class="col-12 @(isIPDC ? "col-md-6 order-md-5" : "")">
+                <div class="form-group float-label">
+                    <label for="TmkTrademark.Client.ClientCode">@clientsLabel</label>
+                    @await Component.InvokeAsync("MultiSelect", MultiSelectOptions.ClientCode("TmkTrademark.Client.ClientCode", clientLabel, clientNameLabel, "PortfolioReview", clients, "RMS"))
+                </div>
+            </div>
+            <div class="col-12 @(isIPDC ? "col-md-6 order-md-4" : "")">
+                <div class="form-group float-label">
+                    <label for="ActionDue">@Localizer["Action Due"]</label>
+                    @await Component.InvokeAsync("ComboBox", new { name = "ActionDue", textProperty = "ActionDue", controller = "PortfolioReview", area = "RMS" })
+                </div>
+            </div>
+            <div class="col-12 @(isIPDC ? "col-sm-6 col-lg-3 order-md-6" : "")">
+                <div class="form-group float-label">
+                    <label for="DueDateFrom">@Localizer["Due Date From"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateFrom") { Value = string.IsNullOrEmpty((string)ViewData["DueDateFrom"]) ? null : (DateTime?)DateTime.Parse((string)ViewData["DueDateFrom"]) })
+                </div>
+            </div>
+            <div class="col-12 @(isIPDC ? "col-sm-6 col-lg-3 order-md-7" : "")">
+                <div class="form-group float-label">
+                    <label for="DueDateTo">@Localizer["Due Date To"]</label>
+                    @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DueDateTo") { Value = string.IsNullOrEmpty((string)ViewData["DueDateTo"]) ? null : (DateTime?)DateTime.Parse((string)ViewData["DueDateTo"]) })
+                </div>
+            </div>
+            <div class="col-12 @(isIPDC ? "col-sm-6 col-lg-3 order-md-8" : "") pt-md-2">
+                <div class="form-group d-flex justify-content-between">
+                    <label class="label" for="IncludeInstructed">@Localizer["Include Instructed"]</label>
+                    <label class="toggle-switch">
+                        <input id="IncludeInstructed" name="IncludeInstructed" type="checkbox" class="toggle-option" @(includeInstructed ? "checked" : "")>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

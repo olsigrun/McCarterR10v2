@@ -1,0 +1,63 @@
+﻿@model GridOptions
+@inject IStringLocalizer<SharedResource> Localizer
+@inject ISystemSettings<DMSSetting> Settings
+@{
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+    var id = Model.ParentId;
+
+    var settings = await Settings.GetSetting();
+    var caseNumberLabel = settings.LabelCaseNumber;
+    var detailsUrl = Url.Action("DetailLink", "CountryApplication", new { area = "Patent", id = "#: AppId#" });
+
+    var detailsLinkTemplate = "";
+    if (User.IsInSystem(SystemType.Patent))
+    {
+        detailsLinkTemplate = string.Format("<a href='{0}' class='details-link' data-id='#: AppId#'>#: Country#</a>", detailsUrl);
+    }
+    else
+    {
+        detailsLinkTemplate = "#: Country#";
+    }
+}
+
+<br />
+
+
+<div class="row">
+    <div class="col-md-12 col-md-offset-5 mb-3">
+        @(Html.Kendo().Grid<DisclosureRelatedApplicationViewModel>()
+                    .Name("relatedApplicationGrid")
+                    .Columns(columns =>
+                    {
+                        columns.Bound(p => p.CaseNumber).Title(Localizer[caseNumberLabel]).Width(150).MinScreenWidth(400);
+                        columns.Bound(p => p.Country).ClientTemplate(detailsLinkTemplate).Width(150);
+                        columns.Bound(p => p.SubCase).Width(130).MinScreenWidth(562);
+                        columns.Bound(p => p.CaseType).Width(130).MinScreenWidth(692);
+                        columns.Bound(p => p.ApplicationStatus).Width(180).MinScreenWidth(890);
+                        columns.Bound(p => p.AppNumber).Width(200).MinScreenWidth(1080);
+                        columns.Bound(p => p.FilDate).ClientTemplate("#= (FilDate == null) ? '' : kendo.toString(FilDate,'dd-MMM-yyyy')#").Width(170); //.MinScreenWidth(1230);
+                        columns.Bound(p => p.PatNumber).Width(200).MinScreenWidth(1400);
+                        columns.Bound(p => p.IssDate).ClientTemplate("#= (IssDate == null) ? '' : kendo.toString(IssDate,'dd-MMM-yyyy')#").Width(170); //.MinScreenWidth(1640);
+                    })
+                    .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+            .Pageable(page => page.Responsive(false))
+                    .Sortable(sort => sort.AllowUnsort(false))
+                    .AutoBind(false)
+                    .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .Batch(true)
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model =>
+                    {
+                        model.Id(k => k.AppId);
+                    })
+                    .Read(read => read.Action("GridReadApplication", "DMSRelatedPatent", new { dmsId = id }))
+                    .Events(events =>
+                    {
+                        events.Error("page.gridErrorHandler");
+                    })
+                    )
+                    .HtmlAttributes(new { @class = "kendo-Grid" })
+        )
+    </div>
+</div>

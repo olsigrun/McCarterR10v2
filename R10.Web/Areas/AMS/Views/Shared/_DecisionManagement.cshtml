@@ -1,0 +1,129 @@
+﻿@model int
+@inject IStringLocalizer<SharedResource> SharedLocalizer
+@inject ISystemSettings<AMSSetting> Settings
+@inject IAuthorizationService AuthorizationService
+@{
+    var settings = await Settings.GetSetting();
+    var isPopUp = ViewData["PopUp"] == null ? true : (bool)ViewData["PopUp"];
+    var pageName = ViewData["ActivePage"];
+    var gridName = $"decisionManagementGrid_{pageName}";
+    var showRemarks = settings.PortfolioHasRemarks;
+    var canOverrideInstructions = (await AuthorizationService.AuthorizeAsync(User, AMSAuthorizationPolicy.FullModify)).Succeeded;
+}
+<style>
+    .k-grid.k-grid-popup .k-grid-toolbar {
+        background-color: white;
+    }
+    .k-grid.k-grid-popup .k-grid-toolbar .k-button {
+        color: black !important;
+    }
+    .dm-status {
+        padding-left: 15px;
+    }
+</style>
+<script>
+    $(document).ready(function () {
+        const grid = $("#@gridName");
+        grid.find(".k-grid-toolbar").on("click", ".k-grid-Cancel", function () {
+            grid.data("kendoGrid").dataSource.read();
+        });
+
+        grid.find(".k-grid-toolbar").on("click", ".k-grid-Save", function () {
+            const params = {
+                name: '@gridName',
+                @(isPopUp ? $"afterSubmit: {pageName}.refreshPage" : "")
+            };
+
+            pageHelper.kendoGridSave(params).then(@(isPopUp ? $"function (message) {{{gridName}_showStatus(message, true); {gridName}_hideToolBar();}}" : $"{gridName}_hideToolBar"), @(isPopUp ? $"{gridName}_showStatus" : ""));
+        });
+    })
+
+    function @(gridName)_requestEnd() {
+        @(gridName)_hideToolBar();
+        @(gridName)_hideStatus();
+    }
+
+    function @(gridName)_showToolBar() {
+        const grid = $("#@gridName");
+        grid.find(".k-grid-Save,.k-grid-Cancel").removeClass("d-none");
+        @(gridName)_hideStatus();
+    }
+
+    function @(gridName)_hideToolBar() {
+        const grid = $("#@gridName");
+        grid.find(".k-grid-Save,.k-grid-Cancel").addClass("d-none");
+    }
+
+    function @(gridName)_showStatus(message, success) {
+        if (message) {
+            const status = $(".dm-status");
+
+            $(".dm-status .message").text(message);
+
+            if (success) {
+                status.addClass("alert-success");
+                status.removeClass("alert-danger");
+            }
+            else {
+                status.addClass("alert-danger");
+                status.removeClass("alert-success");
+            }
+
+            status.show();
+        }
+    }
+
+    function @(gridName)_hideStatus() {
+        const status = $(".dm-status");
+        status.hide();
+    }
+</script>
+<div class="dm-status">
+    <span class="message"></span>
+</div>
+    @(Html.Kendo().Grid<AMSInstrxDecisionMgtViewModel>().Name(gridName)
+                .Columns(columns =>
+                {
+                    columns.Bound(d => d.ContactName);
+                    columns.Bound(d => d.InstructionType).ClientTemplate("#= kendo.htmlEncode(InstructionType.ClientDescription)#")
+                                .EditorTemplateName("ComboBox")
+                                .EditorViewData(new { action = "GetTicklerInstructionTypes", controller = "InstructionType", dataValueField = "InstructionType", dataTextField = "ClientDescription", property = "ClientDescription", onChange = $"{gridName}_showToolBar" })
+                                .HtmlAttributes(canOverrideInstructions ? new { @class = "editable-cell indicator" } : new { @class = "indicator" });
+                    columns.Bound(d => d.ClientInstructionDate).ClientTemplate("#= (ClientInstructionDate == null) ? '' : kendo.toString(ClientInstructionDate,'dd-MMM-yyyy hh:mm tt')#");
+                    columns.Bound(d => d.ClientInstrxRemarks).MinScreenWidth(992).Visible(showRemarks);
+                    columns.Bound(d => d.UpdatedBy);
+                })
+                .Pageable(page => page.PageSizes(settings.MultipleEntitiesPageSizeOptions).Refresh(true))
+                .Selectable(selectable => selectable.Mode(GridSelectionMode.Single))
+                .ToolBar(toolbar =>
+                {
+                    if (canOverrideInstructions)
+                    {
+                        toolbar.Custom().Name("Save").IconClass("k-icon fal fa-save").Text(SharedLocalizer["Save"]).HtmlAttributes(new { @class = "d-none" });
+                        toolbar.Custom().Name("Cancel").IconClass("k-icon fal fa-times").Text(SharedLocalizer["Cancel"]).HtmlAttributes(new { @class = "d-none" });
+                    }
+                })
+                .Editable(e => e.Enabled(true).Mode(GridEditMode.InCell))
+                .Sortable(sort => sort.AllowUnsort(false))
+                .AutoBind(true)
+                .DataSource(dataSource => dataSource
+                    .Ajax()
+                    .PageSize(settings.SubFormPageSize)
+                    .Model(model => {
+                        model.Id(d => d.ContactID);
+                        model.Field(m => m.ContactName).Editable(false);
+                        model.Field(m => m.ClientInstructionDate).Editable(false);
+                        model.Field(m => m.ClientInstrxRemarks).Editable(false);
+                        model.Field(m => m.InstructionType).Editable(canOverrideInstructions);
+                    })
+                    .Read(read => read.Action("GetDecisionManagementData", "AnnuitiesDue", new { id = Model }))
+                    .Update(update => update.Action("UpdateDecisionManagementData", "AnnuitiesDue").Data($"{{id: {Model}}}"))
+                    .Sort(sort => sort.Add("ClientInstructionDate").Descending())
+                    .Events(events =>
+                    {
+                        events.Error("pageHelper.onGridError");
+                        events.RequestEnd($"{gridName}_requestEnd");
+                    })
+                )
+                .HtmlAttributes(new { @class = "kendo-Grid annuities-grid " + (isPopUp ? "k-grid-popup" : "") })
+    )

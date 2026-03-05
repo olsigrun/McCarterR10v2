@@ -1,0 +1,404 @@
+﻿@model PacClearanceDetailViewModel
+@inject ISystemSettings<PacSetting> Settings
+@inject IStringLocalizer<PatentResource> Localizer
+@{
+    var settings = await Settings.GetSetting();
+    var id = Model.PacId;
+    var screen = ViewData["PageId"];
+
+    var caseNumberLabel = Localizer[settings.LabelCaseNumber ?? ""];
+
+    var clientLabel = Localizer[settings.LabelClient ?? ""];
+    var clientNameLabel = Localizer[settings.LabelClientName ?? ""];
+    var clientRefLabel = Localizer[settings.LabelClientRef ?? ""];
+    var attorneyLabel = Localizer["Attorney"];
+    var attorneyNameLabel = Localizer["Attorney Name"];
+    var keywordLabel = Localizer[settings.LabelKeyword ?? "Keywords"];
+
+    var entityFilter = User.GetEntityFilterType();
+
+    var addMode = id == 0;
+    var addFromSearch = ViewBag.FromSearch != null && (bool)ViewBag.FromSearch;
+
+    var detailPagePermission = (DetailPagePermission)ViewData["PagePermission"];
+
+    var fullModify = detailPagePermission.CanEditRecord && (!detailPagePermission.CanEditRemarksOnly);
+    var isReadOnly = !fullModify;
+    bool isReadOnlyRemarks = !(fullModify || detailPagePermission.CanEditRemarksOnly);
+
+    var enableComboPaging = settings.EnableComboBoxPaging;
+    var comboPagingSize = settings.ComboBoxPagingSize;
+
+    var questionTabCount = 0;
+    var questionTabNames = string.Empty;
+    var questionTabIds = string.Empty;
+    if (Model.PacQuestionTabList != null && Model.PacQuestionTabList.Count > 0)
+    {
+        questionTabCount = Model.PacQuestionTabList.Count;
+        questionTabNames = String.Join("|", Model.PacQuestionTabList.Select(r => r.GroupName));
+        questionTabIds = String.Join("|", Model.PacQuestionTabList.Select(r => r.GroupId.ToString()));
+    }
+
+    var childViewModel = new ChildViewModel { Id = id, Permission = detailPagePermission };
+    var childImageViewModel = new ChildImageViewModel { ParentId = id, Area = "PatClearance", Controller = "PacImage", Permission = detailPagePermission, ActivePage = ViewBag.ActivePage,
+                DocumentLink = "E|Pac|PacId|" + id.ToString(),
+                SharePointDocLibrary = SharePointDocLibrary.PatClearance,
+                SharePointDocLibraryFolder = SharePointDocLibraryFolder.PatClearance,
+                SharePointRecKey = Model.CaseNumber,
+                AllowDownload = true
+    }; 
+
+    string submitTitle = @Localizer["Confirm Clearance Search Submission"];
+    string submitMessage = @Localizer["You are about to submit this clearance search."];
+
+    ViewData["ClearanceStatus"] = Model.ClearanceStatus;
+    
+    var isSharePointIntegrationOn = settings.IsSharePointIntegrationOn;
+    var isSharePointIntegrationOnInString = isSharePointIntegrationOn.ToString().ToLower();
+
+    var showDisclosureLink = User.IsInSystem(SystemType.DMS) && Model.DMSId > 0;
+}
+
+<input id="questionTabs" type="hidden" value="@questionTabNames" />
+<input id="questionTabIds" type="hidden" value="@questionTabIds" />
+
+<div id="clearanceParameters"
+     data-submission-email-url="@Url.Action("EmailSubmit", "Clearance")"
+     data-auto-email-url="@Url.Action("SendAutoEmail", "Clearance")"
+     data-status-remark-url="@Url.Action("StatusRemark", "Clearance")">
+</div>
+<form cpi-detail-form action="@(detailPagePermission.CanEditRemarksOnly ? "SaveRemarks" :"Save")"
+      delete-message=@Localizer["You are about to delete this record and all its related information. This operation cannot be undone."]
+      data-case-number-mapper-url="@Url.Action("CaseNumberSearchValueMapper","Clearance")"
+      data-check-workflow="@Url.Action("CheckWorkflow","Clearance")"
+      data-check-status-history-remark="@Url.Action("CheckStatusHistoryRemark","Clearance")">
+    <input type="hidden" asp-for="PacId" />
+    <input type="hidden" asp-for="DMSId" />
+    <input type="hidden" asp-for="UserId" />
+    <input type="hidden" name="CopyOptions" value="@(ViewBag.CopyOptions ?? "")" />
+
+    <vc:detail-page-nav-links page-permission="detailPagePermission" title="@Model.CaseNumber" add-mode="addMode"></vc:detail-page-nav-links>
+
+    <div class="page-content cpiMainEntry">
+        <div class="form-row">
+            <div class="col-md-6">
+                <div class="form-row">
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label class="required" for="CaseNumber">@caseNumberLabel</label>
+                            <input type="text" class="form-control form-control-sm" asp-for="CaseNumber" asp-is-readonly="@isReadOnly"/>
+                            @if (isReadOnly)
+                            {
+                                <input type="hidden" asp-for="CaseNumber" />
+                            }
+                        </div>
+                    </div>                    
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label asp-for="DateRequested"></label>
+                            @if (isReadOnly)
+                            {
+                                <input type="text" class="form-control form-control-sm" readonly value="@(Model.DateRequested.FormatToDisplay())" /> }
+                            else
+                            {
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("DateRequested") { Value = Model.DateRequested })}
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-8">
+                        <input type="hidden" asp-for="IsActive" class="boolean">
+                        <div class="form-group float-label">
+                            <label asp-for="ClearanceStatus"></label>
+                            @if (isReadOnly)
+                            {
+                                <input type="text" class="form-control form-control-sm" asp-for="ClearanceStatus" readonly /> }
+                            else
+                            {
+                                @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AuxiliaryWithLink(
+                                                 name: "ClearanceStatus",
+                                                 labels: new string[] { Localizer["Status"], Localizer["Description"] },
+                                                 columns: new string[] { "ClearanceStatus", "Description" },
+                                                 defaultValue: Model.ClearanceStatus,
+                                                 validationMessage: Localizer["The Clearance Status field is required."]
+                                                 ))
+                                <span asp-validation-for="ClearanceStatus"></span>}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group float-label">
+                            <label asp-for="ClearanceStatusDate"></label>
+                            @if (isReadOnly)
+                            {
+                                <input type="text" class="form-control form-control-sm" readonly value="@(Model.ClearanceStatusDate.FormatToDisplay())" /> }
+                            else
+                            {
+                                @await Component.InvokeAsync("DatePicker", new DatePickerOptions("ClearanceStatusDate") { Value = Model.ClearanceStatusDate })}
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="col-md-12">
+                        <div class="form-group float-label">
+                            <label asp-for="ClearanceTitle"></label>
+                            <input type="text" class="form-control form-control-sm" asp-for="ClearanceTitle" asp-is-readonly="@isReadOnly"  asp-is-autofocus="@addMode" />
+                            <span asp-validation-for="ClearanceTitle"></span>
+                            @if (isReadOnly)
+                            {
+                                <input type="hidden" asp-for="ClearanceTitle" />
+                            }
+                        </div>
+                    </div>
+                </div>                
+            </div>
+            <div class="col-md-6">
+                @if (!addMode)
+                {
+                    <div class="form-row">
+                        <div class="col">                 
+                            <div id="clearanceStatus_stepper"></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="col"><br /></div>
+                    </div>                   
+                } 
+                <div class="form-row" style="margin-top:0.2em;">
+                    <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4 order-0">
+                        <div class="form-group float-label">
+                            <label for="ClientID">@clientLabel</label>
+                            @if (fullModify)
+                            {
+                                @await Component.InvokeAsync("ComboBox", ComboBoxHelper.ClientWithLink("ClientID", clientLabel, clientNameLabel, Model.ClientID, Model.ClientCode ?? "", true, "", "GetClearanceClientList"))
+                            }
+                            else
+                            {
+                                <div class="d-flex">
+                                    <input type="text" class="form-control form-control-sm" asp-for="ClientCode" disabled />
+                                    @if (!string.IsNullOrEmpty(Model.ClientCode))
+                                    {
+                                        <i cpi-button-link url="@Url.Action("DetailLink", "Client", new { Area = "Shared", Id = Model.ClientID })"></i>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                        <div class="form-group float-label">
+                            <label for="ClientID_@(screen)_Name">@clientNameLabel</label>
+                            <input id="ClientID_@(screen)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.ClientName) ? "" : Model.ClientName)" disabled="disabled" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs detail cpiDetailInfoNav nav-tabs-horizontal" id="clearanceDetailTab" role="tablist">     
+        <li class="nav-item">
+            <a class="nav-link active" id="entitiesTab" data-toggle="tab" href="#entitiesTabContent" role="tab" aria-controls="entitiesTabContent" aria-selected="true">@Localizer["Entities"]</a>
+        </li>
+
+        @{ for (var tabNo = 0; tabNo < questionTabCount; tabNo++)
+            {
+                var groupName = Model.PacQuestionTabList[tabNo].GroupName;
+                var tabLabel = Model.PacQuestionTabList[tabNo].TabLabel;
+                    <li class="nav-item @(addMode ? "d-none" : "")">
+                        <a class="nav-link" id="@groupName" data-toggle="tab" href="#@(groupName)Content" role="tab" aria-controls="@(groupName)Content" aria-selected="true">@Localizer[tabLabel]</a>
+                    </li> 
+            } 
+        }
+
+        <li class="nav-item @(addMode ? "d-none" : null)">
+            <a class="nav-link" data-toggle="tab" id="clearanceDetailKeywordsTab" href="#clearanceDetailKeywordsTabContent" role="tab" aria-controls="clearanceDetailKeywordsTabContent" aria-selected="false">@keywordLabel</a>
+        </li>
+
+        <li class="nav-item @(addMode ? "d-none" : null)">
+            <a class="nav-link" id="clearanceDetailDiscussionsTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailDiscussionsTabContent" aria-selected="false" href="#clearanceDetailDiscussionsTabContent">@Localizer["Discussions"]</a>
+        </li>
+
+        <li class="nav-item @(addMode ? "d-none" : "")">
+            <a class="nav-link documents-tab" id="clearanceDetailDocumentsTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailDocumentsTabContent" aria-selected="false" href="#clearanceDetailDocumentsTabContent">@Localizer["Documents"]</a>
+        </li>
+
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(string.IsNullOrEmpty(Model.Remarks) ? null : "has-remarks")" id="clearanceDetailRemarksTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailRemarksTabContent" aria-selected="false" href="#clearanceDetailRemarksTabContent">@Localizer["Remarks"]</a>
+            </li>
+            //<li class="nav-item @(addMode ? "d-none" : "")">
+            //    <a class="nav-link" id="clearanceDetailCorrespondenceTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailCorrespondenceTabContent" aria-selected="false" href="#clearanceDetailCorrespondenceTabContent">@Localizer["Correspondence"]</a>
+            //</li>
+            <li class="nav-item @(addMode ? "d-none" : "")">
+                <a class="nav-link" id="clearanceDetailStatusHistoryTab" data-toggle="tab" role="tab" aria-controls="clearanceDetailStatusHistoryTabContent" aria-selected="false" href="#clearanceDetailStatusHistoryTabContent">@Localizer["Status History"]</a>
+            </li>
+        }
+
+    </ul>
+
+    <div class="tab-content detail">
+        <div class="tab-pane page-content show active" id="entitiesTabContent" role="tabpanel" aria-labelledby="entitiesTab">
+            <div class="form-row">
+                <div class="col-12 col-md-4 col-lg-5 col-xl-5">
+                    <div class="form-row cpiMainEntry">
+                        <div class="col-12">                                                      
+                            <div class="form-row">
+                                <div class="col-12 col-sm-6 col-md-12 col-lg-6 col-xl-4">
+                                    <div class="form-group float-label">
+                                        <label for="AttorneyID">@attorneyLabel</label>
+                                        @if (fullModify)
+                                        {
+                                            @await Component.InvokeAsync("ComboBox", ComboBoxHelper.AttorneyWithLink("AttorneyID", attorneyLabel, attorneyNameLabel, Model.AttorneyID, Model.AttorneyCode ?? "", true, "GetClearanceAttorneyList"))
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex">
+                                                <input type="text" class="form-control form-control-sm" asp-for="AttorneyCode" disabled />
+                                                @if (!string.IsNullOrEmpty(Model.AttorneyCode))
+                                                {
+                                                    <i cpi-button-link url="@Url.Action("DetailLink", "Attorney", new { Area = "Shared", Id = Model.AttorneyID })"></i>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-12 col-sm-12 col-md-12 col-lg-12 col-xl-8 order-1 order-sm-2 order-md-1 order-lg-2 order-xl-1">
+                                    <div class="form-group disabled float-label">
+                                        <div class="form-group float-label">
+                                            <label for="AttorneyID_@(screen)_Name">@attorneyNameLabel</label>
+                                            <input id="AttorneyID_@(screen)_Name" type="text" class="form-control form-control-sm" value="@(string.IsNullOrEmpty(Model.AttorneyName) ? "" : Model.AttorneyName)" disabled="disabled" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-8 col-lg-7 col-xl-7">
+                    <div class="form-control-grid">
+                        @await Html.PartialAsync("_GridInventors", new GridOptions { ParentId = id, Controller = "PacInventor" })
+                    </div>
+                </div>
+            </div>
+        </div>
+        @{ for (var tabNo = 0; tabNo < questionTabCount; tabNo++)
+            {
+                var groupName = Model.PacQuestionTabList[tabNo].GroupName;
+                var groupId = Model.PacQuestionTabList[tabNo].GroupId;
+                    <div class="tab-pane" id="@(groupName)Content" role="tabpanel" aria-labelledby="@groupName">
+                        @await Html.PartialAsync("_GridQuestions", new PacQuestionGridOptions { PacId = id, GroupId = groupId, GroupName = groupName })
+
+                    </div> 
+            }
+        }
+       
+        @if (!addMode)
+        {
+            <div class="tab-pane" id="clearanceDetailKeywordsTabContent" role="tabpanel" aria-labelledby="clearanceDetailKeywordsTab">
+                @await Html.PartialAsync("_GridKeywords", Model.PacId)
+            </div>
+            <div class="tab-pane page-content" id="clearanceDetailDiscussionsTabContent" role="tabpanel" aria-labelledby="clearanceDetailDiscussionsTab">
+                @await Html.PartialAsync("_GridDiscussion", new ChildViewModel { Id = id, Code = Model.CaseNumber, Permission = detailPagePermission })
+            </div>
+            <div class="tab-pane documents-tab" id="clearanceDetailDocumentsTabContent" role="tabpanel" aria-labelledby="clearanceDetailDocumentsTab">
+                            @await Component.InvokeAsync("Documents", new MainDocumentOptions
+            {
+            SystemType = SystemTypeCode.PatClearance,
+            ParentKey = "PacId",
+            ScreenCode = ScreenCode.PatClearance,
+            ParentValue = id,
+            ChildImageViewModel = childImageViewModel
+            })
+
+            </div>
+        }
+        
+        @if (!detailPagePermission.HasLimitedRead)
+        {
+            <div class="tab-pane page-content" id="clearanceDetailRemarksTabContent" role="tabpanel" aria-labelledby="clearanceDetailRemarksTab">
+                <fieldset class="cpiMainEntry">
+                    <div class="row">
+                        <div class="col-md">
+                            <textarea class="form-control form-control-sm" rows="10" asp-for="Remarks" asp-is-readonly="@isReadOnlyRemarks">Remarks</textarea>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+        }
+
+        @if (!addMode)
+        {
+            //<div class="tab-pane" id="clearanceDetailCorrespondenceTabContent" role="tabpanel" aria-labelledby="clearanceDetailCorrespondenceTab">
+            //    @await Component.InvokeAsync("GridDocsOut", new { systemType = "E", parentKey = "PacId", parentValue = id })
+            //</div>
+            <div class="tab-pane" id="clearanceDetailStatusHistoryTabContent" role="tabpanel" aria-labelledby="clearanceDetailStatusHistoryTab">
+                @await Html.PartialAsync("_GridStatusHistory", id)
+            </div>
+        }
+
+    </div>
+
+    @if (!addMode)
+    {
+        <div class="content-stamp">
+            <vc:record-stamps created-by="@Model.CreatedBy" date-created="@Model.DateCreated" updated-by="@Model.UpdatedBy" last-update="@Model.LastUpdate" t-stamp="@Model.tStamp"></vc:record-stamps>
+        </div>
+    }
+
+</form>
+
+<div class="cpiContainerPopup"></div>
+
+<script>
+    $(document).ready(function () {
+
+        pacClearancePage.editableGrids = [
+            {
+                name: 'inventorsGrid_@screen', isDirty: false, filter: { parentId: @id}, afterSubmit: pacClearancePage.refreshDetail @*REFRESH DETAIL SCREEN TO REFRESH INVENTOR BASED PERMISSIONS*@
+            },
+            {
+                name: 'pacKeywordsGrid', isDirty: false, filter: { parentId: @id }, afterSubmit: pacClearancePage.updateRecordStamps
+            }
+        ];
+
+        const questionTabs = $("#questionTabs").val().split("|");
+        const questionTabIds = $("#questionTabIds").val().split("|");
+        for (let i = 0; i < questionTabs.length; i++) {
+            let objGrid = { name: `${questionTabs[i]}Grid_@screen`, isDirty: false, filter: { pacId: @id, groupId: parseInt(questionTabIds[i]) }, afterSubmit: pacClearancePage.updateRecordStamps };
+            pacClearancePage.editableGrids.push(objGrid);
+        }
+
+    pacClearancePage.initialize('@screen', @id, @isSharePointIntegrationOnInString);
+        pacClearancePage.setSubmitButton("@submitTitle", "@submitMessage");
+        pacClearancePage.setCopyDisclosureButton();
+
+        //var steps = [{ label: "draft", icon: "user", enabled: false }, { label: "filed", selected: true }];
+        var steps = [];
+        var statusList = @Html.Raw(Json.Serialize(Model.StatusStepperList));
+
+        //console.log(statusList);
+        if (statusList && statusList.length > 0) {
+            for (let i = 0; i < statusList.length; i++) {
+                var step = statusList[i];
+                steps.push({
+                    label: step.Label,
+                    icon: step.Icon,
+                    enabled: false,
+                    selected: step.Selected
+                })
+            }
+            $("#clearanceStatus_stepper").kendoStepper({
+                label: true,
+                indicator: true,
+                steps: steps
+            })
+        }
+    });
+</script>
+@if (showDisclosureLink)
+{
+    <script>
+        var disclosureUrl = "@Url.Action("DetailLink", "Disclosure", new { area = "DMS", id = Model.DMSId })";
+        pacClearancePage.showDisclosureLink('@screen', '@Localizer["Invention Disclosure"]', disclosureUrl);
+    </script>
+}

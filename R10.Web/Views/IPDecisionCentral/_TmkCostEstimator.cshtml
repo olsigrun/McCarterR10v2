@@ -1,0 +1,30 @@
+﻿@model PageViewModel
+@inject IStringLocalizer<SharedResource> Localizer
+@{
+    ViewData["ActivePage"] = "tmkCostEstimatorPage";
+    ViewData["IsSidebarPageLayout"] = true;
+
+    string gridId = $"{Model.PageId}-Grid";
+    string formId = $"{Model.PageId}-RefineSearch";
+}
+<form id="@formId" class="search-top" style="display:none;" data-no-results="@Localizer["Your search did not match any records."]" data-toggle-button-container=".page-main .sidebar-link" data-toggle-button-show="Show Filters" data-toggle-button-hide="Hide Filters">    
+    <ul class="nav nav-tabs refine-search" role="tablist">
+        @await Html.PartialAsync("~/Areas/Trademark/Views/CostEstimator/_SearchNavItems.cshtml")
+    </ul>
+    @await Html.PartialAsync("~/Areas/Trademark/Views/CostEstimator/_SearchTabContent.cshtml", Model)
+</form>
+@await Html.PartialAsync("~/Areas/Trademark/Views/CostEstimator/_SearchResultsGrid.cshtml", Model)
+
+<script>
+    $(document).ready(function () {
+        if (typeof @(ViewData["ActivePage"]) != "undefined") {
+            @(ViewData["ActivePage"]).initializeSidebarPage({
+                container: "#@Model.PageId",
+                url: "@Url.Action("Search", "CostEstimator", new { Area = "Trademark" })",
+                title: "@Model.Title",
+                grid: "#@gridId",
+                form: "#@formId"
+            });
+        }   
+    });
+</script>

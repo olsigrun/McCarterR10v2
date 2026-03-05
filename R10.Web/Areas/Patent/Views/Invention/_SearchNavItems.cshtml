@@ -1,0 +1,49 @@
+﻿@inject IStringLocalizer<InventionResource> PatentLocalizer
+@inject ISystemSettings<PatSetting> Settings
+@inject IAuthorizationService AuthService
+@{
+    var settings = await Settings.GetSetting();
+    var isDMSOn = User.IsSystemEnabled(SystemType.DMS);
+    var customFieldsLabel = settings.InvCustomFieldsTabLabel;
+    var isProductsOn = settings.IsProductsOn && (await AuthService.AuthorizeAsync(User, PatentAuthorizationPolicy.CanAccessProducts)).Succeeded;
+}
+
+<li class="nav-item">
+    <a class="nav-link active" id="inventionSearchCaseInfoTab" data-toggle="tab" href="#inventionSearchCaseInfoTabContent" role="tab" aria-controls="inventionSearchCaseInfoTabContent" aria-selected="true">@PatentLocalizer["Case Info"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" id="inventionSearchEntitiesTab" data-toggle="tab" href="#inventionSearchEntitiesTabContent" role="tab" aria-controls="inventionSearchEntitiesTabContent" aria-selected="true">@PatentLocalizer["Entities"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventionSearchPrioritiesTab" href="#inventionSearchPrioritiesTabContent" role="tab" aria-controls="inventionSearchPrioritiesTabContent" aria-selected="false">@PatentLocalizer["Priorities"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventionSearchApplicationsTab" href="#inventionSearchApplicationsTabContent" role="tab" aria-controls="inventionSearchApplicationsTabContent" aria-selected="false">@PatentLocalizer["Applications"]</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventionRelatedInventionInfoTab" href="#inventionRelatedInventionInfoTabContent" role="tab" aria-controls="inventionRelatedInventionInfoTabContent" aria-selected="false">@PatentLocalizer["Related Inventions Info"]</a>
+</li>
+@if (isDMSOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="inventionRelatedDisclosureInfoTab" href="#inventionRelatedDisclosureInfoTabContent" role="tab" aria-controls="inventionRelatedDisclosureInfoTabContent" aria-selected="false">@PatentLocalizer["Related Disclosures Info"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventionDocumentsInfoTab" href="#inventionDocumentsInfoTabContent" role="tab" aria-controls="inventionDocumentsInfoTabContent" aria-selected="false">@PatentLocalizer["Documents"]</a>
+</li>
+@if (isProductsOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="inventionProductsInfoTab" href="#inventionProductsInfoTabContent" role="tab" aria-controls="inventionProductsInfoTabContent" aria-selected="false">@PatentLocalizer["Products"]</a>
+    </li>
+}
+<li class="nav-item">
+    <a class="nav-link" data-toggle="tab" id="inventionSearchOtherInfoTab" href="#inventionSearchOtherInfoTabContent" role="tab" aria-controls="inventionSearchOtherInfoTabContent" aria-selected="false">@PatentLocalizer["Other Info"]</a>
+</li>
+@if (settings.IsShowCustomFieldOn)
+{
+    <li class="nav-item">
+        <a class="nav-link" data-toggle="tab" id="inventionSearchCustomFieldsTab" href="#inventionSearchCustomFieldsTabContent" role="tab" aria-controls="inventionSearchCustomFieldsTabContent" aria-selected="false">@PatentLocalizer[customFieldsLabel]</a>
+    </li>
+}
